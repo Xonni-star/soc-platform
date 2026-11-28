@@ -17,10 +17,11 @@ Ein vollständig unabhängiges SOC mit SIEM-/SOAR-Grundfunktionen, Incident-Work
 
 - `.venv/bin/python -m py_compile $(find soc -name '*.py' -type f)` – erfolgreich.
 - `esprima.parseScript()` für `static/js/app.js` und `static/js/charts.js` – erfolgreich.
-- `.venv/bin/pytest -q` – 23 bestanden.
+- `.venv/bin/pytest -q` – 24 bestanden.
 - API-Smoke-Test: Login, alle Kern-GET-Endpunkte, CSV/PDF-Exporte, WebSocket-Verbindung – erfolgreich.
 - Browser-Smoke-Test: alle Views, Filter, Modale, Downloads, Konsole ohne App-Fehler – erfolgreich.
 - Responsive-Prüfung mit 390px-Viewport: kein horizontaler Überlauf, Sidebar ausgeblendet, Menü-Button funktionsfähig.
+- Finales Read-only-Audit: keine offenen P0/P1; drei Befunde (Demo-Rohdaten-Clear, per-User-Lesestatus, 404 bei unbekannten Quellen) behoben und regressiv getestet.
 
 ## Review-Hinweise
 

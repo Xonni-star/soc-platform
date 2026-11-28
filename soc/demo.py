@@ -33,6 +33,9 @@ def clear_demo() -> int:
                       "network_connections"):
             cur = con.execute(f"DELETE FROM {table} WHERE is_demo=1")
             removed += cur.rowcount
+        cur = con.execute("DELETE FROM raw_events WHERE is_demo=1 OR source_id=? OR source_type='demo'",
+                          (DEMO_SOURCE,))
+        removed += cur.rowcount
         con.execute("DELETE FROM data_sources WHERE id='demo-feed' AND status='demo'")
         con.execute("DELETE FROM threat_feeds WHERE id='demo-feed' AND status='demo'")
         db.audit(con, "system", "demo_cleared", "demo", "", f"{removed} DEMO-Datensätze entfernt")

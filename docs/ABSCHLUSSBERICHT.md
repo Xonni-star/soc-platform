@@ -56,7 +56,7 @@ Ausgeführt:
 ```text
 .venv/bin/python -m py_compile $(find soc -name '*.py' -type f)   # erfolgreich
 esprima.parseScript() für static/js/app.js und charts.js          # erfolgreich
-.venv/bin/pytest -q                                              # 23 passed, 1 Deprecation-Warning
+.venv/bin/pytest -q                                              # 24 passed, 1 Deprecation-Warning
 ```
 
 Die Tests nutzen ein temporäres `SOC_DATA_DIR` und schreiben nicht in produktive Laufzeitdaten. Ergänzende Regressionsprüfungen decken Demo-Kennzeichnung, Alert-Statusvokabular, Incident-404-Guards, Vulnerability-`closed_at`, per-User-Lesestatus, Lockout-Persistenz, SSRF-Abwehr und Demo-Clear ab.
@@ -75,6 +75,12 @@ Ein Backend-Audit und ein abschließendes Read-only-Audit wurden durchgeführt. 
 - `X-Forwarded-For`-Vertrauen, Admin-Tests und „Letzter Administrator“-Prüfung.
 - SSRF-Validierung für Threat-Intel-URLs und Feed-Syncs.
 - CSP-Anpassung für Inline-Styles der SPA.
+
+Zusätzlich wurden die Befunde des finalen Read-only-Audits behoben:
+
+- P1: `clear_demo()` entfernt nun auch alle DEMO-`raw_events` (`is_demo=1`, `DEMO-FEED`, `source_type='demo'`).
+- P2: Benachrichtigungen liefern mit `read_by_user` einen echten per-User-Lesestatus; `unread_only` filtert ebenfalls per User; die UI zeigt diesen Status an.
+- P2: `PUT /api/admin/sources/{source_id}` gibt bei unbekannter Quelle jetzt 404 statt eines stillen No-op.
 
 Es bleiben keine offenen P0-/P1-Befunde. Nicht realisierte Enterprise-Funktionen sind bewusst als Grenzen in Abschnitt 9 dokumentiert.
 

@@ -57,10 +57,15 @@ def test_notification_reads_are_per_user(client, admin_headers):
         cur = con.execute("INSERT INTO notifications(ts,recipient,title,body) VALUES(?,?,?,?)",
                           (db.now(), "all", "Regression broadcast", "Test"))
         nid = cur.lastrowid
-    assert any(n["id"] == nid for n in client.get("/api/notifications", headers=admin_headers).json()["items"])
+    admin_items = client.get("/api/notifications", headers=admin_headers).json()["items"]
+    assert next(n for n in admin_items if n["id"] == nid)["read_by_user"] == 0
     assert client.post(f"/api/notifications/{nid}/read", headers=admin_headers).status_code == 200
-    assert not any(n["id"] == nid for n in client.get("/api/notifications", headers=admin_headers).json()["items"])
-    assert any(n["id"] == nid for n in client.get("/api/notifications", headers=second_headers).json()["items"])
+    admin_items = client.get("/api/notifications", headers=admin_headers).json()["items"]
+    assert next(n for n in admin_items if n["id"] == nid)["read_by_user"] == 1
+    unread = client.get("/api/notifications?unread_only=true", headers=admin_headers).json()["items"]
+    assert not any(n["id"] == nid for n in unread)
+    second_items = client.get("/api/notifications", headers=second_headers).json()["items"]
+    assert next(n for n in second_items if n["id"] == nid)["read_by_user"] == 0
 
 
 def test_failed_login_counter_survives_request(client, admin_headers):
@@ -99,3 +104,11 @@ def test_demo_ingest_event_is_labeled_and_clear_removes_it(client, admin_headers
     assert cleared.status_code == 200
     with db.session() as con:
         assert db.one(con, "SELECT COUNT(*) AS n FROM events WHERE is_demo=1")["n"] == 0
+        assert db.one(con, "SELECT COUNT(*) AS n FROM raw_events WHERE is_demo=1 "
+                           "OR source_id='DEMO-FEED' OR source_type='demo'")["n"] == 0
+
+
+def test_admin_source_patch_returns_404_for_unknown_id(client, admin_headers):
+    response = client.put("/api/admin/sources/does-not-exist", headers=admin_headers,
+                          json={"enabled": False})
+    assert response.status_code == 404, response.text

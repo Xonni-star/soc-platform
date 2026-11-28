@@ -156,7 +156,7 @@ PY
 .venv/bin/pytest -q
 ```
 
-Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand: **23 Tests bestanden** (Python-Syntax, JS-Syntax und API-/Pipeline-/RBAC-/Regressionsprüfungen).
+Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand: **24 Tests bestanden** (Python-Syntax, JS-Syntax und API-/Pipeline-/RBAC-/Regressionsprüfungen).
 
 ## 8. Docker / Compose
 

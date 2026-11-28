@@ -57,12 +57,14 @@ def audit_log(actor_filter: str = "", action: str = "", entity: str = "", limit:
 @router.get("/api/notifications")
 def notifications(unread_only: bool = False, user: dict = Depends(security.current_user)):
     with db.session() as con:
-        sql = ("SELECT n.* FROM notifications n WHERE (n.recipient='all' OR n.recipient=?) "
-               "AND NOT EXISTS(SELECT 1 FROM notification_reads r "
-               "WHERE r.notification_id=n.id AND r.username=?)")
+        sql = ("SELECT n.*, EXISTS(SELECT 1 FROM notification_reads r "
+               "WHERE r.notification_id=n.id AND r.username=?) AS read_by_user "
+               "FROM notifications n WHERE (n.recipient='all' OR n.recipient=?)")
         args = [user["usr"], user["usr"]]
         if unread_only:
-            sql += " AND n.read=0"
+            sql += (" AND NOT EXISTS(SELECT 1 FROM notification_reads r2 "
+                    "WHERE r2.notification_id=n.id AND r2.username=?)")
+            args.append(user["usr"])
         sql += " ORDER BY n.id DESC LIMIT 100"
         return {"items": db.rows(con, sql, args)}
 

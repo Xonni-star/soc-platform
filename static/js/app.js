@@ -485,8 +485,8 @@
         table([{t:'Zeit',ts:true,r:r=>short(r.ts)},{t:'Benutzer',r:r=>esc(r.actor)},{t:'Aktion',r:r=>esc(r.action)},
           {t:'Objekt',r:r=>esc(r.entity)},{t:'ID',r:r=>esc(r.entity_id)},{t:'Detail',r:r=>esc(r.detail||'–')}], a.items)) +
       panel('Benachrichtigungen', table([{t:'Zeit',ts:true,r:r=>short(r.ts)},{t:'Empfänger',r:r=>esc(r.recipient)},
-        {t:'Titel',r:r=>esc(r.title)},{t:'Inhalt',r:r=>esc(r.body)},{t:'Gelesen',r:r=>r.read?'ja':'nein'},
-        {t:'Aktion',r:r=>r.read?'–':`<button class="btn small" data-notif-read="${r.id}">Gelesen</button>`}], n.items)) + `</div>`;
+        {t:'Titel',r:r=>esc(r.title)},{t:'Inhalt',r:r=>esc(r.body)},{t:'Gelesen',r:r=>r.read_by_user?'ja':'nein'},
+        {t:'Aktion',r:r=>r.read_by_user?'–':`<button class="btn small" data-notif-read="${r.id}">Gelesen</button>`}], n.items)) + `</div>`;
   };
 
   VIEWS.users = async function () {

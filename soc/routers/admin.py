@@ -114,6 +114,8 @@ def patch_source(source_id: str, data: SourcePatch, request: Request,
     if not payload:
         fail(http_status.HTTP_400_BAD_REQUEST, "Keine Änderungen")
     with db.session(write=True) as con:
+        if not db.one(con, "SELECT 1 FROM data_sources WHERE id=?", (source_id,)):
+            fail(http_status.HTTP_404_NOT_FOUND, "Datenquelle nicht gefunden")
         con.execute("UPDATE data_sources SET " + ",".join(f"{k}=?" for k in payload) + " WHERE id=?",
                     (*[int(v) if isinstance(v, bool) else v for v in payload.values()], source_id))
         db.audit(con, who, "source_updated", "data_sources", source_id, ",".join(payload),
