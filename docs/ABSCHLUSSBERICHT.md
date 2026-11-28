@@ -1,8 +1,8 @@
 # Abschlussbericht – SecurityOps SOC Command Center
 
 Datum: 2026-11-28
-Version: 1.0.0
-Branch: `feature/soc-platform`
+Version: 1.1.0 (Phase 2)
+Review-Branch: `feature/soc-phase2-frontend` (Phase 1: `feature/soc-platform`)
 
 ## 1. Ziel und Scope
 
@@ -102,16 +102,69 @@ Es bleiben keine offenen P0-/P1-Befunde. Nicht realisierte Enterprise-Funktionen
 - SQLite ist für einen zentralen Writer ausgelegt; bei Bedarf wäre für größere Deployments eine andere Datenbank nötig.
 - Die UI nutzt Inline-Styles; die CSP erlaubt daher `style-src 'unsafe-inline'`, nicht aber Inline-Skripte.
 
-## 10. Fazit und nächste Schritte
+## 10. Phase 2 – Command Center und Designsystem
 
-Die Plattform erfüllt den Kernauftrag: eigenständiges SOC mit echten Datenflüssen, nachvollziehbaren Ereignissen und Incidents, sicherer Rollen-/MFA-Trennung, auditierten Freigaben, funktionierender Live-UI und automatisierten Tests. Der Dienst läuft auf `127.0.0.1:8443`, ohne bestehende Dienste zu beeinflussen.
+Phase 2 liefert die vollständige Leitstellen-Oberfläche auf dem Review-Branch `feature/soc-phase2-frontend`. Die Phase-1-Backends bleiben erhalten; neue Lesefunktionen sind klar getrennt.
+
+### 10.1 Neue Backend-Bausteine
+
+- `soc/routers/search.py`: `GET /api/search` mit berechtigungsbewussten Gruppen für Events, Alarme, Incidents, IoCs, Akteure, Assets, Quellen und Benutzer. Unter zwei Zeichen liefert die API nur einen Hinweis, keine Treffer. Gruppen ohne Treffer werden nicht als funktionierende Quelle ausgegeben.
+- `soc/health.py`: `GET /api/system/health` mit regelbasiertem `status` und getrenntem `availability`. Der Gesamtstatus berücksichtigt auch offene kritische Incidents und neue Alarme; die Verfügbarkeit bewertet ausschließlich Datenbank, Worker, WebSocket-Brücke, Datenquellen und Verarbeitungsfehler. Es gibt keinen erfundenen Prozentwert.
+- `soc/notifications.py`: zentrale Erzeugung mit Priorität und Referenz (`ref_type`, `ref_id`). `GET /api/notifications` unterstützt `limit`, `offset`, `from_date`, `ref_type` und `unread_only` und liefert `total` sowie den per-User-Lesestatus.
+- Schema v2 ergänzt `notifications.priority`. Bestehende Datenbanken werden beim Start migriert.
+
+### 10.2 Shell und Designsystem
+
+- Neue Shell in `static/index.html`: einklappbare Sidebar mit den Gruppen `COMMAND CENTER`, `SECURITY OPERATIONS`, `AUTOMATION`, `ANALYSE`, `ADMINISTRATION`; Topbar mit globaler Suche, Alarm-/SOAR-Zählern, Benachrichtigungen, Systemstatus, Quellenstatus, Profil, Einstellungen und Schnellzugriff auf kritische Incidents.
+- `static/js/ui.js` exponiert `window.SOCUI` mit wiederverwendbaren Bausteinen für KPIs, Panels, Tabellen, Toolbars, Status, Priorität, Breadcrumbs, Modale, Tabs, Lade-/Fehler-/Leerezustände und Hilfsfunktionen.
+- `static/js/charts.js` liefert SVG-Charts mit Tooltips, klickbaren Filterelementen und `sparkline`.
+- `static/css/soc.css` enthält das dunkle Anthrazit-Designsystem mit sehr dunkler Sidebar, leicht helleren Karten, akzentuiertem Blau/Cyan und den geforderten Severity-Farben inklusive Responsive-Regeln.
+- `static/js/app.js` verdrahtet alle 21 Views, Breadcrumbs, Hash-Routing, mobile Drawer-Navigation, Sidebar-Persistenz, globale Suche, Benachrichtigungszentrale, Profile/Einstellungen, Detailmodale, Filter, Downloads und WebSocket-Livefeed.
+
+### 10.3 Command Center
+
+Das Dashboard zeigt acht KPI-Karten, `Security Health Overview`, `Live Event Stream`, `Incident Overview`, `Threat Activity`, `Data Source Health` und `SOC Activity`. Alle Werte stammen aus den vorhandenen Endpunkten. Nicht verbundene Quellen, DEMODATEN, fehlende Berechtigungen und leere Resultate werden explizit gekennzeichnet. Der WebSocket-Status wird nur als Live-Indikator ausgegeben, nicht als Systemverfügbarkeit.
+
+### 10.4 Tests und Browserprüfung
+
+```text
+.venv/bin/python -m py_compile $(find soc -name '*.py' -type f)   # erfolgreich
+esprima.parseScript() für app.js, charts.js und ui.js             # erfolgreich
+.venv/bin/pytest -q                                              # 30 passed, 1 Deprecation-Warning
+```
+
+Neue automatisierte Prüfungen in `tests/test_phase2.py` decken globale Suche inklusive RBAC, Mindestlänge, Health-Status/Verfügbarkeit, Benachrichtigungspriorität/-verlauf/-referenz und den statischen Shell-Vertrag ab. `esprima` wurde als Testabhängigkeit ergänzt.
+
+Die echte Browserprüfung ist in `docs/PHASE2-BROWSER-TESTS.md` dokumentiert. Geprüft wurden alle 21 Views, Breadcrumbs, KPIs, Health-Befunde, Eventstream, globale Suche mit Trefferfilter, Event-Detailmodal, Benachrichtigungserzeugung/-verknüpfung/-lesestatus, Profil-/Einstellungsmodal, Sidebar-Toggle und mobile CSS-Regeln. Es traten keine App-Konsolenfehler auf.
+
+### 10.5 Während Phase 2 behobene Fehler
+
+- `window.SOCUI` war nicht global verfügbar; das Dashboard brach mit `U.kpiCard is not a function` ab.
+- Das Benachrichtigungs-Panel wurde durch den globalen Document-Click sofort wieder geschlossen.
+- Kopfzeilen- und Quick-Critical-Zähler blieben trotz vorhandener Daten bei 0.
+- Neue Incidents aktualisierten den Benachrichtigungszähler nicht ohne Reload.
+- Die Systemverfügbarkeit wurde fälschlich aus Alarm-/Incidentlast abgeleitet; jetzt getrennt vom Gesamtstatus.
+- Der Leerzustand der Datenquellen hatte Vorrang vor vorhandenen Tabellenzeilen.
+- Ein fehlerhafter WebSocket-Konstruktionsausdruck und ein fehlendes `)` in `app.js` wurden entfernt.
+
+### 10.6 Offene Punkte aus Phase 2
+
+- Kein GitHub-PR und kein Merge: kein Remote und kein `gh`-CLI in dieser Umgebung.
+- Docker-Image-Build weiterhin nicht möglich (kein Zugriff auf den Docker-Socket); `docker compose config` bleibt valide.
+- Die mobile Prüfung nutzte die echten CSS-Media-Regeln im Browser, aber keine echte Touch-/Viewport-Emulation durch das Browser-Tool.
+- Externe Threat-Intel- und Syslog-Quellen bleiben ohne Konfiguration bzw. erreichbaren Dienst ausdrücklich nicht verbunden.
+
+## 11. Fazit und nächste Schritte
+
+Die Plattform erfüllt den Kernauftrag: eigenständiges SOC mit echten Datenflüssen, nachvollziehbaren Ereignissen und Incidents, sicherer Rollen-/MFA-Trennung, auditierten Freigaben, funktionierender Live-UI und automatisierten Tests. Phase 2 ergänzt die vollständige Command-Center-Shell mit Designsystem, globaler Suche, Benachrichtigungszentrale und regelbasiertem Health-Status. Der Dienst läuft auf `127.0.0.1:8443`, ohne bestehende Dienste zu beeinflussen.
 
 Nächste Schritte nach Review:
 
-1. Feature-Branch `feature/soc-platform` reviewed und anschließend bewusst mergen.
+1. `feature/soc-platform` und anschließend `feature/soc-phase2-frontend` reviewed und bewusst mergen.
 2. Produktions-Secrets über einen Secrets-Manager setzen und Bootstrap-Passwort rotieren.
 3. Optional Syslog-Listener und echte Threat-Intel-Zugangsdaten konfigurieren.
 4. Reverse Proxy mit TLS vor die Loopback-Anwendung schalten, falls externer Zugriff gewünscht ist.
 5. Regeln, IoCs und Retention an die operative Umgebung anpassen.
+6. Eine echte Touch-/Viewport-Emulation der Phase-2-Mobilansicht nachholen.
 
-Ein GitHub-PR konnte nicht angelegt werden, da in dieser Umgebung kein Remote und kein `gh`-CLI verfügbar sind. Die PR-Vorlage liegt unter `docs/PR-Beschreibung.md`; ein Merge erfolgt erst nach Review.
+Ein GitHub-PR konnte nicht angelegt werden, da in dieser Umgebung kein Remote und kein `gh`-CLI verfügbar sind. Die PR-Vorlage liegt unter `docs/PR-Beschreibung.md`; es erfolgen kein Push und kein Merge ohne Review.

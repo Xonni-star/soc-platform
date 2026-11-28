@@ -14,6 +14,8 @@ Ein eigenständiges Security Operations Center mit SIEM-/SOAR-Grundfunktionen, I
 - Live-WebSocket `/ws/live` für Ereignisströmung und Benachrichtigungen.
 - Echte Exporte: Lagebericht als PDF und CSV-Exporte für Events, Alerts, Incidents, IoCs, Assets, Vulnerabilities und Audit.
 - Vanilla-JS-SPA ohne externe CDN-Abhängigkeiten; responsives Dark Theme.
+- SOC Command Center mit acht KPIs, regelbasiertem Systemzustand, Live-Eventstream, Incident-/Threat-/Quellenübersichten und SOC-Aktivität.
+- Berechtigungsbewusste globale Suche und Benachrichtigungszentrale mit Priorität, Verlauf, Referenz und per-User-Lesestatus.
 
 ## 2. Schnellstart lokal
 
@@ -86,9 +88,14 @@ Zentrale Module:
 | `soc/soar.py` | Regeln, Freigabepflicht, Benachrichtigungen |
 | `soc/integrations.py` | Threat-Intel-Tests und Feed-Sync mit SSRF-Schutz |
 | `soc/analytics.py` | Kennzahlen, Trends, benutzerbezogene Lesestatus |
+| `soc/health.py` | Regelbasierter Systemzustand, getrennt von der Betriebsverfügbarkeit |
+| `soc/notifications.py` | Priorisierte, referenzierte Benachrichtigungen und Lesestatus |
+| `soc/routers/search.py` | Berechtigungsbewusste globale Suche |
 | `soc/reports.py` | PDF-Lagebericht und CSV-Exporte |
 | `soc/bridge.py` | Async-WebSocket-Brücke zum Worker-Thread |
-| `static/` | Dark-Mode-SPA, Charts und responsives Layout |
+| `static/js/ui.js` | Wiederverwendbares Designsystem (`window.SOCUI`) |
+| `static/js/charts.js` | SVG-Charts mit Tooltips, Klickfiltern und Sparklines |
+| `static/` | Dark-Mode-SPA, Shell und responsives Layout |
 
 ## 5. API-Übersicht
 
@@ -105,8 +112,11 @@ Alle Endpunkte außer `/api/health`, `/api/auth/login` und `/api/ingest/token` e
 | Endpoints | Endpoint-Inventar, Status, Ereignisse |
 | Vulnerabilities | Schwachstellen, Statistik, Patch-Status |
 | SOAR | Regeln, Executions, Freigabe/Ablehnung, Statistik |
-| Analytics/Reports | Overview, Detail, PDF, CSV, Audit, Benachrichtigungen |
+| Analytics/Reports | Overview, Detail, PDF, CSV, Audit, Benachrichtigungen, `/api/system/health` |
+| Suche | `/api/search` mit berechtigungsbewussten Ergebnisgruppen; mindestens zwei Zeichen |
 | Admin | Benutzer, Rollen, Quellen, Integrationen, Konfiguration, Demo, Status |
+
+Das Dashboard nutzt ausschließlich diese Endpunkte. `status` beschreibt den Gesamtzustand inklusive offener kritischer Incidents und neuer Alarme; `availability` bewertet getrennt nur Datenbank, Event-Pipeline, WebSocket-Brücke, Datenquellen und Verarbeitungsfehler. Es wird kein erfundener Verfügbarkeits-Prozentwert ausgegeben.
 
 ### Ingestion per Token
 
@@ -149,14 +159,15 @@ Kritische Aktionen bleiben in `pending_approval`, erzeugen eine Benachrichtigung
 cd /home/alexander1981/soc-platform
 .venv/bin/python -m py_compile $(find soc -name '*.py' -type f)
 .venv/bin/python - <<'PY'
+from pathlib import Path
 import esprima
-for path in ('static/js/app.js', 'static/js/charts.js'):
-    esprima.parseScript(open(path).read())
+for path in sorted(Path('static/js').glob('*.js')):
+    esprima.parseScript(path.read_text())
 PY
 .venv/bin/pytest -q
 ```
 
-Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand: **24 Tests bestanden** (Python-Syntax, JS-Syntax und API-/Pipeline-/RBAC-/Regressionsprüfungen).
+Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand: **30 Tests bestanden** (Python-Syntax, JS-Syntax, API-/Pipeline-/RBAC-/Regressions- und Phase-2-Prüfungen). Die echte Browserprüfung der Shell ist in `docs/PHASE2-BROWSER-TESTS.md` dokumentiert.
 
 ## 8. Docker / Compose
 
@@ -184,7 +195,7 @@ Compose veröffentlicht nur `127.0.0.1:8443`. Im Container läuft Uvicorn auf `0
 - Kein integrierter TLS-Terminierungsdienst: Die App hört auf Loopback; TLS muss bei Bedarf durch einen vorgeschalteten Reverse Proxy erfolgen.
 - Externe Threat-Intel-Integrationen benötigen gültige Zugangsdaten und Netzwerkzugriff; ohne Test bleiben sie `not_configured`.
 - SOAR-Freigaben dokumentieren die manuelle Umsetzung; die Plattform greift nicht in Firewalls, IPs oder Endpoints ein.
-- Der Browser-Smoke-Test lief mit vorhandenem Chromium inklusive 390px-Viewport-Emulation: kein horizontaler Überlauf, Sidebar ausgeblendet, Menü-Button sichtbar und funktionsfähig.
+- Die Phase-1-Browserprüfung nutzte eine 390px-Viewport-Emulation. In Phase 2 wurden die echten `@media`-Regeln im Browser angewendet und der Drawer geprüft; eine erneute Touch-Emulation steht noch aus.
 
 ## 11. Projektstruktur
 
@@ -192,8 +203,8 @@ Compose veröffentlicht nur `127.0.0.1:8443`. Im Container läuft Uvicorn auf `0
 soc-platform/
 ├── soc/                 # FastAPI-App, Pipeline, Sicherheit, Router, Berichte
 ├── static/              # SPA, CSS, Charts
-├── tests/               # Backend-, API-, Pipeline- und Regressionsprüfungen
-├── docs/                # ADRs und Abschlussbericht
+├── tests/               # Backend-, API-, Pipeline-, Regressions- und Phase-2-Prüfungen
+├── docs/                # ADRs, Abschlussbericht und Browser-Testprotokoll
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .env.example
