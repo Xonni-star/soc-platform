@@ -1,0 +1,16 @@
+# Laufzeitdaten und Geheimnisse niemals versionieren
+data/
+.env
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Logs, Backups, lokale Artefakte
+*.log
+*.sqlite3
+*.sqlite3-*
+*.bak
+.DS_Store
