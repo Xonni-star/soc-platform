@@ -9,12 +9,13 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import bridge, config, db, detection, normalization, soar
+from . import bridge, config, db, detection, normalization, notifications, soar
 
 log = logging.getLogger("soc.worker")
 _stop = threading.Event()
 _thread: threading.Thread | None = None
 _syslog_thread: threading.Thread | None = None
+_started_at: float | None = None
 
 
 def enqueue(payload: str, source: str, fmt: str = "auto", source_type: str = "",
@@ -74,6 +75,10 @@ def process_batch() -> int:
                 log.exception("Ereignis %s konnte nicht verarbeitet werden", raw["id"])
                 con.execute("UPDATE raw_events SET status='error', error=? WHERE id=?",
                             (str(exc)[:500], raw["id"]))
+                notifications.create(
+                    con, "Systemproblem: Ereignisverarbeitung",
+                    f"Rohereignis {raw['id']} konnte nicht normalisiert werden: {str(exc)[:240]}",
+                    priority="high", ref_type="system", ref_id=raw["id"])
     return processed
 
 
@@ -106,6 +111,10 @@ def _syslog_loop():
         with db.session(write=True) as con:
             con.execute("UPDATE data_sources SET status='error', last_error=? WHERE id='syslog'",
                         (str(exc)[:300],))
+            notifications.create(
+                con, "Datenquelle nicht erreichbar: Syslog",
+                f"Listener auf {config.SYSLOG_HOST}:{config.SYSLOG_PORT} konnte nicht starten: {exc}",
+                priority="high", ref_type="source", ref_id="syslog")
         log.error("Syslog-Listener konnte nicht starten: %s", exc)
         return
     with db.session(write=True) as con:
@@ -144,10 +153,11 @@ def _run():
 
 
 def start():
-    global _thread, _syslog_thread
+    global _thread, _syslog_thread, _started_at
     if _thread and _thread.is_alive():
         return
     _stop.clear()
+    _started_at = time.time()
     _thread = threading.Thread(target=_run, name="soc-worker", daemon=True)
     _thread.start()
     if config.SYSLOG_ENABLED and (not _syslog_thread or not _syslog_thread.is_alive()):
@@ -157,3 +167,11 @@ def start():
 
 def stop():
     _stop.set()
+
+
+def is_alive() -> bool:
+    return bool(_thread and _thread.is_alive())
+
+
+def uptime_seconds() -> int:
+    return int(time.time() - _started_at) if _started_at else 0

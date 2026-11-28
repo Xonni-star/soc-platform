@@ -11,8 +11,10 @@
 <div id="login-screen" class="login-screen">
   <form id="login-form" class="login-card" autocomplete="off">
     <div class="login-mark">SO</div>
-    <h1>Security Operations Center</h1>
-    <p class="muted">Authentifizierung erforderlich</p>
+    <div>
+      <h1>Security Operations Center</h1>
+      <p class="muted">Authentifizierung erforderlich</p>
+    </div>
     <label for="login-user">Benutzername</label>
     <input id="login-user" name="username" autocomplete="username" required>
     <label for="login-pass">Passwort</label>
@@ -21,6 +23,7 @@
     <input id="login-mfa" name="mfa_code" inputmode="numeric" autocomplete="one-time-code">
     <button class="btn primary wide" type="submit">Anmelden</button>
     <p id="login-error" class="error" role="alert"></p>
+    <p class="muted login-foot">Eigenständige SOC-Plattform · keine Verbindung zu anderen Systemen</p>
   </form>
 </div>
 
@@ -28,49 +31,88 @@
   <aside id="sidebar" class="sidebar">
     <div class="brand">
       <div class="brand-mark">SO</div>
-      <div><b>SECURITYOPS</b><span>COMMAND CENTER</span></div>
+      <div class="brand-text"><b>SECURITYOPS</b><span>COMMAND CENTER</span></div>
+      <button id="collapse-btn" class="icon-btn collapse-btn" type="button" title="Seitenleiste einklappen" aria-label="Seitenleiste einklappen">‹</button>
     </div>
     <nav id="nav" aria-label="Hauptnavigation">
-      <div class="nav-group">COMMAND CENTER</div>
-      <a href="#dashboard" data-view="dashboard"><i class="ic-grid"></i>SOC Übersicht</a>
-      <a href="#live" data-view="live"><i class="ic-pulse"></i>Live Monitoring</a>
-      <a href="#alarms" data-view="alarms"><i class="ic-bell"></i>Alarmzentrale <span class="nav-badge" id="nav-alerts">0</span></a>
-      <div class="nav-group">SECURITY OPERATIONS</div>
-      <a href="#incidents" data-view="incidents"><i class="ic-shield"></i>Incident Management</a>
-      <a href="#siem" data-view="siem"><i class="ic-layers"></i>SIEM</a>
-      <a href="#intel" data-view="intel"><i class="ic-target"></i>Threat Intelligence</a>
-      <a href="#network" data-view="network"><i class="ic-network"></i>Network Security</a>
-      <a href="#endpoints" data-view="endpoints"><i class="ic-device"></i>Endpoint Security</a>
-      <a href="#vulnerabilities" data-view="vulnerabilities"><i class="ic-warning"></i>Vulnerability Mgmt</a>
-      <div class="nav-group">AUTOMATION</div>
-      <a href="#soar" data-view="soar"><i class="ic-bolt"></i>SOAR</a>
-      <a href="#rules" data-view="rules"><i class="ic-sliders"></i>Automatisierungsregeln</a>
-      <a href="#playbooks" data-view="playbooks"><i class="ic-list"></i>Playbooks</a>
-      <div class="nav-group">ANALYSE</div>
-      <a href="#explorer" data-view="explorer"><i class="ic-search"></i>Event Explorer</a>
-      <a href="#analytics" data-view="analytics"><i class="ic-chart"></i>Security Analytics</a>
-      <a href="#reports" data-view="reports"><i class="ic-file"></i>Reports</a>
-      <a href="#audit" data-view="audit"><i class="ic-history"></i>Audit Trail</a>
-      <div class="nav-group">VERWALTUNG</div>
-      <a href="#users" data-view="users"><i class="ic-user"></i>SOC-Team</a>
-      <a href="#roles" data-view="roles"><i class="ic-key"></i>Rollen &amp; Berechtigungen</a>
-      <a href="#sources" data-view="sources"><i class="ic-database"></i>Datenquellen</a>
-      <a href="#integrations" data-view="integrations"><i class="ic-plug"></i>Integrationen</a>
-      <a href="#config" data-view="config"><i class="ic-cog"></i>Systemkonfiguration</a>
+      <button class="nav-group" type="button" data-nav-group="command" aria-expanded="true"><span>COMMAND CENTER</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="command">
+        <a href="#dashboard" data-view="dashboard" title="SOC Dashboard"><i class="ic-grid"></i><span class="nav-label">SOC Dashboard</span></a>
+        <a href="#live" data-view="live" title="Live Monitoring"><i class="ic-pulse"></i><span class="nav-label">Live Monitoring</span></a>
+        <a href="#alarms" data-view="alarms" title="Alarmzentrale"><i class="ic-bell"></i><span class="nav-label">Alarmzentrale</span><span class="nav-badge" id="nav-alerts">0</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="operations" aria-expanded="true"><span>SECURITY OPERATIONS</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="operations">
+        <a href="#incidents" data-view="incidents" title="Incident Management"><i class="ic-shield"></i><span class="nav-label">Incident Management</span></a>
+        <a href="#siem" data-view="siem" title="SIEM Event Explorer"><i class="ic-layers"></i><span class="nav-label">SIEM Event Explorer</span></a>
+        <a href="#intel" data-view="intel" title="Threat Intelligence"><i class="ic-target"></i><span class="nav-label">Threat Intelligence</span></a>
+        <a href="#network" data-view="network" title="Network Security"><i class="ic-network"></i><span class="nav-label">Network Security</span></a>
+        <a href="#endpoints" data-view="endpoints" title="Endpoint Security"><i class="ic-device"></i><span class="nav-label">Endpoint Security</span></a>
+        <a href="#vulnerabilities" data-view="vulnerabilities" title="Vulnerability Management"><i class="ic-warning"></i><span class="nav-label">Vulnerability Mgmt</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="automation" aria-expanded="true"><span>AUTOMATION</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="automation">
+        <a href="#soar" data-view="soar" title="SOAR"><i class="ic-bolt"></i><span class="nav-label">SOAR</span><span class="nav-badge warn" id="nav-soar">0</span></a>
+        <a href="#playbooks" data-view="playbooks" title="Playbooks"><i class="ic-list"></i><span class="nav-label">Playbooks</span><span class="nav-tag">vorbereitet</span></a>
+        <a href="#rules" data-view="rules" title="Automatisierungsregeln"><i class="ic-sliders"></i><span class="nav-label">Automatisierungsregeln</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="analyse" aria-expanded="true"><span>ANALYSE</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="analyse">
+        <a href="#explorer" data-view="explorer" title="Event Explorer"><i class="ic-search"></i><span class="nav-label">Event Explorer</span></a>
+        <a href="#analytics" data-view="analytics" title="Security Analytics"><i class="ic-chart"></i><span class="nav-label">Security Analytics</span></a>
+        <a href="#reports" data-view="reports" title="Reports"><i class="ic-file"></i><span class="nav-label">Reports</span></a>
+        <a href="#audit" data-view="audit" title="Audit Trail"><i class="ic-history"></i><span class="nav-label">Audit Trail</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="admin" aria-expanded="true"><span>ADMINISTRATION</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="admin">
+        <a href="#users" data-view="users" title="Benutzerverwaltung"><i class="ic-user"></i><span class="nav-label">Benutzerverwaltung</span></a>
+        <a href="#roles" data-view="roles" title="Rollen und Berechtigungen"><i class="ic-key"></i><span class="nav-label">Rollen &amp; Berechtigungen</span></a>
+        <a href="#sources" data-view="sources" title="Datenquellen"><i class="ic-database"></i><span class="nav-label">Datenquellen</span></a>
+        <a href="#integrations" data-view="integrations" title="Integrationen"><i class="ic-plug"></i><span class="nav-label">Integrationen</span></a>
+        <a href="#config" data-view="config" title="Systemkonfiguration"><i class="ic-cog"></i><span class="nav-label">Systemkonfiguration</span></a>
+      </div>
     </nav>
-    <div class="sidebar-foot">Eigenständige SOC-Plattform · v1.0</div>
+    <div class="sidebar-foot"><span class="foot-dot"></span><span>SOC v1.0 · lokal isoliert</span></div>
   </aside>
 
   <div class="content">
     <header class="topbar">
-      <button id="menu-toggle" class="icon-btn" aria-label="Navigation öffnen">☰</button>
-      <div class="topbar-title"><span id="crumb">COMMAND CENTER</span> / <b id="view-title">SOC Übersicht</b></div>
+      <button id="menu-toggle" class="icon-btn" type="button" aria-label="Navigation öffnen">☰</button>
+      <div class="topbar-title" id="breadcrumb"><span>COMMAND CENTER</span></div>
+      <div class="global-search">
+        <i class="ic-search"></i>
+        <input id="global-search" type="search" autocomplete="off" placeholder="Global suchen – Events, Incidents, IPs …" aria-label="Globale Suche">
+        <div id="search-results" class="search-results hidden" role="listbox"></div>
+      </div>
       <div class="topbar-actions">
+        <button id="quick-critical" class="icon-btn quick-critical" type="button" title="Kritische Incidents öffnen">
+          <i class="ic-shield"></i><span id="critical-count" class="quick-count">0</span>
+        </button>
         <span class="pill" id="pill-status">SYSTEM PRÜFUNG</span>
         <span class="pill" id="pill-sources">QUELLEN –</span>
-        <button id="notif-btn" class="icon-btn" aria-label="Benachrichtigungen">🔔<span id="notif-count" class="dot hidden">0</span></button>
-        <div class="user-chip"><b id="user-name">–</b><span id="user-role">–</span></div>
-        <button id="logout-btn" class="btn ghost small">Abmelden</button>
+        <div class="relative">
+          <button id="notif-btn" class="icon-btn" type="button" aria-label="Benachrichtigungen" aria-expanded="false"><i class="ic-bell"></i><span id="notif-count" class="dot hidden">0</span></button>
+          <div id="notif-panel" class="notif-panel hidden" role="dialog" aria-label="Benachrichtigungen">
+            <div class="notif-head">
+              <b>Benachrichtigungen</b>
+              <div class="row-actions">
+                <button class="btn ghost small" type="button" data-act="notif-mode" data-mode="unread">Ungelesen</button>
+                <button class="btn ghost small" type="button" data-act="notif-mode" data-mode="all">Verlauf</button>
+              </div>
+            </div>
+            <div id="notif-list" class="notif-list"></div>
+            <div class="notif-foot"><button id="notif-mark-all" class="btn small" type="button" data-act="notif-mark-all">Alle als gelesen markieren</button></div>
+          </div>
+        </div>
+        <button id="settings-btn" class="icon-btn" type="button" title="Einstellungen" aria-label="Einstellungen"><i class="ic-cog"></i></button>
+        <button id="profile-btn" class="user-chip" type="button" title="Benutzerprofil">
+          <b id="user-name">–</b><span id="user-role">–</span>
+        </button>
+        <button id="logout-btn" class="btn ghost small" type="button">Abmelden</button>
       </div>
     </header>
     <main id="main" tabindex="-1"></main>
@@ -80,6 +122,7 @@
 <div id="modal-root" class="modal-root hidden"><div class="modal-backdrop"></div><div id="modal-box" class="modal-box" role="dialog" aria-modal="true"></div></div>
 <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
+<script src="/static/js/ui.js" defer></script>
 <script src="/static/js/charts.js" defer></script>
 <script src="/static/js/app.js" defer></script>
 </body>

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
-from . import db
+from . import db, notifications
 from .detection import severity_rank
 
 CRITICAL_ACTIONS = {"block_ip", "isolate_endpoint", "change_firewall"}
@@ -34,10 +34,9 @@ def _trigger_matches(con, event: dict, trigger: dict) -> bool:
     return True
 
 
-def notify(con, recipient: str, title: str, body: str, ref_type="", ref_id=""):
-    con.execute(
-        "INSERT INTO notifications(ts,recipient,title,body,ref_type,ref_id) VALUES(?,?,?,?,?,?)",
-        (db.now(), recipient[:120], title[:200], body[:1000], ref_type, str(ref_id)))
+def notify(con, recipient: str, title: str, body: str, ref_type="", ref_id="",
+           priority: str = "info"):
+    return notifications.create(con, title, body, recipient, priority, ref_type, ref_id)
 
 
 def evaluate(con, event: dict, alerts: list[dict], incident_id: int | None):
@@ -61,7 +60,8 @@ def evaluate(con, event: dict, alerts: list[dict], incident_id: int | None):
                 status, note = "executed", "Priorität gesetzt"
             elif kind == "notify":
                 notify(con, target, f"SOC-Alarm: {event.get('title', '')}",
-                       f"{event.get('severity', '').upper()} von {event.get('src_ip', '')} — {detail}")
+                       f"{event.get('severity', '').upper()} von {event.get('src_ip', '')} — {detail}",
+                       priority=event.get("severity", "high"))
                 status, note = "executed", f"Benachrichtigung an {target}"
             elif kind == "comment" and incident_id:
                 con.execute("INSERT INTO incident_comments(incident_id,ts,author,text) VALUES(?,?,?,?)",
@@ -83,7 +83,8 @@ def evaluate(con, event: dict, alerts: list[dict], incident_id: int | None):
                      f"{kind} / {target} / {note}", severity="warning" if status == "pending_approval" else "info")
             if status == "pending_approval":
                 notify(con, "all", f"Freigabe erforderlich: {kind}",
-                       f"Regel {rule['name']} möchte {kind} für {target}. {note}", "soar", rule["id"])
+                       f"Regel {rule['name']} möchte {kind} für {target}. {note}", "soar", rule["id"],
+                       priority="critical")
             executed.append((kind, status))
     return executed
 

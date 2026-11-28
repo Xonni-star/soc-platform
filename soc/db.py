@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -345,6 +345,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   recipient TEXT NOT NULL,
   title TEXT NOT NULL,
   body TEXT NOT NULL DEFAULT '',
+  priority TEXT NOT NULL DEFAULT 'info',
   ref_type TEXT NOT NULL DEFAULT '',
   ref_id TEXT NOT NULL DEFAULT '',
   read INTEGER NOT NULL DEFAULT 0
@@ -412,7 +413,10 @@ def init_db():
             con.execute("ALTER TABLE raw_events ADD COLUMN source_type TEXT NOT NULL DEFAULT ''")
         if "is_demo" not in columns:
             con.execute("ALTER TABLE raw_events ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0")
-        con.execute("INSERT OR IGNORE INTO schema_meta(key,value) VALUES('version',?)",
+        notification_columns = {row["name"] for row in con.execute("PRAGMA table_info(notifications)")}
+        if "priority" not in notification_columns:
+            con.execute("ALTER TABLE notifications ADD COLUMN priority TEXT NOT NULL DEFAULT 'info'")
+        con.execute("INSERT OR REPLACE INTO schema_meta(key,value) VALUES('version',?)",
                     (str(SCHEMA_VERSION),))
         _seed_static(con)
         _seed_admin(con)

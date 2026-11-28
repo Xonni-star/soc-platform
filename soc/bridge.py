@@ -54,3 +54,12 @@ def _put(queue: asyncio.Queue, message: dict):
 
 def recent() -> list[dict]:
     return list(_recent)
+
+
+def bound() -> bool:
+    """True, sobald der Worker die Brücke an den Event-Loop gebunden hat."""
+    return _loop is not None
+
+
+def subscriber_count() -> int:
+    return len(_subscribers)

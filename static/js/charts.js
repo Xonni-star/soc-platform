@@ -23,7 +23,11 @@ window.SOCCharts = (function () {
       const color = s.color || colors[si % colors.length];
       paths += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
       s.points.forEach((p, i) => {
-        if (i === s.points.length - 1 || i === 0) paths += `<circle cx="${x(i).toFixed(1)}" cy="${y(Number(p.value) || 0).toFixed(1)}" r="2.5" fill="${color}"/>`;
+        const cx = x(i).toFixed(1), cy = y(Number(p.value) || 0).toFixed(1);
+        paths += `<circle class="chart-point" cx="${cx}" cy="${cy}" r="5" fill="transparent" ` +
+          `data-filter-key="${esc(s.filterKey || 'date_from')}" data-filter-value="${esc(p.label)}">` +
+          `<title>${esc(p.label)}: ${esc(p.value)}</title></circle>`;
+        if (i === s.points.length - 1 || i === 0) paths += `<circle cx="${cx}" cy="${cy}" r="2.5" fill="${color}"/>`;
       });
     });
     const ticks = labels.map((l, i) => (i % Math.max(1, Math.ceil(n / 6)) === 0 || i === n - 1)
@@ -40,9 +44,14 @@ window.SOCCharts = (function () {
       const pct = Math.max(2, ((Number(i.value) || 0) / max) * 100);
       const color = i.color || '#35d8ff';
       const y = n * rowH;
-      return `<text x="0" y="${y + 15}" fill="#a9bdcf" font-size="10">${esc(String(i.label).slice(0, 30))}</text>` +
+      const key = i.filterKey || opts.filterKey || '';
+      const val = i.filterValue == null ? i.label : i.filterValue;
+      const attrs = key ? ` class="chart-click" data-filter-key="${esc(key)}" data-filter-value="${esc(val)}" role="button" tabindex="0"` : '';
+      return `<g${attrs}>` +
+        `<title>${esc(i.label)}: ${esc(i.value)}</title>` +
+        `<text x="0" y="${y + 15}" fill="#a9bdcf" font-size="10">${esc(String(i.label).slice(0, 30))}</text>` +
         `<rect x="180" y="${y + 5}" width="${(pct * 3.8).toFixed(1)}" height="10" rx="3" fill="${color}"/>` +
-        `<text x="${width}" y="${y + 15}" fill="${color}" font-size="10" text-anchor="end">${esc(i.value)}</text>`;
+        `<text x="${width}" y="${y + 15}" fill="${color}" font-size="10" text-anchor="end">${esc(i.value)}</text></g>`;
     }).join('');
     return `<svg viewBox="0 0 ${width} ${list.length * rowH}" role="img" aria-label="Rangfolge">${rows}</svg>`;
   }
@@ -55,10 +64,14 @@ window.SOCCharts = (function () {
     parts.forEach((p, i) => {
       const frac = (Number(p.value) || 0) / total;
       const len = frac * c;
-      segs += `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${p.color || colors[i % colors.length]}" stroke-width="15" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 70 70)"/>`;
+      segs += `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${p.color || colors[i % colors.length]}" stroke-width="15" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 70 70)"><title>${esc(p.label)}: ${esc(p.value)}</title></circle>`;
       offset += len;
     });
-    const legend = parts.map((p, i) => `<span class="badge">${esc(p.label)} ${p.value}</span>`).join(' ');
+    const legend = parts.map((p) => {
+      const key = p.filterKey || opts.filterKey || '';
+      const attrs = key ? ` class="chart-click" data-filter-key="${esc(key)}" data-filter-value="${esc(p.filterValue == null ? p.label : p.filterValue)}" role="button" tabindex="0"` : '';
+      return `<span class="badge chart-legend"${attrs}>${esc(p.label)} ${esc(p.value)}</span>`;
+    }).join(' ');
     return `<div class="donut-wrap">` +
       `<svg viewBox="0 0 ${size} ${size}" width="140" height="140" role="img" aria-label="Verteilung">${segs}` +
       `<text x="70" y="75" text-anchor="middle" fill="#dce7f2" font-size="18">${total}</text></svg>` +
@@ -82,5 +95,15 @@ window.SOCCharts = (function () {
       `<text x="60" y="56" text-anchor="middle" fill="${color}" font-size="18">${esc(Math.round(ratio * 100))}%</text></svg>`;
   }
 
-  return { line, bars, donut, heat, gauge, colors, esc };
+  function sparkline(values, color = '#35d8ff') {
+    const list = (values || []).map((v) => Number(v) || 0);
+    if (!list.length) return '<div class="empty">Keine Daten</div>';
+    const width = 120, height = 26, max = Math.max(1, ...list);
+    const pts = list.map((v, i) => `${(i / Math.max(1, list.length - 1) * width).toFixed(1)},` +
+      `${(height - 2 - (v / max) * (height - 4)).toFixed(1)}`).join(' ');
+    return `<svg viewBox="0 0 ${width} ${height}" class="sparkline" role="img" aria-label="Trend">` +
+      `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  }
+
+  return { line, bars, donut, heat, gauge, sparkline, colors, esc };
 })();

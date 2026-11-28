@@ -6,7 +6,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Request, status as http_status
 from pydantic import BaseModel
 
-from .. import db, detection, security
+from .. import db, detection, notifications, security
 from ..api_helpers import actor, fail, integer
 
 router = APIRouter(prefix="/api/incidents", tags=["incidents"])
@@ -104,6 +104,9 @@ def create_incident(data: IncidentCreate, request: Request,
         con.execute("INSERT INTO incident_actions(incident_id,ts,author,action,result) VALUES(?,?,?,?,?)",
                     (rid, db.now(), who, "incident_created", "Manuell angelegt"))
         db.audit(con, who, "incident_created", "incidents", uid, data.title[:200], user["user_id"], ip)
+        priority = data.severity if data.severity in notifications.PRIORITIES else "medium"
+        notifications.create(con, f"Neuer Incident {uid}", data.title[:200], priority=priority,
+                             ref_type="incident", ref_id=uid)
     return {"ok": True, "id": rid, "incident_uid": uid}
 
 
@@ -160,7 +163,7 @@ def change_status(incident_id: int, data: StatusChange, request: Request,
     if not security.has_permission(user["role"], needed):
         fail(http_status.HTTP_403_FORBIDDEN, f"Berechtigung '{needed}' fehlt")
     with db.session(write=True) as con:
-        row = db.one(con, "SELECT status,incident_uid FROM incidents WHERE id=?", (incident_id,))
+        row = db.one(con, "SELECT status,incident_uid,assigned_to FROM incidents WHERE id=?", (incident_id,))
         if not row:
             fail(http_status.HTTP_404_NOT_FOUND, "Incident nicht gefunden")
         old = row["status"]
@@ -176,6 +179,19 @@ def change_status(incident_id: int, data: StatusChange, request: Request,
         db.audit(con, who, "incident_status", "incidents", row["incident_uid"],
                  f"{old} → {data.status}", user["user_id"], ip,
                  "warning" if data.status == "Eskaliert" else "info")
+        if old != data.status:
+            if data.status == "Eskaliert":
+                notifications.create(
+                    con, f"Eskalation: {row['incident_uid']}",
+                    f"{who} hat {row['incident_uid']} von {old} nach {data.status} eskaliert. "
+                    f"Grund: {data.reason[:240] or 'kein Grund angegeben'}",
+                    priority="critical", ref_type="incident", ref_id=row["incident_uid"])
+            elif row["assigned_to"]:
+                notifications.create(
+                    con, f"Statusänderung: {row['incident_uid']}",
+                    f"{row['incident_uid']}: {old} → {data.status}",
+                    recipient=row["assigned_to"], priority="info",
+                    ref_type="incident", ref_id=row["incident_uid"])
     return {"ok": True, "status": data.status}
 
 
@@ -185,6 +201,7 @@ def assign(incident_id: int, data: AssignData, request: Request,
     who, ip = actor(user, request)
     with db.session(write=True) as con:
         _require_incident(con, incident_id)
+        incident = db.one(con, "SELECT incident_uid FROM incidents WHERE id=?", (incident_id,))
         target = db.one(con, "SELECT username,role,mfa_enabled FROM users WHERE username=? COLLATE NOCASE",
                         (data.username.strip(),))
         if not target or not target["mfa_enabled"]:
@@ -198,6 +215,11 @@ def assign(incident_id: int, data: AssignData, request: Request,
                     (incident_id, db.now(), who, "assigned", target["username"]))
         db.audit(con, who, "incident_assigned", "incidents", incident_id, target["username"],
                  user["user_id"], ip)
+        notifications.create(
+            con, f"Zugewiesener Incident: {incident['incident_uid']}",
+            f"{who} hat {incident['incident_uid']} Ihnen zugewiesen.",
+            recipient=target["username"], priority="medium",
+            ref_type="incident", ref_id=incident["incident_uid"])
     return {"ok": True}
 
 
@@ -257,7 +279,7 @@ def escalate(incident_id: int, data: TextData, request: Request,
              user: dict = Depends(security.require("incidents.escalate"))):
     who, ip = actor(user, request)
     with db.session(write=True) as con:
-        row = db.one(con, "SELECT status FROM incidents WHERE id=?", (incident_id,))
+        row = db.one(con, "SELECT status,incident_uid FROM incidents WHERE id=?", (incident_id,))
         if not row:
             fail(http_status.HTTP_404_NOT_FOUND, "Incident nicht gefunden")
         con.execute("INSERT INTO incident_escalations(incident_id,ts,author,from_status,to_status,reason) "
@@ -266,6 +288,10 @@ def escalate(incident_id: int, data: TextData, request: Request,
         con.execute("UPDATE incidents SET status='Eskaliert', updated_at=? WHERE id=?", (db.now(), incident_id))
         db.audit(con, who, "incident_escalated", "incidents", incident_id, data.text[:160],
                  user["user_id"], ip, "warning")
+        notifications.create(
+            con, f"Eskalation: {row['incident_uid']}",
+            f"{who} hat {row['incident_uid']} eskaliert. Grund: {data.text[:240] or 'kein Grund angegeben'}",
+            priority="critical", ref_type="incident", ref_id=row["incident_uid"])
     return {"ok": True}
 
 

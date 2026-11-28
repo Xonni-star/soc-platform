@@ -6,7 +6,7 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import db
+from . import db, notifications
 
 INCIDENT_STATUSES = [
     "Neu", "Triage", "In Analyse", "In Bearbeitung", "Eskaliert",
@@ -101,6 +101,11 @@ def create_alert(con, event: dict, rule: dict, hits: list | None = None) -> int:
          f"{rule['name']}: {event.get('title', '')}"[:200], rule["severity"], "new",
          description, mitre, int(bool(event.get("is_demo")))))
     db.audit(con, "system", "alert_created", "alerts", uid, rule["name"], severity=rule["severity"])
+    if rule["severity"] in ("critical", "high"):
+        notifications.create(
+            con, f"{rule['severity'].upper()} Alarm: {rule['name']}",
+            f"{event.get('title', '')} – Quelle {event.get('src_ip') or event.get('source') or ' unbekannt'}",
+            priority=rule["severity"], ref_type="alert", ref_id=uid)
     return cur.lastrowid
 
 
@@ -141,6 +146,9 @@ def create_incident(con, event: dict, alerts: list[dict] | None = None,
     for alert in alerts or []:
         con.execute("UPDATE alerts SET status=? WHERE id=?", ("acknowledged", alert["id"]))
     db.audit(con, actor, "incident_created", "incidents", uid, title[:200], severity=sev)
+    priority = sev if sev in notifications.PRIORITIES else "medium"
+    notifications.create(con, f"Neuer Incident {uid}", title[:200], priority=priority,
+                         ref_type="incident", ref_id=uid)
     return incident_id
 
 
