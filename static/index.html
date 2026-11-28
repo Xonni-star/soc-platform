@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>SecurityOps SOC Command Center</title>
+<link rel="stylesheet" href="/static/css/soc.css">
+</head>
+<body>
+<div id="login-screen" class="login-screen">
+  <form id="login-form" class="login-card" autocomplete="off">
+    <div class="login-mark">SO</div>
+    <h1>Security Operations Center</h1>
+    <p class="muted">Authentifizierung erforderlich</p>
+    <label for="login-user">Benutzername</label>
+    <input id="login-user" name="username" autocomplete="username" required>
+    <label for="login-pass">Passwort</label>
+    <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+    <label for="login-mfa">MFA-Code <span class="muted">(falls aktiviert)</span></label>
+    <input id="login-mfa" name="mfa_code" inputmode="numeric" autocomplete="one-time-code">
+    <button class="btn primary wide" type="submit">Anmelden</button>
+    <p id="login-error" class="error" role="alert"></p>
+  </form>
+</div>
+
+<div id="app-shell" class="shell hidden">
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">SO</div>
+      <div><b>SECURITYOPS</b><span>COMMAND CENTER</span></div>
+    </div>
+    <nav id="nav" aria-label="Hauptnavigation">
+      <div class="nav-group">COMMAND CENTER</div>
+      <a href="#dashboard" data-view="dashboard"><i class="ic-grid"></i>SOC Übersicht</a>
+      <a href="#live" data-view="live"><i class="ic-pulse"></i>Live Monitoring</a>
+      <a href="#alarms" data-view="alarms"><i class="ic-bell"></i>Alarmzentrale <span class="nav-badge" id="nav-alerts">0</span></a>
+      <div class="nav-group">SECURITY OPERATIONS</div>
+      <a href="#incidents" data-view="incidents"><i class="ic-shield"></i>Incident Management</a>
+      <a href="#siem" data-view="siem"><i class="ic-layers"></i>SIEM</a>
+      <a href="#intel" data-view="intel"><i class="ic-target"></i>Threat Intelligence</a>
+      <a href="#network" data-view="network"><i class="ic-network"></i>Network Security</a>
+      <a href="#endpoints" data-view="endpoints"><i class="ic-device"></i>Endpoint Security</a>
+      <a href="#vulnerabilities" data-view="vulnerabilities"><i class="ic-warning"></i>Vulnerability Mgmt</a>
+      <div class="nav-group">AUTOMATION</div>
+      <a href="#soar" data-view="soar"><i class="ic-bolt"></i>SOAR</a>
+      <a href="#rules" data-view="rules"><i class="ic-sliders"></i>Automatisierungsregeln</a>
+      <a href="#playbooks" data-view="playbooks"><i class="ic-list"></i>Playbooks</a>
+      <div class="nav-group">ANALYSE</div>
+      <a href="#explorer" data-view="explorer"><i class="ic-search"></i>Event Explorer</a>
+      <a href="#analytics" data-view="analytics"><i class="ic-chart"></i>Security Analytics</a>
+      <a href="#reports" data-view="reports"><i class="ic-file"></i>Reports</a>
+      <a href="#audit" data-view="audit"><i class="ic-history"></i>Audit Trail</a>
+      <div class="nav-group">VERWALTUNG</div>
+      <a href="#users" data-view="users"><i class="ic-user"></i>SOC-Team</a>
+      <a href="#roles" data-view="roles"><i class="ic-key"></i>Rollen &amp; Berechtigungen</a>
+      <a href="#sources" data-view="sources"><i class="ic-database"></i>Datenquellen</a>
+      <a href="#integrations" data-view="integrations"><i class="ic-plug"></i>Integrationen</a>
+      <a href="#config" data-view="config"><i class="ic-cog"></i>Systemkonfiguration</a>
+    </nav>
+    <div class="sidebar-foot">Eigenständige SOC-Plattform · v1.0</div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <button id="menu-toggle" class="icon-btn" aria-label="Navigation öffnen">☰</button>
+      <div class="topbar-title"><span id="crumb">COMMAND CENTER</span> / <b id="view-title">SOC Übersicht</b></div>
+      <div class="topbar-actions">
+        <span class="pill" id="pill-status">SYSTEM PRÜFUNG</span>
+        <span class="pill" id="pill-sources">QUELLEN –</span>
+        <button id="notif-btn" class="icon-btn" aria-label="Benachrichtigungen">🔔<span id="notif-count" class="dot hidden">0</span></button>
+        <div class="user-chip"><b id="user-name">–</b><span id="user-role">–</span></div>
+        <button id="logout-btn" class="btn ghost small">Abmelden</button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+
+<div id="modal-root" class="modal-root hidden"><div class="modal-backdrop"></div><div id="modal-box" class="modal-box" role="dialog" aria-modal="true"></div></div>
+<div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+<script src="/static/js/charts.js" defer></script>
+<script src="/static/js/app.js" defer></script>
+</body>
+</html>
