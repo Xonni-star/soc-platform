@@ -17,6 +17,8 @@ Ein eigenständiges Security Operations Center mit SIEM-/SOAR-Grundfunktionen, I
 - Echte Exporte: Lagebericht als PDF und CSV-Exporte für Events, Alerts, Incidents, IoCs, Assets, Vulnerabilities und Audit.
 - Vanilla-JS-SPA ohne externe CDN-Abhängigkeiten; responsives Dark Theme.
 - SOC Command Center mit acht KPIs, regelbasiertem Systemzustand, Live-Eventstream, Incident-/Threat-/Quellenübersichten und SOC-Aktivität.
+- Phase-5-Live-Monitoring mit echten Events/s, Events/Minute/Stunde, Queue-, Latenz-, Fehler- und Quellenstatus, Live Event Stream mit Filtern/Drilldown/CSV-Export, zentraler Datenquellen-/Collector-/Agentenverwaltung und technischer Ingestion-Health getrennt von Security-Alerts.
+- Wazuh-Connector für Manager-API (Agenten) und Indexer-Alerts, Firewall-Syslog-Normalisierung für pfSense/OPNsense/Fortinet/Sophos/Cisco/Palo Alto und sichere Collector-Ingestion mit kurzlebigen Tokens, Nonce-Replay-Schutz und Secret-Rotation. Externe Systeme bleiben standardmäßig deaktiviert und werden ohne echten Test nicht als verbunden ausgegeben.
 - Berechtigungsbewusste globale Suche und Benachrichtigungszentrale mit Priorität, Verlauf, Referenz und per-User-Lesestatus.
 
 ## 2. Schnellstart lokal
@@ -66,17 +68,19 @@ curl -sS -X POST http://127.0.0.1:8443/api/admin/demo/clear \
 
 ```text
 REST-Ingest / Token-Ingest / Syslog UDP/TCP/TLS / interne Quellen
+Wazuh Manager/Indexer / Collector (JWT + Nonce)
                     |
-              Validierung + Ratenlimit + unveränderte Rohspeicherung
+          Annahme + Auth + Validierung + Ratenlimit + unveränderte Rohspeicherung
                     v
-              raw_events (SQLite, WAL, Retry/DLQ)
+              raw_events (SQLite, WAL, Retry/DLQ, collector_id)
                     |
                     v
- zentraler Worker: Normalisierung (ECS/OCSF) -> event_enrichments -> events
+ zentraler Worker: Normalisierung (ECS/OCSF, Firewall-Vendors)
+                    -> event_enrichments -> events
                     -> Detection Rules -> alerts -> Korrelation -> correlation_results
                     -> Incidents -> SOAR -> WebSocket-Bridge -> /ws/live -> SPA
                     |
-                    +--> Explorer, Metriken, Health, Audit, Exporte
+                    +--> Explorer, Live-Metriken, Health, Audit, Exporte
 ```
 
 Zentrale Module:
@@ -95,7 +99,11 @@ Zentrale Module:
 | `soc/routers/siem.py` | Explorer, Korrelation, Queue/DLQ/Retry, Metriken, Ingestion-Admin |
 | `soc/routers/rules.py` | Rule-CRUD, SIGMA Import/Export, Dry-Run, Historie |
 | `soc/soar.py` | Regeln, Freigabepflicht, Benachrichtigungen |
-| `soc/integrations.py` | Threat-Intel-Tests und Feed-Sync mit SSRF-Schutz |
+| `soc/integrations.py` | Threat-Intel-Tests und Feed-Sync mit SSRF-Schutz, verschlüsselte Wazuh-Konfiguration |
+| `soc/collectors.py` | Collector-Identitäten, HMAC-Secret-Hash, Token, Nonce-Schutz, Rotation |
+| `soc/wazuh.py` | Wazuh-Manager-Agenten und Indexer-Alerts (nur mit gültiger Konfiguration) |
+| `soc/ingestion_health.py` | Technische Ingestion-Warnungen getrennt von Security-Alerts |
+| `soc/routers/live.py` | Live-Metriken, Infrastruktur, Health, Quellen, Collector, Agenten, Stream/Export |
 | `soc/analytics.py` | Kennzahlen, Trends, benutzerbezogene Lesestatus |
 | `soc/health.py` | Regelbasierter Systemzustand, getrennt von der Betriebsverfügbarkeit |
 | `soc/notifications.py` | Priorisierte, referenzierte Benachrichtigungen und Lesestatus |
@@ -128,6 +136,9 @@ Alle Endpunkte außer `/api/health`, `/api/auth/login` und `/api/ingest/token` e
 | SOAR | Regeln, Executions, Freigabe/Ablehnung, Statistik |
 | Analytics/Reports | Overview, Detail, PDF, CSV, Audit, Benachrichtigungen, `/api/system/health` |
 | Suche | `/api/search` mit berechtigungsbewussten Ergebnisgruppen; mindestens zwei Zeichen |
+| Live-Monitoring | `/api/live/metrics`, `/infrastructure`, `/health`, `/connections`, `/sources`, `/collectors`, `/agents`, `/connectors/wazuh`, `/integration-logs`, `/stream`, `/stream/export` |
+| Live-Admin | `/api/admin/live/sources`, `/collectors`, `/connectors/wazuh/config\|test\|sync`, `/api/live/health/check`, `/health/{id}/resolve` |
+| Collector | `/api/collectors/token`, `/heartbeat`, `/events` (Token im Header, Nonce pro Anfrage) |
 | Admin | Benutzer, Rollen, Quellen, Integrationen, Konfiguration, Demo, Status |
 
 Das Dashboard nutzt ausschließlich diese Endpunkte. `status` beschreibt den Gesamtzustand inklusive offener kritischer Incidents und neuer Alarme; `availability` bewertet getrennt nur Datenbank, Event-Pipeline, WebSocket-Brücke, Datenquellen und Verarbeitungsfehler. Es wird kein erfundener Verfügbarkeits-Prozentwert ausgegeben.
@@ -146,10 +157,16 @@ Der Aufruf quittiert nur `queued`; die Verarbeitung erfolgt asynchron im Worker 
 ### WebSocket
 
 ```text
-ws://127.0.0.1:8443/ws/live?token=<JWT>
+ws://127.0.0.1:8443/ws/live
 ```
 
-Nach `hello` werden Ereignisse und `ping`-Keepalives gesendet.
+Der Token wird **nicht** in die URL geschrieben, sondern als erste Nachricht gesendet:
+
+```json
+{"type":"auth","token":"<JWT>"}
+```
+
+Danach liefert die Verbindung `hello`, Ereignisse, Metrik-, Health- und Collector-Nachrichten sowie `ping`-Keepalives. Die Verbindung erfordert `events.view`; `health`-Nachrichten benötigen zusätzlich `system.view`, `metrics` `analytics.view` und `collector` `sources.view`.
 
 ## 6. Rollen und Sicherheitsmodell
 
@@ -181,7 +198,7 @@ PY
 .venv/bin/pytest -q
 ```
 
-Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand: **56 Tests bestanden**, 1 Starlette/httpx-Deprecation-Warning (API, Pipeline, RBAC, Regressions, Phase 2, Phase 3 und Phase 4 inklusive Ingestion, Normalisierung, Explorer, Korrelation, Rules/SIGMA, Alerts, Queue und Lastmessung). Browserprüfungen sind in `docs/PHASE2-BROWSER-TESTS.md` und `docs/SIEM-PHASE4-AUDIT.md` dokumentiert; gemessene Lastwerte ebendort in Abschnitt 14.
+Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand: **66 Tests bestanden**, 1 Starlette/httpx-Deprecation-Warning (API, Pipeline, RBAC, Regressions, Phase 2–5 inklusive Ingestion, Normalisierung, Explorer, Korrelation, Rules/SIGMA, Alerts, Queue, Collector-Auth, Wazuh-Logik, Health, Lastmessung). Browserprüfungen sind in `docs/PHASE2-BROWSER-TESTS.md`, `docs/SIEM-PHASE4-AUDIT.md` und `docs/PHASE5-LIVE-MONITORING.md` dokumentiert; gemessene Lastwerte ebendort.
 
 ## 8. Docker / Compose
 
@@ -201,8 +218,11 @@ Compose veröffentlicht nur `127.0.0.1:8443`. Im Container läuft Uvicorn auf `0
 - Syslog: `SOC_SYSLOG_ENABLED=1` aktiviert UDP `SOC_SYSLOG_HOST:SOC_SYSLOG_PORT` (Standard 127.0.0.1:5514). Optional TCP über `SOC_SYSLOG_TCP_ENABLED=1` (5515) und TLS über `SOC_SYSLOG_TLS_ENABLED=1` (6514, `SOC_SYSLOG_TLS_CERT`/`SOC_SYSLOG_TLS_KEY`). Bei Bindefehlern wird die Quelle als `error` markiert.
 - Anreicherung: extern standardmäßig aus (`SOC_ENRICH_EXTERNAL=0`); bei Aktivierung nur HTTPS mit `SOC_ENRICH_HOSTS`-Allowlist, `SOC_ENRICH_TIMEOUT` und `SOC_ENRICH_MAX_BYTES`.
 - Pipeline-Grenzen: `SOC_MAX_PAYLOAD_BYTES`, `SOC_BATCH_SIZE`, `SOC_MAX_QUEUE_DEPTH`, `SOC_MAX_ATTEMPTS`, `SOC_RETRY_DELAY_SECONDS`, `SOC_RATE_LIMIT_PER_MINUTE`, `SOC_CORRELATION_INTERVAL`.
-- Integrationen: Externe Dienste werden erst nach erfolgreichem Test als `connected` markiert. Private Ziele benötigen explizit `SOC_INTEGRATION_ALLOW_PRIVATE=1`.
-- Exporte: PDF und CSV enthalten eine DEMO-Kennzeichnung, sofern demodatenhaltige Zeilen vorhanden sind.
+- Integrationen: Externe Dienste werden erst nach erfolgreichem Test als `connected` markiert. Private Ziele benötigen explizit `SOC_INTEGRATION_ALLOW_PRIVATE=1`; Wazuh zusätzlich `SOC_WAZUH_ALLOW_PRIVATE=1`.
+- Phase-5-Collector: Secret nur einmal bei Registrierung/Rotation ausgeben, Token im Header `X-Collector-Token`, Nonce pro Anfrage, `SOC_COLLECTOR_TOKEN_TTL`, `SOC_COLLECTOR_NONCE_WINDOW`, `SOC_COLLECTOR_RATE_LIMIT`.
+- Phase-5-Wazuh: standardmäßig `SOC_WAZUH_ENABLED=0`, TLS-Verifizierung an, optional `SOC_WAZUH_CA_BUNDLE`. Ohne Indexer-URL und Indexer-Zugangsdaten werden keine Alerts behauptet.
+- Phase-5-Health: Schwellen über `SOC_HEALTH_*`, `SOC_CERT_EXPIRY_WARN_DAYS` und `SOC_LIVE_METRICS_INTERVAL`; Warnungen liegen in `health_events`, nicht in `alerts`.
+- Exporte: PDF und CSV enthalten eine DEMO-Kennzeichnung, sofern demodatenhaltige Zeilen vorhanden sind. Der Live-Stream-CSV-Export enthält zusätzlich Beschreibung und Rohdaten.
 - Update: Dienst stoppen, Code aktualisieren, Tests ausführen, Dienst starten. Die Datenbank wird beim Start migriert.
 
 ## 10. Bekannte Grenzen
@@ -210,7 +230,7 @@ Compose veröffentlicht nur `127.0.0.1:8443`. Im Container läuft Uvicorn auf `0
 - Die Anwendung ist keine vollständige Enterprise-SIEM-Plattform; Erkennung und Korrelation sind regelbasiert und lokal. SIGMA wird als validierte Teilmenge unterstützt, nicht als beliebiger Query-Prozessor.
 - SQLite erlaubt nur einen zentralen Writer; Queue-Tiefe, Batchgröße und Ratenlimit sind die dokumentierten Zustellgrenzen. Nach drei Fehlversuchen bleibt ein Ereignis in der Dead Letter Queue und wird nicht automatisch erneut zugestellt.
 - Kein integrierter TLS-Terminierungsdienst: Die App hört auf Loopback; TLS muss bei Bedarf durch einen vorgeschalteten Reverse Proxy erfolgen.
-- Externe Threat-Intel-Integrationen benötigen gültige Zugangsdaten und Netzwerkzugriff; ohne Test bleiben sie `not_configured`.
+- Externe Threat-Intel-Integrationen benötigen gültige Zugangsdaten und Netzwerkzugriff; ohne Test bleiben sie `not_configured`. Wazuh, Windows Event Forwarding, echte Firewalls und entfernte Collector wurden in Phase 5 **nicht gegen echte Zielsysteme verifiziert**; der HTTP-Transport von Wazuh wurde nur gemockt getestet.
 - SOAR-Freigaben dokumentieren die manuelle Umsetzung; die Plattform greift nicht in Firewalls, IPs oder Endpoints ein.
 - Die Phase-1-Browserprüfung nutzte eine 390px-Viewport-Emulation. In Phase 2 wurden die echten `@media`-Regeln im Browser angewendet und der Drawer geprüft; eine erneute Touch-Emulation steht noch aus.
 
@@ -220,8 +240,8 @@ Compose veröffentlicht nur `127.0.0.1:8443`. Im Container läuft Uvicorn auf `0
 soc-platform/
 ├── soc/                 # FastAPI-App, Pipeline, Sicherheit, Router, Berichte
 ├── static/              # SPA, CSS, Charts
-├── tests/               # Backend-, API-, Pipeline-, RBAC-, Phasen-2/3/4-Prüfungen
-├── docs/                # ADRs, Abschlussbericht, IAM- und SIEM-Prüfberichte
+├── tests/               # Backend-, API-, Pipeline-, RBAC-, Phasen-2/3/4/5-Prüfungen
+├── docs/                # ADRs, Abschlussbericht, IAM-, SIEM- und Phase-5-Prüfberichte
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .env.example

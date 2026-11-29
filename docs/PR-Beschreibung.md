@@ -1,61 +1,58 @@
-# PR: Phase 4 – Echtes SIEM-Core
+# PR: Phase 5 – Live Monitoring & echte Datenquellen
 
-Basis: `feature/soc-phase3-iam` (`75d8e29`)
-Review-Branch: `feature/soc-phase4-siem` (lokal, nicht gepusht)
+Basis: `feature/soc-phase4-siem` (`530da7e`)
+Review-Branch: `feature/soc-phase5-live-monitoring` (lokal, nicht gepusht)
 Datum: 2026-11-29
 
 ## Ziel
 
-Vollständige SIEM-Verarbeitung echter Security Events: Ingestion → Validierung → Rohspeicherung → Normalisierung → Enrichment → Kategorisierung → Korrelation → Detection Rules → Alerts → Suche/Analyse. Keine Demo-Erkenntnisse, keine erfundenen Integrationen oder Kennzahlen, keine Verbindung zu `SecurityOps-Platform` oder anderen Produktivdiensten. Die bestehende SQLite-Architektur wird beibehalten; Retry, DLQ und Rückstau werden lokal umgesetzt.
+Vollständiges Live SOC Command Center mit echten Werten und echter Ingestion: Datenquellen-, Collector- und Agentenverwaltung, Wazuh-Connector, Firewall-/Linux-/Windows- und REST-Wege, Live Event Stream, technische Ingestion-Health und Auto-Refresh – ohne Demo-/Scheinverbindungen und ohne Verbindung zu `SecurityOps-Platform`. Alle Daten laufen durch die bestehende Phase-4-SIEM-Pipeline; es gibt keine zweite Verarbeitungskette.
 
 ## Änderungen
 
 ### Backend
 
-- `soc/config.py`: konfigurierbare Payload-/Batch-/Queue-Grenzen, Ratenlimit, Syslog TCP/TLS, externe Anreicherung mit Timeout/Allowlist, Korrelationsintervall.
-- `soc/db.py`: Schema v4 mit `ingest_endpoints`, `ingest_tokens`, `source_credentials`, `raw_events`, `event_enrichments`, `correlation_results`, `detection_rules`, `detection_rule_history`, `rule_executions` und erweiterten Alert-Spalten; idempotente Migration, Zeit-/Dedup-Indizes.
-- `soc/normalization.py`: JSON, CEF, LEEF, RFC 5424, RFC 3164, Windows Event JSON/XML und Klartext → flache Felder plus ECS/OCSF; Original unverändert in `raw`/`event.original`.
-- `soc/enrichment.py`: lokale Anreicherung standardmäßig, externe HTTPS-Abfragen nur mit Allowlist, Timeout, Größenlimit, ohne Redirect und ohne Codeausführung; getrennte Speicherung.
-- `soc/rules.py`: strikte Validierung von Detection Rules als Daten, SIGMA-Teilmenge, Versionshistorie; kein `eval`/`exec` und keine dynamischen SQL-Bezeichner.
-- `soc/detection.py`: Regelauswertung, fünf Korrelationsszenarien mit Fenstern/Schwellen/Ausnahmen/MITRE, Alert-Dedup und Priorisierung.
-- `soc/worker.py`: SQLite-Queue mit Retry/DLQ/Idempotenz, Batchverarbeitung, Syslog UDP/TCP/TLS, Heartbeat und Pipeline-Ausführung.
-- `soc/siem_metrics.py`: echte Events/s, Events heute, Severity-/Typ-/Quellenverteilungen, Latenz, Queue-Auslastung, fehlgeschlagene Events und fehlende Quellen.
-- Neue Router: `soc/routers/siem.py` (Explorer, Korrelation, Queue/DLQ/Retry, Metriken, Ingestion-Admin) und `soc/routers/rules.py` (CRUD, SIGMA, Dry-Run, Status, Historie).
-- Erweitert: `soc/routers/events.py` (Token-Hashes, Dedup, Größen-/Ratenlimit, Fehlerisolation), `soc/routers/alerts.py` (Gruppierung, Suppression, False Positive, Eskalation), `soc/health.py` (echte Queue-/Quellensignale), `soc/app.py` (Router-Registrierung).
+- `soc/config.py`: Phase-5-Schwellen für Collector-Token/Nonce/Rate, Wazuh, Health und Live-Metriken.
+- `soc/db.py`: Schema v5 mit `collectors`, `collector_nonces`, `agents`, `connection_logs`, `health_events`, `collector_id` in `raw_events`/`events`, erweiterten Quellen-/Integrationsspalten, Indizes, Seeds und `log_connection()`.
+- `soc/collectors.py`: HMAC-Secret-Hash, kurzlebige audiencespezifische JWTs, Nonce/Zeitfenster gegen Replay, Heartbeat, Rotation, Deaktivierung und Ratenlimit.
+- `soc/wazuh.py`: Manager-Authentifizierung, API-Version, Agenten-Sync, Indexer-Alert-Pull via `search_after`, TLS-Validierung, SSRF-Schutz und ehrlicher Status ohne Indexer-Zugangsdaten.
+- `soc/ingestion_health.py`: deduplizierte technische Warnungen aus echten Signalen, Benachrichtigungen, WS-Hinweise und Auflösung – getrennt von `alerts`.
+- `soc/routers/live.py`: `/api/live/*` für Metriken, Infrastruktur, Health, Connections, Sources, Collectors, Agents, Wazuh, Integration Logs, Stream und CSV-Export; `/api/admin/live/*` für Quellen/Collector/Wazuh; `/api/collectors/*` für Token/Heartbeat/Events.
+- `soc/normalization.py`: pfSense, OPNsense, Fortinet, Sophos, Cisco und Palo Alto als Vendor-Signaturen mit expliziten Feldern, ohne erfundene Werte.
+- `soc/worker.py`: Collector-Metriken und echte Statusupdates, periodische Health-/Wazuh-/Metrikläufe, Cleanup der neuen Tabellen.
+- `soc/siem_metrics.py`: echte Events/s, /min, /h, verarbeitet/fehlerhaft/verworfen/wartend, neue/kritische Alerts, aktive Incidents,Collector-/Agenten-/Pipeline-Status.
+- `soc/integrations.py`: verschlüsselte Konfigurations-Secrets und Wazuh-SSRF-Freigabe.
+- `soc/app.py`: Live-Router, Version `1.1.0`, WS-Autorisierung als erste Nachricht und rollenbasierte Nachrichtenfilter.
 
 ### Frontend
 
-- Neue Views `Korrelation` und `Event-Queue` in Navigation und SPA.
-- SIEM Event Explorer mit Volltext, Severity/Typ/IP/User/Host/Quelle/Zeitraum, Sortierung, Demo-Filter und Cursor-Pagination.
-- Event-Detailmodal mit Original, normalisierter ECS/OCSF-Sicht, Enrichment, verwandten Events und Korrelationen.
-- Rules-Ansicht mit Detection-Rule-Tabelle, SIGMA-Import, Neu/Crud, Status, Dry-Run und Historie.
-- Alarmzentrale mit Dedup-/Gruppierungsanzeige und Aktionen für Suppression, Eskalation und False Positive.
-- Robuster API-Fehlertext und Validierung der Suppressions-Eingabe in `static/js/app.js`.
+- Neue Views: SOC Command Center, Live Monitoring, Event Stream, Ingestion Health, Collector, Agenten und Integrationsprotokolle; Datenquellen-View erweitert.
+- Echte API-Daten, Filter, Detail-Drilldown, CSV-Export, Admin-Aktionen, Secret nur einmal im Modal, ehrliche Leerzustände.
+- Zentraler 7-Sekunden-Auto-Refresh mit Sichtbarkeitsprüfung, Busy-Guard und Seq-Check; Navigation und Aktionen rechtsbasiert ausgeblendet.
 
 ### Tests und Doku
 
-- `tests/test_phase4.py`: Ingestion/Token/Validierung, Formate mit unverändertem Original, Storage/Explorer, Korrelation inkl. Dedup, Rules/SIGMA/Historie ohne Codeausführung, Alert-Lifecycle/RBAC, Queue/DLQ/Retry/Metriken/Health und echte Lastmessung. Testdaten sind eindeutig markiert.
-- `docs/SIEM-PHASE4-AUDIT.md`: Architektur, Pipeline, Formate, Schema, Explorer, Korrelation, Rules, Alerts, Queue, Sicherheit, gemessene Last, offene Punkte und Anleitung für die erste Test-Datenquelle.
-- `README.md`, `docs/ABSCHLUSSBERICHT.md`: aktualisiert um Phase 3/4, aktuelle Zahlen und Betriebskonfiguration.
+- `tests/test_phase5.py`: 10 isolierte Tests mit eindeutigen `PHASE5-…`-Markern und reservierten IPs für Schema, Quellen, Collector-Auth/Replay/Rotation, Source-Binding, Metriken/Stream/Export, Health, Wazuh (gemockt), RBAC, Secret-Schutz und Last.
+- `docs/PHASE5-LIVE-MONITORING.md`: Architektur, Quellen, Collector-Installation, Wazuh, Betrieb, Fehlerbehebung und nicht verifizierte Integrationen.
+- `docs/PHASE5-ABSCHLUSSAUDIT.md`, `docs/ABSCHLUSSBERICHT.md`, `README.md`, `.env.example`, `pytest.ini`: aktualisiert.
 
 ## Verifikation
 
 - `.venv/bin/python -m py_compile soc/*.py soc/routers/*.py tests/*.py` – erfolgreich.
-- `esprima.parseScript()` für alle Dateien in `static/js/` – erfolgreich.
-- `.venv/bin/python -m pytest -q` – **56 bestanden**, 1 Starlette/httpx-Deprecation-Warning.
-- Browser-Smoke (isoliertes `SOC_DATA_DIR`, Loopback): Login, 29 Navigationseinträge inkl. `correlation`/`queue`, Explorer-Filter mit 3 Treffern, Event-Detailmodal mit drei getrennten Sichten, Korrelationslauf mit echtem Brute-Force-Treffer, Alarm-Suppression mit verifiziertem `suppressed_until`, Rule-Trockenlauf (12 geprüfte Events, 6 Treffer, keine Alarme), Queue-Ansicht; nach Reload keine App-Konsolenfehler.
-- Gemessene Last: 300 REST-Ingest-Requests → 68,1/s, 0 Fehler; 2000 Ereignisse enqueued → 137,1/s, verarbeitet → 988,3/s; 2300 `processed`; Ø Latenz 7449,98 ms inkl. Queue-Wartezeit; CPU +10,67 s; RSS-Spitze 119600 KiB. Details im SIEM-Audit Abschnitt 14.
+- `esprima.parseScript()` für `static/js/app.js` – erfolgreich.
+- `.venv/bin/python -m pytest -q` – **66 bestanden**, 1 Starlette/httpx-Deprecation-Warning (Phase 4: 56).
+- Browser-Smoke mit isoliertem `SOC_DATA_DIR`, Loopback und sechs eindeutig markierten Collector-Ereignissen: alle neuen Views mit echten Werten, Filter/Protokolle/Leerzustände geprüft, keine App-Konsolenfehler.
+- Lastmessung: 100/100 Collector-Events angenommen, 33,9 req/s in der letzten isolierten Messung im lokalen TestClient, alle über den Worker verarbeitet und persistiert. In der Gesamtsuite schwankte die Rate zwischen 16,0 und 38,2 req/s; sie wird nur protokolliert.
 
 ## Review-Hinweise
 
-- Rohdaten werden nie verändert; Anreicherung, Normalisierung und Alerts liegen in getrennten Tabellen.
-- Externe Anreicherung ist standardmäßig deaktiviert; HTTPS/Allowlist/Timeout sind verbindlich.
-- Detection Rules und SIGMA sind Daten, keine Skripte; schreibende Aktionen sind berechtigungsgeprüft und auditiert.
-- Ingest-Token werden nur als HMAC-Hash gespeichert; Quell-Credentials sind verschlüsselt und werden nie im Klartext ausgelesen.
-- Die SQLite-Queue ist ein lokaler, zentraler Writer mit dokumentierten Zustellgrenzen (3 Versuche, DLQ, maximale Tiefe).
-- Demo-Daten bleiben immer gekennzeichnet; Standardfilter zeigt Live-Daten.
-- Kein Push, PR oder Merge ohne Review: kein Remote und kein `gh`-CLI in dieser Umgebung. Docker-Image-Build bleibt wegen fehlendem Socket-Zugriff ungeprüft; `docker compose config` ist valide.
+- Kein erfundenes Live-Zahlwerk: alle Kennzahlen kommen aus `events`, `raw_events`, `worker_state`, `collectors` oder echten API-Antworten.
+- Quellstatus `connected` entsteht nur aus echtem Empfang bzw. echter API-Authentifizierung; ohne Konfiguration bleibt `incomplete_config`/`no_data`.
+- Collector-Secrets werden nie im Klartext gespeichert oder geloggt; Rotation invalidiert Tokens sofort.
+- Wazuh ist standardmäßig deaktiviert; ohne Indexer-URL und Zugangsdaten werden keine Alerts behauptet. Der HTTP-Transport wurde nur gemockt geprüft.
+- Technische Health-Warnungen liegen in `health_events` und bleiben getrennt von Security-Alerts.
+- Kein Push, PR oder Merge ohne Review: kein Remote und kein `gh`-CLI in dieser Umgebung. Docker-Image-Build bleibt wegen fehlendem Socket-Zugriff ungeprüft.
 
 ## Status
 
-Lokaler Review-Branch: `feature/soc-phase4-siem`, basierend auf `75d8e29`. Phase-4-Änderungen sind lokal vorbereitet; es wurden kein Push, kein GitHub-PR und kein Merge durchgeführt.
+Lokaler Review-Branch: `feature/soc-phase5-live-monitoring`, basierend auf `530da7e`. Es wurden kein Push, kein GitHub-PR und kein Merge durchgeführt; produktive Daten wurden nicht verändert.

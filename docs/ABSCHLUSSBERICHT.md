@@ -1,8 +1,8 @@
 # Abschlussbericht – SecurityOps SOC Command Center
 
 Datum: 2026-11-29
-Version: 1.4.0 (Phase 4)
-Review-Branches: `feature/soc-platform`, `feature/soc-phase2-frontend`, `feature/soc-phase3-iam`, `feature/soc-phase4-siem` (letzter Branch lokal, kein Push)
+Stand: Phase 5 (App-Version `1.1.0`)
+Review-Branches: `feature/soc-platform`, `feature/soc-phase2-frontend`, `feature/soc-phase3-iam`, `feature/soc-phase4-siem`, `feature/soc-phase5-live-monitoring` (letzter Branch lokal, kein Push)
 
 ## 1. Ziel und Scope
 
@@ -167,7 +167,7 @@ Phase 3 wurde als `feat(phase3): add IAM, RBAC, MFA and hardened session managem
 
 ## 12. Phase 4 – Echtes SIEM-Core
 
-Phase 4 baut auf derselben SQLite-Architektur auf und ist lokal uncommitted auf dem Review-Branch `feature/soc-phase4-siem` vorbereitet. Der vollständige Implementierungs- und Prüfbericht steht in `docs/SIEM-PHASE4-AUDIT.md`.
+Phase 4 baut auf derselben SQLite-Architektur auf und wurde lokal als `530da7e` auf `feature/soc-phase4-siem` committet. Der vollständige Implementierungs- und Prüfbericht steht in `docs/SIEM-PHASE4-AUDIT.md`.
 
 - Ingestion: REST/Token, Syslog UDP/TCP/TLS, JSON, CEF, LEEF, RFC 5424/3164 und Windows Event Log (JSON/XML); Token-Hashes, Raten-/Größenlimits, Fehlerisolierung und eigene Empfangszeit je Rohereignis.
 - Normalisierung: ECS/OCSF mit `event.*`, `observer.*`, `host.*`, `source.*`, `destination.*`, `user.*`, `process.*`, `network.protocol`, `rule.id` und `related.ip`; Original bleibt unverändert in `raw`/`event.original`.
@@ -181,18 +181,32 @@ Phase 4 baut auf derselben SQLite-Architektur auf und ist lokal uncommitted auf 
 - Verifikation: `py_compile` und `esprima.parseScript()` erfolgreich, `pytest -q` → **56 bestanden**, 1 Deprecation-Warning. Browser-Smoke im isolierten Verzeichnis: Explorer-Filter, Event-Details, Korrelationstreffer, Alarm-Suppression (verifiziert), Rule-Dry-Run (12 Events/6 Treffer, keine Alarme) und Queue ohne App-Konsolenfehler.
 - Echte Lastmessung (isoliertes Verzeichnis, Loopback): 300 REST-Requests → 68,1/s ohne Fehler; 2000 Ereignisse direkt eingereiht → 137,1/s, verarbeitet → 988,3/s; Rohstatus 2300 `processed`; Ø Latenz 7449,98 ms inkl. Queue-Wartezeit; CPU +10,67 s; RSS-Spitze 119600 KiB. Rohwerte in `/tmp/opencode/phase4-load.txt`, Auswertung in Abschnitt 14 des SIEM-Berichts.
 
-## 13. Fazit und nächste Schritte
+## 13. Phase 5 – Live Monitoring & echte Datenquellen
 
-Die Plattform erfüllt den Kernauftrag: eigenständiges SOC mit echten Datenflüssen, nachvollziehbaren Ereignissen und Incidents, sicherer Rollen-/MFA-Trennung, auditierten Freigaben, funktionierender Live-UI und automatisierten Tests. Phase 2 ergänzt die Command-Center-Shell, Phase 3 IAM/RBAC/MFA und gehärtete Sessions, Phase 4 das SIEM-Core von Ingestion bis Alarm. Der Dienst läuft auf `127.0.0.1:8443`, ohne bestehende Dienste zu beeinflussen.
+Phase 5 basiert auf `feature/soc-phase4-siem` (`530da7e`) und liegt als Review-Branch `feature/soc-phase5-live-monitoring` lokal vor. Der vollständige Bericht steht in `docs/PHASE5-LIVE-MONITORING.md`, das Abschlussaudit in `docs/PHASE5-ABSCHLUSSAUDIT.md`.
+
+- Schema v5: `collectors`, `collector_nonces`, `agents`, `connection_logs`, `health_events`; `collector_id` in Roh- und Normalisierungsereignissen; erweiterte Quellen-/Integrationsfelder; idempotente Migration.
+- Collector-Sicherheit: HMAC-Secret-Hash, kurzlebige Audience-JWTs, Nonce/Zeitfenster gegen Replay, Rotation über `cred_version`, Source-Binding, Ratenlimit, Heartbeat und Audit/Connection-Log.
+- Neue Live-APIs und Views: Command Center, Live Monitoring, Datenquellen, Collector, Agenten, Event Stream mit Filtern/Drilldown/CSV-Export, Ingestion Health und Integrationsprotokolle; 7-Sekunden-Auto-Refresh und rollenbasierte WS-Nachrichtenfilter.
+- Wazuh-Connector: Manager-Authentifizierung, Agenten-Sync, Indexer-Alert-Pull mit `search_after`, TLS-Verifizierung und SSRF-Schutz. Ohne Indexer-Zugangsdaten werden keine Alerts behauptet.
+- Ingestion-Health: echte technische Warnungen (Worker, Queue, Latenz, Fehlerrate, Quellen, Collector, Wazuh, Zertifikate), dedupliziert und getrennt von Security-Alerts.
+- Vendor-Normalisierung für pfSense, OPNsense, Fortinet, Sophos, Cisco und Palo Alto ohne erfundene Felder.
+- Verifikation: `py_compile` und `esprima.parseScript()` erfolgreich, `pytest -q` → **66 bestanden**, 1 Deprecation-Warning. Browser-Smoke im isolierten Verzeichnis: alle neuen Views mit echten Werten aus markierten Collector-Ereignissen, keine App-Konsolenfehler.
+- Lastmessung: 100/100 Collector-Events angenommen, 33,9 req/s in der letzten isolierten Messung im lokalen TestClient, alle über die bestehende Pipeline verarbeitet. Die Gesamtsuite zeigte schwankende 16,0–38,2 req/s; Annahme und Persistenz sind die harten Prüfkriterien.
+- Nicht real verifiziert: Wazuh (HTTP gemockt), Windows Event Forwarding, echte Firewalls, entfernte Collector und Docker-Image-Build.
+
+## 14. Fazit und nächste Schritte
+
+Die Plattform erfüllt den Kernauftrag: eigenständiges SOC mit echten Datenflüssen, nachvollziehbaren Ereignissen und Incidents, sicherer Rollen-/MFA-Trennung, auditierten Freigaben, funktionierender Live-UI und automatisierten Tests. Phase 2 ergänzt die Command-Center-Shell, Phase 3 IAM/RBAC/MFA und gehärtete Sessions, Phase 4 das SIEM-Core von Ingestion bis Alarm, Phase 5 Live-Ingestion, Verwaltung und technische Health-Überwachung. Der Dienst läuft auf `127.0.0.1:8443`, ohne bestehende Dienste zu beeinflussen.
 
 Nächste Schritte nach Review:
 
-1. Die vier Review-Branches in Reihenfolge reviewed und bewusst mergen; Phase 4 liegt lokal uncommitted vor.
+1. Die Review-Branches in Reihenfolge reviewed und bewusst mergen; Phase 5 liegt als lokaler Commit auf dem neuen Branch.
 2. Produktions-Secrets über einen Secrets-Manager setzen und Bootstrap-Passwort rotieren.
-3. Syslog-TCP/TLS, externe Anreicherung und echte Threat-Intel-Zugangsdaten erst nach Bewertung der Netzwerkfreigaben aktivieren.
-4. Reverse Proxy mit TLS vor die Loopback-Anwendung schalten, falls externer Zugriff gewünscht ist.
-5. Detection Rules, Korrelationsausnahmen, IoCs und Retention an die operative Umgebung anpassen; erste Datenquelle nach `docs/SIEM-PHASE4-AUDIT.md` Abschnitt 17 anlegen.
-6. Eine echte Touch-/Viewport-Emulation der Mobilansicht und einen Dauerlasttest unter Produktionsbedingungen nachholen.
+3. Wazuh, Syslog-TCP/TLS, externe Anreicherung und echte Threat-Intel-Zugangsdaten erst nach Bewertung der Netzwerkfreigaben und mit echten Zielsystemen aktivieren.
+4. Reverse Proxy mit TLS vor die Loopback-Anwendung schalten, falls externer Zugriff oder entfernte Collector gewünscht sind.
+5. Detection Rules, Korrelationsausnahmen, IoCs, Health-Schwellen und Retention an die operative Umgebung anpassen; erste Datenquelle nach `docs/SIEM-PHASE4-AUDIT.md` Abschnitt 17 bzw. `docs/PHASE5-LIVE-MONITORING.md` anlegen.
+6. Eine echte Touch-/Viewport-Emulation der Mobilansicht, einen Dauerlasttest und die verifizierte Inbetriebnahme von Wazuh/Firewalls/Windows nachholen.
 7. Docker-Image-Build nach Verfügbarkeit des Docker-Sockets erneut prüfen.
 
 Ein GitHub-PR konnte nicht angelegt werden, da in dieser Umgebung kein Remote und kein `gh`-CLI verfügbar sind. Die PR-Vorlage liegt unter `docs/PR-Beschreibung.md`; es erfolgen kein Push und kein Merge ohne Review.
