@@ -36,8 +36,12 @@ def _validate_remote_url(url: str) -> str:
         if address.is_unspecified or address.is_multicast or address.is_link_local:
             raise ValueError("Unzulässige Zieladresse")
         if address.is_private or address.is_loopback or address.is_reserved:
-            if os.getenv("SOC_INTEGRATION_ALLOW_PRIVATE", "") != "1":
-                raise ValueError("Private Ziele erfordern SOC_INTEGRATION_ALLOW_PRIVATE=1")
+            private_allowed = (os.getenv("SOC_INTEGRATION_ALLOW_PRIVATE", "") == "1" or
+                               os.getenv("SOC_WAZUH_ALLOW_PRIVATE", "") == "1")
+            if not private_allowed:
+                raise ValueError(
+                    "Private Ziele erfordern SOC_INTEGRATION_ALLOW_PRIVATE=1 oder "
+                    "SOC_WAZUH_ALLOW_PRIVATE=1")
     return url.rstrip("/")
 
 
@@ -64,6 +68,30 @@ def _store_config(con, integration_id: str, cfg: dict):
             stored[key] = value
     con.execute("UPDATE integrations SET config=?, status='configured', error='' WHERE id=?",
                 (json.dumps(stored), integration_id))
+
+
+def get_config(integration_id: str) -> dict:
+    """Gibt die entschlüsselte Konfiguration für interne Kunden zurück."""
+    with db.session() as con:
+        row = db.one(con, "SELECT config FROM integrations WHERE id=?", (integration_id,))
+    if not row:
+        raise KeyError("Integration nicht vorhanden")
+    return _decrypt_config(row["config"])
+
+
+def replace_config(integration_id: str, config: dict, status: str, actor: str) -> None:
+    """Speichert eine komplette Konfiguration, Secrets bleiben verschlüsselt."""
+    with db.session(write=True) as con:
+        stored = {}
+        for key, value in config.items():
+            if any(term in key.lower() for term in SECRET_KEYS) and value:
+                stored[key] = security.encrypt(str(value))
+            else:
+                stored[key] = value
+        con.execute("UPDATE integrations SET config=?, status=?, error='', last_test=? WHERE id=?",
+                    (json.dumps(stored), status[:40], db.now(), integration_id))
+        db.audit(con, actor, "integration_configured", "integrations", integration_id,
+                 "Konfiguration gespeichert (Secrets verschlüsselt)", severity="warning")
 
 
 def list_integrations() -> list[dict]:

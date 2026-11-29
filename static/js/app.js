@@ -15,8 +15,20 @@
     pendingAuth: null, iam: {},
     ws: null, wsConnected: false, feed: [], streamTotal: 0, paused: false,
     filters: {}, timer: null, health: null, notifMode: 'unread', notifItems: [],
-    searchTimer: null, compact: localStorage.getItem('soc-compact') === '1'
+    searchTimer: null, compact: localStorage.getItem('soc-compact') === '1',
+    // Phase 5: Live-Daten und zentraler Auto-Refresh (getrennt vom Filter-Debounce S.timer).
+    routeSeq: 0, autoTimer: null, autoBusy: false, viewRefresh: null,
+    liveMetrics: null, liveHealthNotice: null, liveCollectorNotice: null,
+    streamRows: [], liveHealthSeq: 0, liveData: {
+      command: {}, monitoring: {}, sources: [], collectors: [], agents: [],
+      health: [], integrationLogs: [], connections: [], wazuh: null
+    }
   };
+  const AUTO_VIEWS = ['command', 'monitoring', 'stream', 'health', 'sources',
+    'collectors', 'agents', 'integration-logs'];
+  const SYSTEM_SOURCES = ['soc-internal', 'ingest-api', 'syslog', 'wazuh'];
+  const SEVERITY_OPTIONS = [['', 'Alle'], ['critical', 'Kritisch'], ['high', 'Hoch'],
+    ['medium', 'Mittel'], ['low', 'Niedrig'], ['info', 'Info']];
 
   // Alte Berechtigungsnamen aus Phase 1/2 werden clientseitig auf die
   // kanonischen Namen aus dem Server-Katalog abgebildet. S.perms enthält
@@ -213,7 +225,10 @@
     policies: 'policies.view', sessions: 'sessions.view', login_history: 'security_log.view',
     security_log: 'security_log.view', sources: 'sources.view',
     integrations: 'integrations.manage', config: 'system.configure',
-    correlation: 'rules.view', queue: 'system.view'
+    correlation: 'rules.view', queue: 'system.view',
+    command: 'analytics.view', monitoring: 'system.view', stream: 'events.view',
+    health: 'system.view', collectors: 'sources.view', agents: 'events.view',
+    'integration-logs': 'system.view'
   };
 
   function applyNavPermissions() {
@@ -367,6 +382,16 @@
     S.feed = [];
     S.notifItems = [];
     S.iam = {};
+    S.routeSeq++;
+    S.viewRefresh = null;
+    S.liveMetrics = null;
+    S.liveHealthNotice = null;
+    S.liveCollectorNotice = null;
+    S.streamRows = [];
+    S.liveData = { command: {}, monitoring: {}, sources: [], collectors: [], agents: [],
+      health: [], integrationLogs: [], connections: [], wazuh: null };
+    clearInterval(S.autoTimer);
+    S.autoTimer = null;
     localStorage.removeItem('soc-token');
     if (S.ws) { S.ws.close(); S.ws = null; }
     S.wsConnected = false;
@@ -478,12 +503,40 @@
           alerts: msg.alerts || 0, is_demo: msg.is_demo
         });
         S.feed = S.feed.slice(0, 120);
+        // Phase-5-Event-Stream: WebSocket-Ereignisse ergänzen die API-Zeilen.
+        S.streamRows.unshift({
+          id: msg.id, event_uid: msg.event_uid != null ? msg.event_uid : msg.id,
+          ts: msg.ts, received_at: msg.received_at || '', source_id: msg.source_id || msg.source || '',
+          collector_id: msg.collector_id || '', host_name: msg.host || '',
+          event_type: msg.event_type || '', user_name: msg.user || '', src_ip: msg.src_ip || '',
+          dst_ip: msg.dst_ip || '', severity: msg.severity || 'info', title: msg.title || '',
+          description: msg.description || '', status: msg.status || '',
+          alerts: msg.alerts || 0, is_demo: msg.is_demo
+        });
+        S.streamRows = S.streamRows.slice(0, 200);
+        if (S.view === 'stream') renderStreamTable();
         if (S.view === 'live') renderLiveFeed();
         if (S.view === 'dashboard') renderStream();
+      } else if (msg.kind === 'metrics') {
+        const payload = msg.payload || msg.metrics || msg;
+        S.liveMetrics = payload;
+        if (S.view === 'command') renderCommandKpis(payload);
+        if (S.view === 'monitoring') renderMonitoringKpis(payload);
+      } else if (msg.kind === 'health') {
+        S.liveHealthNotice = msg;
+        const now = Date.now();
+        if (S.view === 'health' && now - S.liveHealthSeq > 1500) {
+          S.liveHealthSeq = now;
+          refreshActiveView();
+        }
+      } else if (msg.kind === 'collector') {
+        S.liveCollectorNotice = msg;
+        renderCollectorHint();
       } else if (msg.kind === 'hello') {
         const recent = (msg.recent || []).map(x => Object.assign({ kind: 'event' }, x));
         if (!S.feed.length && recent.length) S.feed = recent;
       }
+      setLiveIndicator(S.wsConnected);
     };
     socket.onclose = () => {
       if (S.ws !== socket) return;
@@ -515,10 +568,15 @@
     permissions: 'Berechtigungskatalog', policies: 'Sicherheitsrichtlinien',
     sessions: 'Sitzungen', login_history: 'Anmeldehistorie', security_log: 'Sicherheitsprotokoll',
     profile: 'Mein Profil', sources: 'Datenquellen', integrations: 'Integrationen',
-    config: 'Systemkonfiguration'
+    config: 'Systemkonfiguration',
+    command: 'SOC Command Center', monitoring: 'Live Monitoring',
+    stream: 'Event Stream', health: 'Ingestion Health', collectors: 'Collector',
+    agents: 'Agenten', 'integration-logs': 'Integrationsprotokolle'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
+    command: 'COMMAND CENTER', monitoring: 'COMMAND CENTER', stream: 'COMMAND CENTER',
+    health: 'COMMAND CENTER',
     incidents: 'SECURITY OPERATIONS', siem: 'SECURITY OPERATIONS', correlation: 'SECURITY OPERATIONS',
     queue: 'SECURITY OPERATIONS', intel: 'SECURITY OPERATIONS',
     network: 'SECURITY OPERATIONS', endpoints: 'SECURITY OPERATIONS', vulnerabilities: 'SECURITY OPERATIONS',
@@ -527,6 +585,8 @@
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
     security_log: 'ADMINISTRATION', sources: 'ADMINISTRATION',
+    collectors: 'ADMINISTRATION', agents: 'ADMINISTRATION',
+    'integration-logs': 'ADMINISTRATION',
     integrations: 'ADMINISTRATION', config: 'ADMINISTRATION', profile: 'ACCOUNT'
   };
 
@@ -536,11 +596,29 @@
     else location.hash = view;
   }
 
+  // Ein zentraler Timer für alle Live-Views; S.timer bleibt für Filter-Debounce reserviert.
+  function startAutoRefresh() {
+    clearInterval(S.autoTimer);
+    S.autoTimer = setInterval(() => { refreshActiveView(); }, 7000);
+  }
+
+  async function refreshActiveView() {
+    if (!S.token || S.scope !== 'full' || !S.viewRefresh || S.autoBusy) return;
+    if (AUTO_VIEWS.indexOf(S.view) < 0 || document.visibilityState !== 'visible') return;
+    if ($('#modal-root') && !$('#modal-root').classList.contains('hidden')) return;
+    S.autoBusy = true;
+    try { await S.viewRefresh(); } catch (_) { /*_panel zeigt eigene Fehler an_ */ }
+    finally { S.autoBusy = false; }
+  }
+
   async function route() {
     if (!S.user) return;
     const parts = (location.hash || '#dashboard').slice(1).split('/');
     const view = TITLES[parts[0]] ? parts[0] : 'dashboard';
+    const seq = ++S.routeSeq;
     S.view = view;
+    S.viewRefresh = null;
+    S.streamRows = S.view === 'stream' ? S.streamRows : [];
     $$('nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
     $('#breadcrumb').innerHTML = U.breadcrumb ? U.breadcrumb(GROUPS[view], TITLES[view], parts[1] ? decodeURIComponent(parts[1]) : '') :
       esc(GROUPS[view] + ' / ' + TITLES[view]);
@@ -556,8 +634,9 @@
     try {
       await VIEWS[view]();
     } catch (e) {
-      $('#main').innerHTML = errorState(e.message);
+      if (seq === S.routeSeq) $('#main').innerHTML = errorState(e.message);
     }
+    if (seq === S.routeSeq) startAutoRefresh();
   }
 
   const VIEWS = {};
@@ -776,6 +855,238 @@
     const txt = $('#live-socket-text');
     if (txt) txt.textContent = S.wsConnected ? 'WebSocket verbunden' : 'WebSocket getrennt';
   }
+
+  // ---------- PHASE 5: LIVE-VIEWS ----------
+
+  function liveBadge(value) {
+    const v = String(value == null || value === '' ? 'unbekannt' : value).toLowerCase();
+    const good = ['connected', 'healthy', 'ok', 'normal', 'active', 'enabled', 'online', 'complete', 'connected'];
+    const warn = ['degraded', 'warning', 'connecting', 'no_data', 'incomplete_config', 'disconnected', 'stale', 'in_progress'];
+    const bad = ['error', 'critical', 'failed', 'offline', 'disabled', 'dead', 'invalid'];
+    const cls = good.indexOf(v) >= 0 ? 'low' : warn.indexOf(v) >= 0 ? 'high' : bad.indexOf(v) >= 0 ? 'critical' : '';
+    return '<span class="badge ' + cls + '">' + esc(v.replace(/_/g, ' ')) + '</span>';
+  }
+
+  function liveError(node, e) {
+    if (node) node.innerHTML = errorState('API-Daten nicht verfügbar: ' + e.message);
+  }
+
+  function detailItems(pairs) {
+    return '<div class="detail-grid">' + pairs.map(p =>
+      '<div class="detail-item"><span>' + esc(p[0]) + '</span><b>' +
+      (p[1] == null || p[1] === '' ? '–' : p[1]) + '</b></div>').join('') + '</div>';
+  }
+
+  function renderCollectorHint() {
+    const node = $('#collector-hint');
+    const m = S.liveCollectorNotice;
+    if (!node || !m) return;
+    node.innerHTML = '<div class="notice info">WebSocket-Hinweis: Collector <span class="mono">' +
+      esc(m.id || '–') + '</span> meldete ' + liveBadge(m.status) + ' um ' + esc(short(m.ts)) +
+      '. Status und Kennzahlen stammen weiterhin aus /api/live/collectors.</div>';
+  }
+
+  function renderCommandKpis(m) {
+    const node = $('#command-kpis');
+    if (!node || !m) return;
+    const kpis = [
+      ['Events / Sekunde', num(m.events_per_second), m.events_per_second_basis || 'aus Events der letzten Minute', '#35d8ff'],
+      ['Events / Minute', num(m.events_per_minute), 'letzte 60 Sekunden', '#4b8dff'],
+      ['Events / Stunde', num(m.events_per_hour), 'letzte 60 Minuten', '#a98bff'],
+      ['Verarbeitet', num(m.processed_events), 'durch die Pipeline', '#2ecc71'],
+      ['Fehlerhaft', num(m.failed_events_hour), 'letzte Stunde', '#ff9f43'],
+      ['Verworfen', num(m.dropped_events_hour), 'ungültig oder dead', '#ff4d6a'],
+      ['Wartend', num(m.waiting_events), 'Queue-Backlog', '#f2c94c'],
+      ['Erkannte Ereignisse', num(m.detected_events_hour), 'Alerts + Korrelationen / h', '#a98bff'],
+      ['Neue Alerts', num(m.new_alerts), 'Status „neu“', '#ff9f43'],
+      ['Kritische Meldungen', num(m.critical_alerts), 'offene kritische Alarme', '#ff4d6a'],
+      ['Aktive Incidents', num(m.active_incidents), 'nicht gelöst', '#ff4d6a']
+    ];
+    node.innerHTML = '<div class="grid kpi">' + kpis.map(k => card(k[0], k[1], esc(k[2]), k[3])).join('') + '</div>' +
+      (m.data_available ? '' : '<div class="notice">Keine Ereignisse und keine verarbeiteten Datensätze vorhanden – ' +
+        'die Kennzahlen sind echte Nullwerte, keine Beispieldaten.</div>');
+  }
+
+  function renderCommandTrends(m) {
+    const node = $('#command-trends');
+    if (!node || !m) return;
+    const sev = Object.keys(m.events_by_severity || {}).map(k => ({
+      label: k, value: m.events_by_severity[k], color: { critical: '#ff4d6a', high: '#ff9f43',
+        medium: '#f2c94c', low: '#4b8dff', info: '#2ecc71' }[k], filterKey: 'severity', filterValue: k
+    }));
+    const types = (m.top_event_types || []).map(x => ({ label: x.event_type, value: x.n, color: '#a98bff' }));
+    node.innerHTML = '<div class="grid two">' +
+      panel('Schweregrade (24 h)', C.donut && sev.length ? C.donut(sev) :
+        empty('Keine Ereignisse mit Schweregrad im Zeitraum')) +
+      panel('Häufigste Ereignistypen (24 h)', C.bars && types.length ? C.bars(types) :
+        empty('Keine Ereignistypen im Zeitraum')) + '</div>';
+  }
+
+  function renderCommandInfra(i, m) {
+    const node = $('#command-infra');
+    if (!node || !i) return;
+    const q = i.queue || {};
+    const w = i.worker || {};
+    const ws = i.websocket || {};
+    const facts = detailItems([
+      ['Datenbank', liveBadge(i.database), true],
+      ['Pipeline', liveBadge(i.pipeline), true],
+      ['Worker', (w.alive ? liveBadge('connected') : liveBadge('error')) + ' · letzter Heartbeat ' +
+        esc(short(w.last_seen)), true],
+      ['WebSocket', esc((ws.clients == null ? '–' : ws.clients) + ' Clients · bound=' +
+        (ws.bound ? 'ja' : 'nein'))],
+      ['Queue / Backlog', esc(num(q.pending) + ' wartend / ' + num(q.max_depth) + ' Kapazität')],
+      ['Verarbeitungslatenz', i.processing_latency_ms == null ? '–' : esc(i.processing_latency_ms + ' ms')],
+      ['Fehlerrate (1 h)', esc(i.error_rate_hour_percent + ' %')],
+      ['Letzter Empfang', esc(short(i.last_source_receive || (m && m.last_event_received_at)))],
+      ['Quellen / Collector', esc((i.sources || []).length + ' Quellen · ' + (i.collectors || []).length + ' Collector')]
+    ]);
+    const sources = table([
+      { t: 'Quelle', r: r => esc(r.name || r.id) }, { t: 'Status', r: r => liveBadge(r.status) },
+      { t: 'Events', num: true, r: r => num(r.event_count) },
+      { t: 'Letzter Empfang', ts: true, r: r => short(r.last_success) },
+      { t: 'Fehler', r: r => esc(r.last_error || '–') }
+    ], i.sources, { empty: 'Keine Datenquellen aus der API gemeldet' });
+    const collectors = table([
+      { t: 'Collector', r: r => esc(r.name || r.id) }, { t: 'Status', r: r => liveBadge(r.status) },
+      { t: 'Events', num: true, r: r => num(r.events_total) },
+      { t: 'Letzter Kontakt', ts: true, r: r => short(r.last_contact) }
+    ], i.collectors, { empty: 'Keine Collector registriert' });
+    const missing = (m && m.missing_sources || []).map(x =>
+      '<span class="badge high">' + esc(x.name || x.id) + ': ' + esc(x.reason) + '</span>').join(' ');
+    node.innerHTML = facts + '<div class="grid two" style="margin-top:12px">' +
+      panel('Datenquellen', sources) + panel('Collector', collectors) + '</div>' +
+      (missing ? '<div class="tagline" style="margin-top:10px">' + missing + '</div>' : '');
+  }
+
+  async function loadCommand() {
+    const seq = S.routeSeq;
+    const results = await Promise.allSettled([
+      api('/api/live/metrics'),
+      can('system.view') ? api('/api/live/infrastructure') :
+        Promise.reject(new Error('Berechtigung system.view für Infrastruktur fehlt'))
+    ]);
+    if (seq !== S.routeSeq) return;
+    const m = results[0].status === 'fulfilled' ? results[0].value : null;
+    const i = results[1].status === 'fulfilled' ? results[1].value : null;
+    if (m) { S.liveMetrics = m; S.liveData.command.metrics = m; renderCommandKpis(m); renderCommandTrends(m); }
+    else liveError($('#command-kpis'), results[0].reason);
+    if (i) { S.liveData.command.infra = i; renderCommandInfra(i, m); }
+    else liveError($('#command-infra'), results[1].reason);
+    setLiveIndicator(S.wsConnected);
+  }
+
+  VIEWS.command = async function () {
+    $('#main').innerHTML = '<div class="view-head"><div><h1>SOC Command Center</h1>' +
+      '<div class="sub">Live-Kennzahlen aus /api/live/metrics und Infrastrukturstatus aus ' +
+      '/api/live/infrastructure. <span id="live-state" class="live-indicator' +
+      (S.wsConnected ? '' : ' off') + '"></span></div></div><div class="spacer"></div>' +
+      '<button class="btn" data-nav="monitoring">Live Monitoring</button>' +
+      '<button class="btn" data-act="refresh">Neu laden</button></div>' +
+      '<div id="command-kpis">' + loading() + '</div>' +
+      '<div id="command-trends" style="margin-top:14px">' + loading() + '</div>' +
+      '<div id="command-infra" style="margin-top:14px">' + loading() + '</div>' +
+      '<div class="notice info" style="margin-top:12px">Aktualisierung alle 7 Sekunden aus den Live-APIs – ' +
+      'keine Demo- oder Platzhalterwerte.</div>';
+    S.viewRefresh = loadCommand;
+    await loadCommand();
+  };
+
+  function renderMonitoringKpis(m) {
+    const node = $('#monitoring-kpis');
+    if (!node || !m) return;
+    const kpis = [
+      ['Events / Sekunde', num(m.events_per_second), m.events_per_second_basis || '', '#35d8ff'],
+      ['Events / Minute', num(m.events_per_minute), 'letzte Minute', '#4b8dff'],
+      ['Verarbeitungslatenz', m.processing_latency_ms == null ? '–' : num(m.processing_latency_ms) + ' ms',
+        'aus verarbeiteten Rohdaten', '#a98bff'],
+      ['Fehlerrate', num(m.error_rate_hour_percent) + ' %', 'letzte Stunde', '#ff9f43'],
+      ['Backlog', num(m.waiting_events), 'wartende Ereignisse', '#f2c94c'],
+      ['Letzter Empfang', esc(short(m.last_source_success)), 'letzte Quelle', '#2ecc71']
+    ];
+    node.innerHTML = '<div class="grid kpi">' + kpis.map(k => card(k[0], k[1], esc(k[2]), k[3])).join('') + '</div>';
+  }
+
+  function renderMonitoringInfra(i) {
+    const node = $('#monitoring-infra');
+    if (!node || !i) return;
+    const q = i.queue || {};
+    const w = i.worker || {};
+    const ws = i.websocket || {};
+    const sources = table([
+      { t: 'Quelle', r: r => esc(r.name || r.id) }, { t: 'Typ', r: r => esc(r.type || '–') },
+      { t: 'Status', r: r => liveBadge(r.status) }, { t: 'Enabled', r: r => r.enabled ? 'ja' : 'nein' },
+      { t: 'Events', num: true, r: r => num(r.event_count) },
+      { t: 'Letzter Empfang', ts: true, r: r => short(r.last_success) },
+      { t: 'Fehler', r: r => esc(r.last_error || '–') }
+    ], i.sources, { empty: 'Keine Quellen aus /api/live/infrastructure' });
+    const collectors = table([
+      { t: 'Collector', r: r => esc(r.name || r.id) }, { t: 'Status', r: r => liveBadge(r.status) },
+      { t: 'Letzter Kontakt', ts: true, r: r => short(r.last_contact) },
+      { t: 'Events', num: true, r: r => num(r.events_total) },
+      { t: 'Fehler', num: true, r: r => num(r.error_count) }
+    ], i.collectors, { empty: 'Keine Collector registriert' });
+    node.innerHTML = detailItems([
+      ['Datenbank', liveBadge(i.database), true], ['Pipeline', liveBadge(i.pipeline), true],
+      ['Worker', (w.alive ? liveBadge('connected') : liveBadge('error')) +
+        ' · Heartbeat ' + esc(short(w.last_seen)), true],
+      ['WebSocket', esc((ws.clients == null ? '–' : ws.clients) + ' Clients')],
+      ['Queue', esc(num(q.pending) + ' / ' + num(q.max_depth))],
+      ['Backlog', num(i.backlog)],
+      ['Latenz', i.processing_latency_ms == null ? '–' : esc(i.processing_latency_ms + ' ms')],
+      ['Fehlerrate', esc(i.error_rate_hour_percent + ' %')],
+      ['Generiert', esc(short(i.generated_at))]
+    ]) + '<div class="grid two" style="margin-top:12px">' +
+      panel('Quellen', sources) + panel('Collector', collectors) + '</div>';
+  }
+
+  function renderMonitoringHealth(d) {
+    const node = $('#monitoring-health');
+    if (!node) return;
+    const items = (d && d.items || []);
+    node.innerHTML = items.length ? table([
+      { t: 'Schwere', r: r => sev(r.severity) }, { t: 'Titel', r: r => esc(r.title) },
+      { t: 'Entität', r: r => esc((r.entity_type || '') + (r.entity_id ? '/' + r.entity_id : '') || '–') },
+      { t: 'Zeit', ts: true, r: r => short(r.created_at) },
+      { t: 'Detail', r: r => esc(r.detail || '–') }
+    ], items, { empty: 'Keine offenen Ingestion-Warnungen' }) :
+      empty('Keine offenen Ingestion-Health-Warnungen aus /api/live/health');
+  }
+
+  async function loadMonitoring() {
+    const seq = S.routeSeq;
+    const results = await Promise.allSettled([
+      api('/api/live/infrastructure'),
+      api('/api/live/metrics'),
+      api('/api/live/health?status=open&limit=50')
+    ]);
+    if (seq !== S.routeSeq) return;
+    const i = results[0].status === 'fulfilled' ? results[0].value : null;
+    const m = results[1].status === 'fulfilled' ? results[1].value : null;
+    const h = results[2].status === 'fulfilled' ? results[2].value : null;
+    if (i) { S.liveData.monitoring.infra = i; renderMonitoringInfra(i); } else liveError($('#monitoring-infra'), results[0].reason);
+    if (m) { S.liveMetrics = m; S.liveData.monitoring.metrics = m; renderMonitoringKpis(m); } else liveError($('#monitoring-kpis'), results[1].reason);
+    if (h) { S.liveData.monitoring.health = h; renderMonitoringHealth(h); } else liveError($('#monitoring-health'), results[2].reason);
+    setLiveIndicator(S.wsConnected);
+  }
+
+  VIEWS.monitoring = async function () {
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Live Monitoring</h1>' +
+      '<div class="sub">Infrastruktur, Ingestion-Pipeline und offene technische Warnungen – ' +
+      'ausschließlich aus den Live-APIs. <span id="live-state" class="live-indicator' +
+      (S.wsConnected ? '' : ' off') + '"></span></div></div><div class="spacer"></div>' +
+      '<button class="btn" data-nav="health">Ingestion Health</button>' +
+      '<button class="btn" data-act="refresh">Neu laden</button></div>' +
+      '<div id="monitoring-kpis">' + loading() + '</div>' +
+      '<div id="monitoring-infra" style="margin-top:14px">' + loading() + '</div>' +
+      '<div style="margin-top:14px">' + panel('Offene Ingestion-Health-Warnungen',
+        '<div id="monitoring-health">' + loading() + '</div>',
+        '<button class="btn small" data-nav="health">Alle Warnungen</button>') + '</div>' +
+      '<div class="notice info" style="margin-top:12px">Auto-Refresh alle 7 Sekunden; ' +
+      'WebSocket-Nachrichten aktualisieren die KPIs zusätzlich.</div>';
+    S.viewRefresh = loadMonitoring;
+    await loadMonitoring();
+  };
 
   // ---------- SECURITY OPERATIONS ----------
 
@@ -1346,24 +1657,441 @@
       ], n.items, { empty: 'Keine Benachrichtigungen' })) + '</div>';
   };
 
+  // ---------- PHASE 5: EVENT STREAM, HEALTH, COLLECTOR, AGENTEN, LOGS ----------
+
+  const STREAM_PARAMS = ['q', 'severity', 'event_type', 'ip', 'user', 'host', 'source',
+    'date_from', 'date_to', 'status', 'limit'];
+
+  function streamFilter(key) {
+    const local = S.filters['stream_' + key];
+    const value = local !== undefined ? local : S.filters[key];
+    return value == null ? '' : String(value).trim();
+  }
+
+  function streamQuery(limitOverride) {
+    const p = new URLSearchParams();
+    STREAM_PARAMS.forEach(k => {
+      if (k === 'limit') return;
+      const v = streamFilter(k);
+      if (v) p.set(k, v);
+    });
+    p.set('limit', String(limitOverride || streamFilter('limit') || 100));
+    return p.toString();
+  }
+
+  function streamMatches(r) {
+    const q = streamFilter('q').toLowerCase();
+    const sevFilter = streamFilter('severity');
+    const type = streamFilter('event_type').toLowerCase();
+    const ip = streamFilter('ip');
+    const user = streamFilter('user').toLowerCase();
+    const host = streamFilter('host').toLowerCase();
+    const source = streamFilter('source').toLowerCase();
+    const status = streamFilter('status');
+    const from = streamFilter('date_from');
+    const to = streamFilter('date_to');
+    const ts = String(r.ts || '');
+    const hay = [r.title, r.description, r.source_id, r.host_name, r.event_type,
+      r.user_name, r.src_ip, r.dst_ip].join(' ').toLowerCase();
+    if (q && hay.indexOf(q) < 0) return false;
+    if (sevFilter && r.severity !== sevFilter) return false;
+    if (type && String(r.event_type || '').toLowerCase() !== type) return false;
+    if (ip && r.src_ip !== ip && r.dst_ip !== ip) return false;
+    if (user && String(r.user_name || '').toLowerCase().indexOf(user) < 0) return false;
+    if (host && String(r.host_name || '').toLowerCase().indexOf(host) < 0) return false;
+    if (source && String(r.source_id || '').toLowerCase().indexOf(source) < 0) return false;
+    if (status && r.status !== status) return false;
+    if (from && ts && ts < from) return false;
+    if (to && ts && ts.slice(0, 16) > to) return false;
+    return true;
+  }
+
+  function renderStreamTable(meta) {
+    const node = $('#stream-table');
+    if (!node) return;
+    const limit = Math.max(1, Math.min(500, Number(streamFilter('limit')) || 100));
+    const rows = S.streamRows.filter(streamMatches).slice(0, limit);
+    node.innerHTML = table([
+      { t: 'Zeit', ts: true, r: r => short(r.ts) },
+      { t: 'Quelle', r: r => esc(r.source_id || '–') },
+      { t: 'Host', r: r => esc(r.host_name || '–') },
+      { t: 'Typ', r: r => esc(r.event_type || '–') },
+      { t: 'User', r: r => esc(r.user_name || '–') },
+      { t: 'Src-IP', r: r => esc(r.src_ip || '–') },
+      { t: 'Dst-IP', r: r => esc(r.dst_ip || '–') },
+      { t: 'Severity', r: r => sev(r.severity) },
+      { t: 'Beschreibung', r: r => esc(r.description || r.title || '–') },
+      { t: 'Verarbeitung', r: r => r.status ? statusBadge(r.status) : '<span class="dim">–</span>' },
+      { t: 'Alerts', num: true, r: r => num(r.alerts || 0) },
+      { t: 'Detail', r: r => '<button class="btn small" data-event="' + esc(r.id) + '">Öffnen</button>' }
+    ], rows, { empty: 'Keine Ereignisse für diese Filter – Live-Daten aus /api/live/stream', compact: true });
+    const count = $('#stream-count');
+    if (count) count.textContent = (meta && meta.total_displayed != null ? meta.total_displayed :
+      S.streamRows.length) + ' API-Treffer · ' + rows.length + ' angezeigt' +
+      (S.wsConnected ? ' · WebSocket aktiv' : ' · WebSocket getrennt');
+    setLiveIndicator(S.wsConnected);
+  }
+
+  async function loadStreamLive() {
+    const seq = S.routeSeq;
+    try {
+      const d = await api('/api/live/stream?' + streamQuery());
+      if (seq !== S.routeSeq) return;
+      S.streamRows = d.items || [];
+      renderStreamTable(d);
+    } catch (e) {
+      if (seq === S.routeSeq) liveError($('#stream-table'), e);
+    }
+  }
+
+  VIEWS.stream = async function () {
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Event Stream</h1>' +
+      '<div class="sub">Gefilterter Livestream aus /api/live/stream. WebSocket-Ereignisse ' +
+      'ergänzen die Tabelle. <span id="live-state" class="live-indicator' +
+      (S.wsConnected ? '' : ' off') + '"></span></div></div><div class="spacer"></div>' +
+      (can('events.export') ? '<button class="btn" data-act="stream-export">CSV exportieren</button>' : '') +
+      '<button class="btn" data-act="refresh">Neu laden</button></div>' +
+      toolbar([
+        { key: 'stream_q', label: 'Suche', placeholder: 'Titel, IP, Rohdaten …' },
+        { key: 'stream_severity', label: 'Schwere', type: 'select', options: SEVERITY_OPTIONS },
+        { key: 'stream_type', label: 'Ereignistyp', placeholder: 'z. B. auth_failed' },
+        { key: 'stream_ip', label: 'IP', placeholder: 'Src oder Dst' },
+        { key: 'stream_user', label: 'Benutzer', placeholder: 'user_name' },
+        { key: 'stream_host', label: 'Host', placeholder: 'host_name' },
+        { key: 'stream_source', label: 'Quelle', placeholder: 'source_id' },
+        { key: 'stream_from', label: 'Von', type: 'datetime-local', placeholder: '' },
+        { key: 'stream_to', label: 'Bis', type: 'datetime-local', placeholder: '' },
+        { key: 'stream_status', label: 'Status', type: 'select', options: [
+          ['', 'Alle'], ['new', 'Neu'], ['processed', 'Verarbeitet'],
+          ['error', 'Fehler'], ['acknowledged', 'Bestätigt']] },
+        { key: 'stream_limit', label: 'Limit', type: 'select', options: [
+          ['50', '50'], ['100', '100'], ['250', '250'], ['500', '500']] }
+      ]) +
+      '<span class="pill" id="stream-count">–</span>' +
+      '<div style="margin-top:10px" id="stream-table">' + loading() + '</div>';
+    S.viewRefresh = loadStreamLive;
+    await loadStreamLive();
+  };
+
+  function renderHealthView(items) {
+    const node = $('#health-technical');
+    if (!node) return;
+    const summary = $('#health-summary');
+    if (summary) {
+      const byKind = {};
+      items.forEach(x => { byKind[x.kind || 'sonstige'] = (byKind[x.kind || 'sonstige'] || 0) + 1; });
+      summary.innerHTML = Object.keys(byKind).length ? Object.keys(byKind).map(k =>
+        '<span class="badge">' + esc(k) + ' ' + num(byKind[k]) + '</span>').join(' ') :
+        '<span class="dim">Keine technischen Warnungen im gewählten Status</span>';
+    }
+    node.innerHTML = table([
+      { t: 'Schwere', r: r => sev(r.severity) },
+      { t: 'Typ', r: r => esc(r.kind || '–') },
+      { t: 'Titel', r: r => esc(r.title || '–') },
+      { t: 'Detail', r: r => esc(r.detail || '–') },
+      { t: 'Entität', r: r => esc((r.entity_type || '') + (r.entity_id ? '/' + r.entity_id : '') || '–') },
+      { t: 'Zeit', ts: true, r: r => short(r.created_at) },
+      { t: 'Status', r: r => liveBadge(r.status) },
+      { t: 'Aktion', r: r => can('system.configure') && r.status === 'open' ?
+        '<button class="btn small" data-live-act="health-resolve" data-id="' + esc(r.id) + '">Auflösen</button>' : '–' }
+    ], items, { empty: 'Keine Ingestion-Health-Warnungen – keine erfundenen Meldungen' });
+    if (S.liveHealthNotice) {
+      const hint = $('#health-ws-hint');
+      if (hint) hint.textContent = 'WebSocket-Hinweis: ' + (S.liveHealthNotice.title || 'Health-Änderung') +
+        ' · ' + short(S.liveHealthNotice.ts);
+    }
+  }
+
+  async function loadHealthView() {
+    const seq = S.routeSeq;
+    const status = S.filters.health_status || 'open';
+    try {
+      const d = await api('/api/live/health?status=' + encodeURIComponent(status) + '&limit=200');
+      if (seq !== S.routeSeq) return;
+      S.liveData.health = d.items || [];
+      renderHealthView(S.liveData.health);
+    } catch (e) {
+      if (seq === S.routeSeq) liveError($('#health-technical'), e);
+    }
+  }
+
+  VIEWS.health = async function () {
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Ingestion Health</h1>' +
+      '<div class="sub">Technische Warnungen aus /api/live/health – getrennt von Security-Alerts. ' +
+      '<span id="live-state" class="live-indicator' + (S.wsConnected ? '' : ' off') + '"></span></div></div>' +
+      '<div class="spacer"></div>' +
+      (can('system.configure') ? '<button class="btn primary" data-live-act="health-check">Prüfung ausführen</button>' : '') +
+      '<button class="btn" data-act="refresh">Neu laden</button></div>' +
+      toolbar([{ key: 'health_status', label: 'Status', type: 'select', options: [
+        ['open', 'Offen'], ['resolved', 'Gelöst'], ['all', 'Alle']] }]) +
+      '<div class="notice">Hier werden ausschließlich technische Ingestion-Signale angezeigt. ' +
+      'Security-Alerts bleiben in der Alarmzentrale und werden nicht mit diesen Warnungen vermischt.</div>' +
+      panel('Technische Ingestion-Warnungen',
+        '<div class="tagline" id="health-summary" style="margin-bottom:8px"></div>' +
+        '<div class="dim" id="health-ws-hint" style="font-size:10px;margin-bottom:6px"></div>' +
+        '<div id="health-technical">' + loading() + '</div>') +
+      '<div style="margin-top:14px">' + panel('Security-Alerts (getrennt)',
+        empty('Security-Alerts sind keine Ingestion-Warnungen und nicht in diesem Endpunkt enthalten.'),
+        '<button class="btn small" data-nav="alarms">Alarmzentrale öffnen</button>') + '</div>';
+    S.viewRefresh = loadHealthView;
+    await loadHealthView();
+  };
+
+  function renderCollectors(data) {
+    const node = $('#collector-table');
+    if (!node) return;
+    const manage = can('sources.manage');
+    node.innerHTML = table([
+      { t: 'ID', r: r => '<span class="mono">' + esc(r.id) + '</span>' },
+      { t: 'Name', r: r => esc(r.name || '–') },
+      { t: 'Host', r: r => esc(r.host || '–') },
+      { t: 'OS', r: r => esc(r.os || '–') },
+      { t: 'Version', r: r => esc(r.version || '–') },
+      { t: 'Status', r: r => liveBadge(r.status) + (r.enabled ? '' : ' <span class="badge">pausiert</span>') },
+      { t: 'Letzter Kontakt', ts: true, r: r => short(r.last_contact) },
+      { t: 'Events', num: true, r: r => num(r.events_total) },
+      { t: 'Bytes', num: true, r: r => num(r.bytes_total) },
+      { t: 'Fehler', num: true, r: r => num(r.error_count) + (r.last_error ? ' · ' + esc(r.last_error) : '') },
+      { t: 'cred_version', num: true, r: r => num(r.cred_version) },
+      { t: 'Rotiert', ts: true, r: r => short(r.rotated_at) },
+      { t: 'Aktion', r: r => manage ? '<div class="row-actions">' +
+        '<button class="btn small" data-live-act="collector-edit" data-id="' + esc(r.id) + '">Bearbeiten</button>' +
+        '<button class="btn small" data-live-act="collector-rotate" data-id="' + esc(r.id) + '">Rotation</button>' +
+        '<button class="btn small" data-live-act="collector-status" data-id="' + esc(r.id) + '" data-action="' +
+        (r.enabled ? 'disable' : 'activate') + '">' + (r.enabled ? 'Deaktivieren' : 'Aktivieren') + '</button>' +
+        '<button class="btn small" data-live-conn="collector:' + esc(r.id) + '">Protokoll</button></div>' : '–' }
+    ], data.items, { empty: 'Keine Collector registriert', compact: true });
+    renderCollectorHint();
+    setLiveIndicator(S.wsConnected);
+  }
+
+  async function loadCollectors() {
+    const seq = S.routeSeq;
+    try {
+      const d = await api('/api/live/collectors');
+      if (seq !== S.routeSeq) return;
+      S.liveData.collectors = d.items || [];
+      renderCollectors(d);
+    } catch (e) {
+      if (seq === S.routeSeq) liveError($('#collector-table'), e);
+    }
+  }
+
+  VIEWS.collectors = async function () {
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Collector</h1>' +
+      '<div class="sub">Registrierte Collector,Credentials-Versionen und Verbindungsprotokolle aus ' +
+      '/api/live/collectors. <span id="live-state" class="live-indicator' +
+      (S.wsConnected ? '' : ' off') + '"></span></div></div><div class="spacer"></div>' +
+      (can('sources.manage') ? '<button class="btn primary" data-live-act="collector-new">Collector anlegen</button>' : '') +
+      '<button class="btn" data-act="refresh">Neu laden</button></div>' +
+      '<div id="collector-hint"></div>' +
+      panel('Collector', '<div id="collector-table">' + loading() + '</div>');
+    S.viewRefresh = loadCollectors;
+    await loadCollectors();
+  };
+
+  function renderAgents() {
+    const node = $('#agent-table');
+    if (!node) return;
+    const status = S.filters.agent_status || '';
+    const host = (S.filters.agent_host || '').toLowerCase();
+    const rows = (S.liveData.agents || []).filter(a =>
+      (!status || a.status === status) &&
+      (!host || String(a.hostname || '').toLowerCase().indexOf(host) >= 0));
+    node.innerHTML = table([
+      { t: 'ID', r: r => '<span class="mono">' + esc(r.id) + '</span>' },
+      { t: 'Hostname', r: r => esc(r.hostname || '–') },
+      { t: 'OS', r: r => esc(r.os || '–') },
+      { t: 'Version', r: r => esc(r.version || '–') },
+      { t: 'Quelle', r: r => esc(r.source_id || '–') },
+      { t: 'Collector', r: r => esc(r.collector_id || '–') },
+      { t: 'Status', r: r => liveBadge(r.status) },
+      { t: 'Letzter Kontakt', ts: true, r: r => short(r.last_contact) },
+      { t: 'Gruppen', r: r => esc(r.groups || '–') }
+    ], rows, { empty: 'Keine Agenten synchronisiert – keine erfundenen Endpunkte', compact: true });
+    const count = $('#agent-count');
+    if (count) count.textContent = rows.length + ' von ' + (S.liveData.agents || []).length + ' Agenten';
+  }
+
+  async function loadAgents() {
+    const seq = S.routeSeq;
+    try {
+      const d = await api('/api/live/agents');
+      if (seq !== S.routeSeq) return;
+      S.liveData.agents = d.items || [];
+      renderAgents();
+    } catch (e) {
+      if (seq === S.routeSeq) liveError($('#agent-table'), e);
+    }
+  }
+
+  VIEWS.agents = async function () {
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Agenten</h1>' +
+      '<div class="sub">Aus Wazuh synchronisierte Agenten aus /api/live/agents – ' +
+      'ohne Synchronisation bleibt die Liste leer.</div></div><div class="spacer"></div>' +
+      '<button class="btn" data-act="refresh">Neu laden</button></div>' +
+      toolbar([
+        { key: 'agent_status', label: 'Status', type: 'select', options: [
+          ['', 'Alle'], ['active', 'Aktiv'], ['disconnected', 'Getrennt'],
+          ['never_connected', 'Nie verbunden'], ['unknown', 'Unbekannt']] },
+        { key: 'agent_host', label: 'Hostname', placeholder: 'Hostname suchen …' }
+      ]) + '<span class="pill" id="agent-count">–</span>' +
+      '<div style="margin-top:10px" id="agent-table">' + loading() + '</div>';
+    S.viewRefresh = loadAgents;
+    await loadAgents();
+  };
+
+  function logRows(items, logs) {
+    return table([
+      { t: 'Typ', r: r => esc(r.type || '–') },
+      { t: 'Entität', r: r => esc((r.entity_type || r.entity || '') +
+        (r.entity_id ? '/' + r.entity_id : '') || '–') },
+      { t: 'Aktion', r: r => esc(r.action || '–') },
+      { t: 'Status', r: r => liveBadge(r.status) },
+      { t: 'Detail', r: r => esc(r.detail || '–') },
+      { t: 'Actor', r: r => esc(r.actor || '–') },
+      { t: 'Zeit', ts: true, r: r => short(logs ? r.created_at : r.created_at || r.ts) }
+    ], items, { empty: 'Keine Protokolleinträge aus der API', compact: true });
+  }
+
+  function renderWazuhStatus(w) {
+    const node = $('#wazuh-status');
+    if (!node) return;
+    if (!w) { node.innerHTML = errorState('Wazuh-Status nicht verfügbar'); return; }
+    const connected = w.status === 'connected';
+    node.innerHTML = '<div class="notice ' + (connected ? 'info' : '') + '">' +
+      (connected ? 'API meldet Status „connected“.' :
+        'API meldet Status „' + esc(w.status || 'unbekannt') + '“ – keine Verbindung angenommen.') + '</div>' +
+      detailItems([
+        ['Status', liveBadge(w.status), true],
+        ['Version', esc(w.version || '–'), true],
+        ['Letzter Test', esc(short(w.last_test)), true],
+        ['Letzte Sync', esc(short(w.last_sync)), true],
+        ['Syncs', num(w.sync_count), true],
+        ['Fehler', esc(w.error || '–'), true],
+        ['Indexer konfiguriert', w.indexer_configured ? 'ja' : 'nein', true],
+        ['TLS-Verifizierung', w.verify_tls ? 'aktiv' : 'deaktiviert', true],
+        ['Env-aktiviert', w.enabled_by_env ? 'ja' : 'nein', true],
+        ['Manager-URL', esc(w.manager_url || '–'), true]
+      ]);
+  }
+
+  function renderIntegrationLogs() {
+    const type = (S.filters.log_type || '').toLowerCase();
+    const entity = (S.filters.log_entity || '').toLowerCase();
+    const match = r => (!type || String(r.type || '').toLowerCase().indexOf(type) >= 0) &&
+      (!entity || (String(r.entity_type || r.entity || '') + '/' + String(r.entity_id || ''))
+        .toLowerCase().indexOf(entity) >= 0);
+    const logs = (S.liveData.integrationLogs || []).filter(match);
+    const conns = (S.liveData.connections || []).filter(match);
+    const logsNode = $('#integration-log-table');
+    if (logsNode) logsNode.innerHTML = logRows(logs, true);
+    const connNode = $('#connection-log-table');
+    if (connNode) connNode.innerHTML = logRows(conns, true);
+    renderWazuhStatus(S.liveData.wazuh);
+  }
+
+  async function loadIntegrationLogs() {
+    const seq = S.routeSeq;
+    const results = await Promise.allSettled([
+      api('/api/live/integration-logs?limit=200'),
+      api('/api/live/connections?limit=200'),
+      api('/api/live/connectors/wazuh')
+    ]);
+    if (seq !== S.routeSeq) return;
+    S.liveData.integrationLogs = results[0].status === 'fulfilled' ? results[0].value.items || [] : [];
+    S.liveData.connections = results[1].status === 'fulfilled' ? results[1].value.items || [] : [];
+    S.liveData.wazuh = results[2].status === 'fulfilled' ? results[2].value : null;
+    renderIntegrationLogs();
+    if (results[0].status === 'rejected') liveError($('#integration-log-table'), results[0].reason);
+    if (results[1].status === 'rejected') liveError($('#connection-log-table'), results[1].reason);
+  }
+
+  VIEWS['integration-logs'] = async function () {
+    const manage = can('integrations.manage');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Integrationsprotokolle</h1>' +
+      '<div class="sub">Protokolle aus /api/live/integration-logs und /api/live/connections ' +
+      'sowie Status aus /api/live/connectors/wazuh.</div></div><div class="spacer"></div>' +
+      (manage ? '<button class="btn" data-live-act="wazuh-config">Wazuh konfigurieren</button>' +
+        '<button class="btn" data-live-act="wazuh-test">Testen</button>' +
+        '<button class="btn primary" data-live-act="wazuh-sync">Sync ausführen</button>' : '') +
+      '<button class="btn" data-act="refresh">Neu laden</button></div>' +
+      toolbar([
+        { key: 'log_type', label: 'Typ', placeholder: 'connection / audit …' },
+        { key: 'log_entity', label: 'Entität', placeholder: 'source / collector / wazuh …' }
+      ]) +
+      '<div class="grid two" style="margin-top:12px">' +
+      panel('Integrationsprotokolle', '<div id="integration-log-table">' + loading() + '</div>') +
+      panel('Verbindungsprotokolle', '<div id="connection-log-table">' + loading() + '</div>') + '</div>' +
+      '<div style="margin-top:14px">' + panel('Wazuh-Connector',
+        '<div id="wazuh-status">' + loading() + '</div>',
+        '<span class="panel-sub">Status ausschließlich aus der API</span>') + '</div>';
+    S.viewRefresh = loadIntegrationLogs;
+    await loadIntegrationLogs();
+  };
+
   // ---------- ADMINISTRATION ----------
 
   VIEWS.sources = async function () {
-    const d = await api('/api/admin/sources');
+    const seq = S.routeSeq;
+    const manage = can('sources.manage');
     $('#main').innerHTML = '<div class="view-head"><div><h1>Datenquellen</h1>' +
-      '<div class="sub">Nicht konfigurierte Quellen werden klar gekennzeichnet – keine vorgetäuschten Verbindungen.</div></div></div>' +
-      panel('Quellen', table([
-        { t: 'Name', r: r => esc(r.name) }, { t: 'Typ', r: r => esc(r.type) },
-        { t: 'Status', r: r => statusBadge(r.status) }, { t: 'Ereignisse', r: r => num(r.event_count) },
-        { t: 'Letzte Übertragung', ts: true, r: r => short(r.last_success) },
-        { t: 'Fehler', r: r => esc(r.last_error || '–') }, { t: 'Aktiv', r: r => r.enabled ? 'ja' : 'nein' },
-        { t: 'Aktion', r: r => can('admin.sources') ?
-          '<div class="row-actions"><button class="btn small" data-source-toggle="' + esc(r.id) + '" data-enabled="' + r.enabled + '">' +
-          (r.enabled ? 'Deaktivieren' : 'Aktivieren') + '</button><button class="btn small" data-source-test="' + esc(r.id) + '">Test</button></div>' : '–' }
-      ], d.items, { empty: 'Keine Datenquellen konfiguriert' }) +
-        '<div class="notice info" style="margin-top:10px">Ingestion über <span class="mono">POST /api/ingest/token</span> mit ' +
-        '<span class="mono">X-Ingest-Token</span>. Syslog-Listener über <span class="mono">SOC_SYSLOG_ENABLED=1</span> aktivierbar.</div>');
+      '<div class="sub">Konfiguration aus /api/admin/sources, Laufzeitdaten aus /api/live/sources. ' +
+      'Nicht konfigurierte Quellen bleiben klar gekennzeichnet.</div></div><div class="spacer"></div>' +
+      (manage ? '<button class="btn primary" data-live-act="source-new">Quelle anlegen</button>' : '') +
+      '<button class="btn" data-act="refresh">Neu laden</button></div>' +
+      '<div id="source-table">' + loading() + '</div>' +
+      '<div class="notice info" style="margin-top:10px">Ingestion über <span class="mono">POST /api/ingest/token</span> mit ' +
+      '<span class="mono">X-Ingest-Token</span>. Systemquellen können nicht gelöscht werden.</div>';
+    S.viewRefresh = loadSourcesLive;
+    await loadSourcesLive();
   };
+
+  async function loadSourcesLive() {
+    const seq = S.routeSeq;
+    const results = await Promise.allSettled([api('/api/admin/sources'), api('/api/live/sources')]);
+    if (seq !== S.routeSeq) return;
+    const node = $('#source-table');
+    if (!node) return;
+    if (results[0].status === 'rejected' && results[1].status === 'rejected') {
+      liveError(node, results[0].reason);
+      return;
+    }
+    const admin = results[0].status === 'fulfilled' ? results[0].value : { items: [] };
+    const live = results[1].status === 'fulfilled' ? results[1].value : { items: [], metrics: {} };
+    const byId = {};
+    (live.items || []).forEach(x => { byId[x.id] = x; });
+    const items = (admin.items || []).map(x => Object.assign({}, x, byId[x.id] || {}));
+    S.liveData.sources = items;
+    const manage = can('sources.manage');
+    const latency = live.metrics && live.metrics.processing_latency_ms != null ?
+      live.metrics.processing_latency_ms + ' ms' : '–';
+    node.innerHTML = table([
+      { t: 'Name', r: r => esc(r.name || r.id) },
+      { t: 'Hersteller', r: r => esc(r.vendor || '–') },
+      { t: 'Produkt', r: r => esc(r.product || '–') },
+      { t: 'Typ', r: r => esc(r.type || '–') },
+      { t: 'Host/IP', r: r => esc(r.host || '–') },
+      { t: 'Verbindung', r: r => esc(r.connection_type || '–') },
+      { t: 'Konfiguration', r: r => liveBadge(r.config_status || 'unbekannt') },
+      { t: 'Status', r: r => liveBadge(r.status) + (r.enabled ? '' : ' <span class="badge">pausiert</span>') },
+      { t: 'Letzter Kontakt', ts: true, r: r => short(r.last_contact || r.last_success) },
+      { t: 'Events', num: true, r: r => num(r.event_count) },
+      { t: 'EPS', num: true, r: r => num(r.eps) },
+      { t: 'Fehler', num: true, r: r => num(r.error_count) + (r.last_error ? ' · ' + esc(r.last_error) : '') },
+      { t: 'Latenz', r: r => esc(latency) },
+      { t: 'Erstellt', ts: true, r: r => short(r.created_at) },
+      { t: 'Aktion', r: r => '<div class="row-actions">' +
+        '<button class="btn small" data-live-conn="source:' + esc(r.id) + '">Protokoll</button>' +
+        (manage ? '<button class="btn small" data-live-act="source-edit" data-id="' + esc(r.id) + '">Bearbeiten</button>' +
+          '<button class="btn small" data-live-act="source-test" data-id="' + esc(r.id) + '">Testen</button>' +
+          '<button class="btn small" data-live-act="source-status" data-id="' + esc(r.id) + '" data-action="activate">Aktivieren</button>' +
+          '<button class="btn small" data-live-act="source-status" data-id="' + esc(r.id) + '" data-action="pause">Pausieren</button>' +
+          '<button class="btn small" data-live-act="source-status" data-id="' + esc(r.id) + '" data-action="disable">Deaktivieren</button>' +
+          (SYSTEM_SOURCES.indexOf(r.id) < 0 ? '<button class="btn small danger" data-live-act="source-delete" data-id="' +
+            esc(r.id) + '">Löschen</button>' : '') : '') + '</div>' }
+    ], items, { empty: 'Keine Datenquellen konfiguriert', compact: true });
+  }
 
   VIEWS.integrations = async function () {
     const d = await api('/api/admin/integrations');
@@ -1979,6 +2707,265 @@
     } catch (e) { toast(e.message, 'err'); }
   }
 
+  // ---------- Phase 5: Dialoge und Aktionen ----------
+
+  const SOURCE_TYPES_UI = ['syslog', 'api', 'rest', 'wazuh', 'windows', 'firewall',
+    'linux', 'collector', 'generic'];
+  const CONNECTION_TYPES_UI = ['syslog-udp', 'syslog-tcp', 'syslog-tls', 'https-rest',
+    'wazuh-api', 'collector', 'windows-event-forwarding', 'generic'];
+  const opt = (values, selected) => values.map(v => '<option value="' + esc(v) + '"' +
+    (String(selected || '') === String(v) ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
+
+  function liveSourceModal(source) {
+    const edit = !!source;
+    const cfg = source && source.config && typeof source.config === 'object' ? source.config : {};
+    const connections = CONNECTION_TYPES_UI.slice();
+    if (edit && source.connection_type && connections.indexOf(source.connection_type) < 0) {
+      connections.unshift(source.connection_type);
+    }
+    openModal(modalHead(edit ? 'Datenquelle bearbeiten' : 'Neue Datenquelle',
+      'Konfiguration und Verbindung bleiben getrennt ausgewiesen') +
+      '<div class="form-grid">' +
+      (edit ? '' : '<div><label>ID</label><input id="ls-id" placeholder="z. B. syslog-dmz"></div>') +
+      (edit ? '' : '<div><label>Typ</label><select id="ls-type">' + opt(SOURCE_TYPES_UI, 'syslog') + '</select></div>') +
+      '<div><label>Name</label><input id="ls-name" value="' + esc(edit ? source.name : '') + '"></div>' +
+      '<div><label>Hersteller</label><input id="ls-vendor" value="' + esc(edit ? source.vendor || '' : '') + '"></div>' +
+      '<div><label>Produkt</label><input id="ls-product" value="' + esc(edit ? source.product || '' : '') + '"></div>' +
+      '<div><label>Host / IP</label><input id="ls-host" value="' + esc(edit ? source.host || '' : '') + '"></div>' +
+      '<div><label>Verbindungstyp</label><select id="ls-connection"><option value="">–</option>' +
+      opt(connections, edit ? source.connection_type : '') + '</select></div>' +
+      '<div><label>Erwartetes Intervall (s)</label><input id="ls-interval" type="number" min="60" max="86400" value="' +
+      esc(edit ? source.expected_interval_seconds || 900 : 900) + '"></div>' +
+      '<div><label>Aktiv</label><select id="ls-enabled"><option value="1"' +
+      (!edit || source.enabled ? ' selected' : '') + '>ja</option><option value="0"' +
+      (edit && !source.enabled ? ' selected' : '') + '>nein</option></select></div>' +
+      '<div style="grid-column:1/-1"><label>Beschreibung</label><input id="ls-description" value="' +
+      esc(edit ? source.description || '' : '') + '"></div>' +
+      '<div style="grid-column:1/-1"><label>Konfiguration (JSON-Objekt)</label><textarea id="ls-config">' +
+      esc(JSON.stringify(cfg, null, 2)) + '</textarea></div></div>' +
+      '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="ls-source-save" ' +
+      'data-id="' + esc(edit ? source.id : '') + '">Speichern</button>' +
+      '<button class="btn ghost" data-act="close-modal">Abbrechen</button></div>');
+  }
+
+  function liveCollectorModal(collector) {
+    const edit = !!collector;
+    const cfg = collector && collector.config && typeof collector.config === 'object' ? collector.config : {};
+    openModal(modalHead(edit ? 'Collector bearbeiten' : 'Neuer Collector',
+      'Das Secret wird ausschließlich direkt nach Anlegen/Rotation angezeigt') +
+      '<div class="form-grid">' +
+      (edit ? '' : '<div><label>ID</label><input id="lc-id" placeholder="z. B. collector-dmz-01"></div>') +
+      '<div><label>Name</label><input id="lc-name" value="' + esc(edit ? collector.name : '') + '"></div>' +
+      '<div><label>Host</label><input id="lc-host" value="' + esc(edit ? collector.host || '' : '') + '"></div>' +
+      '<div><label>OS</label><input id="lc-os" value="' + esc(edit ? collector.os || '' : '') + '"></div>' +
+      '<div><label>Version</label><input id="lc-version" value="' + esc(edit ? collector.version || '' : '') + '"></div>' +
+      '<div style="grid-column:1/-1"><label>Konfiguration (JSON-Objekt)</label><textarea id="lc-config">' +
+      esc(JSON.stringify(cfg, null, 2)) + '</textarea></div></div>' +
+      '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="lc-collector-save" ' +
+      'data-id="' + esc(edit ? collector.id : '') + '">Speichern</button>' +
+      '<button class="btn ghost" data-act="close-modal">Abbrechen</button></div>');
+  }
+
+  function wazuhConfigModal() {
+    const w = S.liveData.wazuh || {};
+    openModal(modalHead('Wazuh-Connector konfigurieren',
+      'Leere Passwortfelder lassen die gespeicherten Werte unverändert') +
+      '<div class="form-grid">' +
+      '<div><label>Manager-URL (HTTPS)</label><input id="wz-url" placeholder="https://host:55000" value="' +
+      esc(w.manager_url || '') + '"></div>' +
+      '<div><label>Indexer-URL (HTTPS)</label><input id="wz-indexer" placeholder="https://host:9200"></div>' +
+      '<div><label>API-Benutzer</label><input id="wz-user"></div>' +
+      '<div><label>API-Passwort</label><input id="wz-pass" type="password" autocomplete="new-password"></div>' +
+      '<div><label>Indexer-Benutzer</label><input id="wz-indexer-user"></div>' +
+      '<div><label>Indexer-Passwort</label><input id="wz-indexer-pass" type="password" autocomplete="new-password"></div>' +
+      '<div><label>CA-Bundle (absoluter Pfad)</label><input id="wz-ca"></div>' +
+      '<div><label>TLS-Prüfung</label><select id="wz-verify"><option value="1"' +
+      (w.verify_tls !== false ? ' selected' : '') + '>aktiv</option><option value="0"' +
+      (w.verify_tls === false ? ' selected' : '') + '>deaktiviert</option></select></div>' +
+      '<div><label>Lookback (Minuten)</label><input id="wz-lookback" type="number" min="1" max="1440" value="60"></div>' +
+      '<div><label>Max. Events</label><input id="wz-max" type="number" min="1" max="1000" value="500"></div></div>' +
+      '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="wz-config-save">Speichern</button>' +
+      '<button class="btn ghost" data-act="close-modal">Abbrechen</button></div>');
+  }
+
+  function handleLiveModalAction(btn, val) {
+    const act = btn.dataset.mact;
+    if (act !== 'ls-source-save' && act !== 'lc-collector-save' && act !== 'wz-config-save') return false;
+    let payload;
+    if (act === 'ls-source-save') {
+      if (!can('sources.manage')) return true;
+      let cfg;
+      try { cfg = JSON.parse(val('ls-config') || '{}'); }
+      catch (_) { toast('Konfiguration muss gültiges JSON sein', 'err'); return true; }
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
+        toast('Konfiguration muss ein JSON-Objekt sein', 'err'); return true;
+      }
+      payload = {
+        name: val('ls-name'), vendor: val('ls-vendor'), product: val('ls-product'),
+        host: val('ls-host'), connection_type: val('ls-connection'), config: cfg,
+        expected_interval_seconds: Number(val('ls-interval') || 900),
+        description: val('ls-description'), enabled: val('ls-enabled') === '1'
+      };
+      const id = btn.dataset.id;
+      if (!id) {
+        payload.id = val('ls-id');
+        payload.type = val('ls-type');
+      }
+    } else if (act === 'lc-collector-save') {
+      if (!can('sources.manage')) return true;
+      let cfg;
+      try { cfg = JSON.parse(val('lc-config') || '{}'); }
+      catch (_) { toast('Konfiguration muss gültiges JSON sein', 'err'); return true; }
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
+        toast('Konfiguration muss ein JSON-Objekt sein', 'err'); return true;
+      }
+      payload = { name: val('lc-name'), host: val('lc-host'), os: val('lc-os'),
+        version: val('lc-version'), config: cfg };
+      const id = btn.dataset.id;
+      if (!id) payload.id = val('lc-id');
+    } else {
+      if (!can('integrations.manage')) return true;
+      payload = {
+        verify_tls: val('wz-verify') === '1',
+        lookback_minutes: Number(val('wz-lookback') || 60),
+        max_events: Number(val('wz-max') || 500)
+      };
+      [['url', 'wz-url'], ['indexer_url', 'wz-indexer'], ['username', 'wz-user'],
+        ['password', 'wz-pass'], ['indexer_username', 'wz-indexer-user'],
+        ['indexer_password', 'wz-indexer-pass'], ['ca_bundle', 'wz-ca']].forEach(pair => {
+        if (val(pair[1])) payload[pair[0]] = val(pair[1]);
+      });
+    }
+    handleLiveModalSave(act, btn.dataset.id || '', payload);
+    return true;
+  }
+
+  async function handleLiveModalSave(act, id, payload) {
+    try {
+      if (act === 'ls-source-save') {
+        const r = await api('/api/admin/live/sources' + (id ? '/' + encodeURIComponent(id) : ''), {
+          method: id ? 'PUT' : 'POST', body: JSON.stringify(payload)
+        });
+        toast(r.message || (id ? 'Datenquelle aktualisiert' : 'Datenquelle angelegt'), 'ok');
+      } else if (act === 'lc-collector-save') {
+        const r = await api('/api/admin/live/collectors' + (id ? '/' + encodeURIComponent(id) : ''), {
+          method: id ? 'PUT' : 'POST', body: JSON.stringify(payload)
+        });
+        closeModal();
+        if (r.secret) {
+          oneTimeModal('Collector-Secret', 'Nur einmal sichtbar',
+            [r.secret], r.notice || 'Dieses Secret wird nicht erneut angezeigt.');
+        } else toast('Collector aktualisiert', 'ok');
+        route(); refreshChrome();
+        return;
+      } else {
+        const r = await api('/api/admin/live/connectors/wazuh/config',
+          { method: 'PUT', body: JSON.stringify(payload) });
+        toast(r.message || 'Wazuh-Konfiguration gespeichert', 'ok');
+      }
+      closeModal(); route(); refreshChrome();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function handleLiveClick(target) {
+    const act = target.dataset.liveAct;
+    const id = target.dataset.id || '';
+    const conn = target.dataset.liveConn;
+    try {
+      if (target.dataset.act === 'stream-export') {
+        if (!can('events.export')) return;
+        await download('/api/live/stream/export?' + streamQuery(1000), 'soc-live-stream.csv');
+        return;
+      }
+      if (conn) {
+        const pos = conn.indexOf(':');
+        const entityType = pos > 0 ? conn.slice(0, pos) : 'source';
+        const entityId = pos > 0 ? conn.slice(pos + 1) : conn;
+        const d = await api('/api/live/connections?entity_type=' + encodeURIComponent(entityType) +
+          '&entity_id=' + encodeURIComponent(entityId) + '&limit=200');
+        openModal(modalHead('Protokoll: ' + entityType, entityId) + table([
+          { t: 'Zeit', ts: true, r: r => short(r.created_at) },
+          { t: 'Aktion', r: r => esc(r.action) },
+          { t: 'Status', r: r => liveBadge(r.status) },
+          { t: 'Detail', r: r => esc(r.detail || '–') },
+          { t: 'Actor', r: r => esc(r.actor || '–') }
+        ], d.items, { empty: 'Keine Protokolleinträge für diese Entität' }));
+        return;
+      }
+      if (!act) return;
+      if (act === 'source-new') { if (can('sources.manage')) liveSourceModal(null); return; }
+      if (act === 'collector-new') { if (can('sources.manage')) liveCollectorModal(null); return; }
+      if (act === 'wazuh-config') { if (can('integrations.manage')) wazuhConfigModal(); return; }
+      if (act === 'source-edit') {
+        const item = (S.liveData.sources || []).find(x => String(x.id) === String(id));
+        if (item && can('sources.manage')) liveSourceModal(item);
+        return;
+      }
+      if (act === 'collector-edit') {
+        const item = (S.liveData.collectors || []).find(x => String(x.id) === String(id));
+        if (item && can('sources.manage')) liveCollectorModal(item);
+        return;
+      }
+      if (!can('sources.manage') && act.indexOf('source-') === 0) return;
+      if (!can('sources.manage') && act.indexOf('collector-') === 0) return;
+      if (act === 'source-test') {
+        const r = await api('/api/admin/live/sources/' + encodeURIComponent(id) + '/test', { method: 'POST' });
+        toast(r.message || 'Test ausgeführt', r.ok ? 'ok' : 'warn');
+        route(); refreshChrome();
+        return;
+      }
+      if (act === 'source-status') {
+        const r = await api('/api/admin/live/sources/' + encodeURIComponent(id) + '/status', {
+          method: 'POST', body: JSON.stringify({ action: target.dataset.action || 'activate', reason: '' })
+        });
+        toast('Status gesetzt: ' + (r.status || target.dataset.action), 'ok');
+        route(); refreshChrome();
+        return;
+      }
+      if (act === 'source-delete') {
+        if (!confirm('Datenquelle ' + id + ' löschen? Ereignisse verhindern das Löschen aus Nachvollziehbarkeitsgründen.')) return;
+        await api('/api/admin/live/sources/' + encodeURIComponent(id), { method: 'DELETE' });
+        toast('Datenquelle gelöscht', 'ok'); route(); refreshChrome();
+        return;
+      }
+      if (act === 'collector-rotate') {
+        const r = await api('/api/admin/live/collectors/' + encodeURIComponent(id) + '/rotate', { method: 'POST' });
+        closeModal();
+        oneTimeModal('Neues Collector-Secret', 'Nur einmal sichtbar', [r.secret],
+          r.notice || 'Das bisherige Secret ist ungültig. Das neue Secret wird nicht erneut angezeigt.');
+        route(); refreshChrome();
+        return;
+      }
+      if (act === 'collector-status') {
+        await api('/api/admin/live/collectors/' + encodeURIComponent(id) + '/status', {
+          method: 'POST', body: JSON.stringify({ action: target.dataset.action || 'disable', reason: '' })
+        });
+        toast('Collector-Status aktualisiert', 'ok'); route(); refreshChrome();
+        return;
+      }
+      if (act === 'health-check') {
+        if (!can('system.configure')) return;
+        const r = await api('/api/live/health/check', { method: 'POST' });
+        toast('Prüfung abgeschlossen: ' + (r.opened || 0) + ' neu, ' + (r.resolved || 0) + ' gelöst', 'ok');
+        route(); refreshChrome();
+        return;
+      }
+      if (act === 'health-resolve') {
+        if (!can('system.configure')) return;
+        await api('/api/live/health/' + encodeURIComponent(id) + '/resolve', { method: 'POST' });
+        toast('Warnung aufgelöst', 'ok'); route(); refreshChrome();
+        return;
+      }
+      if (act === 'wazuh-test' || act === 'wazuh-sync') {
+        if (!can('integrations.manage')) return;
+        const r = await api('/api/admin/live/connectors/wazuh/' + (act === 'wazuh-test' ? 'test' : 'sync'),
+          { method: 'POST' });
+        toast(r.message || 'Aktion ausgeführt', r.ok ? 'ok' : 'warn');
+        route(); refreshChrome();
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
   // ---------- Aktionen ----------
 
   async function doAction(btn) {
@@ -2096,6 +3083,7 @@
     const inc = window.__incident;
     const val = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
     try {
+      if (handleLiveModalAction(btn, val)) return;
       if (act === 'inc-status') {
         await api('/api/incidents/' + inc.id + '/status', { method: 'POST', body: JSON.stringify({ status: val('inc-status'), reason: val('inc-status-reason') }) });
         toast('Status gespeichert', 'ok');
@@ -2458,6 +3446,8 @@
       navigate(nav.dataset.nav, Object.keys(filters).length ? filters : {});
       return;
     }
+    const liveTarget = e.target.closest('[data-live-act],[data-live-conn],[data-act="stream-export"]');
+    if (liveTarget) { await handleLiveClick(liveTarget); return; }
     const siemAction = e.target.closest('[data-siem-action]');
     if (siemAction) {
       const action = siemAction.dataset.siemAction;
@@ -2697,6 +3687,16 @@
         !e.target.closest('.notif-panel')) closeModalAndPanels();
   });
 
+  function applyLiveFilter(key) {
+    if (S.view === 'stream' && key.indexOf('stream_') === 0) return loadStreamLive();
+    if (S.view === 'health' && key === 'health_status') return loadHealthView();
+    if (S.view === 'agents' && key.indexOf('agent_') === 0) { renderAgents(); return Promise.resolve(); }
+    if (S.view === 'integration-logs' && (key === 'log_type' || key === 'log_entity')) {
+      renderIntegrationLogs(); return Promise.resolve();
+    }
+    return route();
+  }
+
   document.addEventListener('input', e => {
     const f = e.target.closest('[data-filter]');
     if (f) {
@@ -2707,7 +3707,7 @@
         return;
       }
       clearTimeout(S.timer);
-      S.timer = setTimeout(() => route(), 300);
+      S.timer = setTimeout(() => applyLiveFilter(f.dataset.filter), 300);
       return;
     }
     if (e.target.id === 'global-search') {
@@ -2722,7 +3722,7 @@
     if (!f) return;
     S.filters[f.dataset.filter] = f.value;
     clearTimeout(S.timer);
-    S.timer = setTimeout(() => route(), 40);
+    S.timer = setTimeout(() => applyLiveFilter(f.dataset.filter), 40);
   });
 
   document.addEventListener('keydown', e => {

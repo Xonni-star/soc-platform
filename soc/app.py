@@ -11,8 +11,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import bridge, config, db, security, worker
-from .routers import (admin, alerts, analytics, auth, endpoints, events, incidents, intel, network,
-                      rules, search, siem, soar, vulnerabilities)
+from .routers import (admin, alerts, analytics, auth, endpoints, events, incidents, intel, live,
+                      network, rules, search, siem, soar, vulnerabilities)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("soc.app")
@@ -33,7 +33,7 @@ async def lifespan(app: FastAPI):
     log.info("SOC wird beendet")
 
 
-app = FastAPI(title="SecurityOps SOC", version="1.0.0", docs_url="/api/docs",
+app = FastAPI(title="SecurityOps SOC", version="1.1.0", docs_url="/api/docs",
               redoc_url=None, lifespan=lifespan)
 
 
@@ -77,11 +77,22 @@ app.include_router(analytics.router)
 app.include_router(search.router)
 app.include_router(siem.admin_router)
 app.include_router(admin.router)
+app.include_router(live.live_router)
+app.include_router(live.collector_router)
+app.include_router(live.source_admin_router)
 
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": "1.0.0"}
+    return {"status": "ok", "version": "1.1.0"}
+
+
+def _ws_visible(payload: dict, message: dict) -> bool:
+    """Live-Nachrichten nur an Rollen senden, die die Ansicht öffnen dürfen."""
+    kind = str(message.get("kind", ""))
+    permission = {"health": "system.view", "metrics": "analytics.view",
+                  "collector": "sources.view"}.get(kind, "events.view")
+    return security.has_permission(payload, permission)
 
 
 @app.websocket("/ws/live")
@@ -105,7 +116,7 @@ async def websocket_live(websocket: WebSocket):
     try:
         token = str(auth.get("token", "")) if isinstance(auth, dict) else ""
         payload = security.decode_token(token)
-        if payload.get("scope") not in {"full", None}:
+        if payload.get("scope") not in {"full", None} or not security.has_permission(payload, "events.view"):
             await close_safely(4403)
             return
     except Exception:
@@ -113,12 +124,14 @@ async def websocket_live(websocket: WebSocket):
         return
     queue = bridge.subscribe()
     try:
+        recent = [item for item in bridge.recent()[-20:] if _ws_visible(payload, item)][-10:]
         await websocket.send_json({"kind": "hello", "user": payload.get("usr"),
-                                   "recent": bridge.recent()[-10:]})
+                                   "recent": recent})
         while True:
             try:
                 message = await asyncio.wait_for(queue.get(), timeout=20)
-                await websocket.send_json(message)
+                if _ws_visible(payload, message):
+                    await websocket.send_json(message)
             except asyncio.TimeoutError:
                 try:
                     security.decode_token(token)

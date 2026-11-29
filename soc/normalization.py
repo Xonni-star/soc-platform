@@ -351,6 +351,77 @@ def _json_fields(data: dict) -> dict:
     }
 
 
+FIREWALL_SIGNATURES = (
+    ("pfSense", "pfSense", r"(?i)pfSense|\bfilterlog(?:\[|:)"),
+    ("OPNsense", "OPNsense", r"(?i)OPNsense"),
+    ("Fortinet", "FortiGate", r"(?i)FortiGate|Fortinet"),
+    ("Sophos", "Sophos Firewall", r"(?i)Sophos|SFW"),
+    ("Cisco", "Cisco ASA/FTD", r"(?i)%ASA-|%FTD-|Cisco Adaptive Security"),
+    ("Palo Alto", "Palo Alto Networks", r"(?i)PALO[-\s]?ALTO|PAN-OS|PA-VM"),
+)
+
+
+def _kv(text: str, *names: str) -> str:
+    """Liest ein explizites Schlüssel/Wert-Paar aus Vendor-Syslog."""
+    pattern = r"(?:^|[\s,;|])(?:" + "|".join(re.escape(n) for n in names) + \
+              r")\s*[=:]\s*\"?([^\s,;\"\]\)]+)"
+    match = re.search(pattern, text or "", re.IGNORECASE)
+    return match.group(1).strip() if match else ""
+
+
+def _vendor_fields(message: str, source: str, source_type: str) -> dict:
+    """Erkennt Firewall-/Netzwerkgeräte-Syslog ohne Werte zu erfinden.
+
+    Nur explizit vorhandene Signaturen, IP-Adressen, Ports und Aktionen werden
+    übernommen. Unbekannte Geräte bleiben reguläre Syslog-/JSON-Ereignisse.
+    """
+    text = f"{message} {source} {source_type}"
+    vendor = product = ""
+    for name, product_name, pattern in FIREWALL_SIGNATURES:
+        if re.search(pattern, text):
+            vendor, product = name, product_name
+            break
+    if not vendor:
+        return {}
+    lowered = message.lower()
+    action = _kv(message, "action", "act", "verdict", "disposition").lower()
+    event_type = ""
+    if any(word in lowered or word in action for word in ("deny", "drop", "block", "reject", "denied")):
+        event_type = "firewall"
+    elif any(word in lowered or word in action for word in ("allow", "permit", "accept", "allowed")):
+        event_type = "connection_attempt"
+    elif any(word in lowered for word in ("malware", "virus", "ransomware", "threat")):
+        event_type = "malware_detected"
+    elif any(word in lowered for word in ("vpn", "ipsec", "sslvpn")):
+        event_type = "network"
+    if not event_type and any(word in lowered for word in (
+            "filterlog", "traffic", ",drop", ",deny", "firewall")):
+        event_type = "firewall"
+    src = valid_ip(_kv(message, "src", "srcip", "source", "source_ip", "saddr", "src_addr"))
+    dst = valid_ip(_kv(message, "dst", "dstip", "destination", "destination_ip", "daddr", "dst_addr"))
+    result: dict = {"vendor": vendor, "product": product, "observer_type": "firewall"}
+    if event_type:
+        result["event_type"] = event_type
+    if src:
+        result["src_ip"] = src
+    if dst:
+        result["dst_ip"] = dst
+    for key, names in (("src_port", ("spt", "srcport", "source_port")),
+                       ("dst_port", ("dpt", "dstport", "destination_port", "dest_port")),
+                       ("protocol", ("proto", "protocol")),
+                       ("rule_id", ("rule", "ruleid", "rule_id", "logid", "policyid")),
+                       ("host", ("devname", "hostname", "device_name")),
+                       ("user", ("user", "username", "srcuser")),
+                       ("title", ("msg", "message", "signature", "description"))):
+        value = _kv(message, *names)
+        if value:
+            result[key] = value[:200]
+    explicit_severity = _kv(message, "severity", "priority")
+    if explicit_severity:
+        result["severity"] = explicit_severity
+    return result
+
+
 def _event_type_from_message(message: str) -> str:
     lowered = message.lower()
     if "failed" in lowered or "invalid user" in lowered or "fehlgeschlagen" in lowered:
@@ -411,6 +482,13 @@ def normalize(payload: str, source: str, fmt: str | None = None, source_type: st
 
     message = _clean(_first(data, "message", "description", "msg", "event", "name", "signature",
                             default=text), 1000)
+    vendor_data = _vendor_fields(message, source, source_type)
+    for key, value in vendor_data.items():
+        if value:
+            if key == "event_type":
+                data[key] = value
+            else:
+                data.setdefault(key, value)
     src_ip = valid_ip(_field(data, ("src_ip", "source_ip", "sourceAddress", "src", "csrc", "source",
                                     "client_ip", "remote_addr"), ("source", "ip")))
     dst_ip = valid_ip(_field(data, ("dst_ip", "destination_ip", "destinationAddress", "dst", "cdst",
@@ -479,7 +557,10 @@ def normalize(payload: str, source: str, fmt: str | None = None, source_type: st
             "outcome": outcome, "severity": ECS_SEVERITY.get(severity, 1),
             "created": created, "ingested": ingested, "original": raw,
         },
-        "observer": {"name": _clean(source or "soc", 120)[:64], "type": _clean(source_type or fmt, 40)[:40]},
+        "observer": {"name": _clean(source or "soc", 120)[:64],
+                     "type": _clean(data.get("observer_type") or source_type or fmt, 40)[:40],
+                     "vendor": _clean(data.get("vendor", ""), 80),
+                     "product": _clean(data.get("product", ""), 80)},
         "host": {"name": host_name,
                  "ip": valid_ip(_field(data, ("host_ip",), ("host", "ip")))},
         "source": {"ip": src_ip, "port": src_port},

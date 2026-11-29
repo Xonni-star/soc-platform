@@ -63,7 +63,8 @@ def _rate_allowed(con, source: str, limit: int) -> bool:
 
 def enqueue(payload: str, source: str, fmt: str = "auto", source_type: str = "",
             is_demo: bool = False, endpoint_id: str = "", source_ip: str = "",
-            priority: int = 0, rate_limit: int | None = None, dedup: bool = True) -> int:
+            priority: int = 0, rate_limit: int | None = None, dedup: bool = True,
+            collector_id: str = "") -> int:
     """Nimmt eine Nachricht schnell und validiert in die SQLite-Queue auf."""
     ok, reason = normalization.validate_payload(payload)
     if not ok:
@@ -78,11 +79,11 @@ def enqueue(payload: str, source: str, fmt: str = "auto", source_type: str = "",
             raise RateLimitError(f"Ratenlimit für Quelle {source} erreicht")
         cur = con.execute(
             "INSERT OR IGNORE INTO raw_events(ts,source_id,format,source_type,is_demo,payload,status,"
-            "received_at,dedup_key,ingest_endpoint_id,source_ip,priority,payload_size) "
-            "VALUES(?,?,?,?,?,?,'new',?,?,?,?,?,?)",
+            "received_at,dedup_key,ingest_endpoint_id,source_ip,collector_id,priority,payload_size) "
+            "VALUES(?,?,?,?,?,?,'new',?,?,?,?,?,?,?)",
             (normalization.utc_now(), source[:120], fmt[:20], source_type[:40], int(bool(is_demo)),
-             payload, db.now(), key, endpoint_id[:64], source_ip[:64], int(priority),
-             len(payload.encode("utf-8", "replace"))))
+             payload, db.now(), key, endpoint_id[:64], source_ip[:64], collector_id[:120],
+             int(priority), len(payload.encode("utf-8", "replace"))))
         if cur.rowcount == 0 and key:
             existing = db.one(con, "SELECT id FROM raw_events WHERE dedup_key=?", (key,))
             if existing:
@@ -152,14 +153,15 @@ def process_batch() -> int:
                     con.execute(
                         "INSERT INTO events(event_uid,ts,received_at,source,source_type,target,src_ip,dst_ip,"
                         "dst_port,event_type,severity,title,description,raw,status,mitre,asset_id,is_demo,"
-                        "normalized_json,user_name,host_name,source_id,ingest_endpoint_id,latency_ms) "
-                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "normalized_json,user_name,host_name,source_id,ingest_endpoint_id,collector_id,"
+                        "latency_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (event_uid, event["ts"], db.now(), event["source"], event["source_type"],
                          event["target"], event["src_ip"], event["dst_ip"], event["dst_port"],
                          event["event_type"], event["severity"], event["title"], event["description"],
                          event["raw"], "new", event["mitre"], "", event["is_demo"],
                          json.dumps(event["ecs"], ensure_ascii=False)[:20000], event["user_name"],
-                         event["host_name"], source, raw["ingest_endpoint_id"], round(latency, 2)))
+                         event["host_name"], source, raw["ingest_endpoint_id"],
+                         raw["collector_id"] or "", round(latency, 2)))
                     event["id"] = con.execute("SELECT last_insert_rowid()").fetchone()[0]
                     items = enrichment.enrich(con, event)
                     enrichment.store(con, event["id"], items)
@@ -171,9 +173,13 @@ def process_batch() -> int:
                     bridge.publish_sync({
                         "kind": "event", "id": event["id"], "ts": event["ts"],
                         "severity": event["severity"], "title": event["title"],
-                        "source": event["source"], "src_ip": event["src_ip"],
-                        "event_type": event["event_type"], "alerts": len(alerts),
-                        "incident": incident_id, "is_demo": event["is_demo"],
+                        "source": event["source"], "source_id": source,
+                        "collector_id": raw["collector_id"] or "", "src_ip": event["src_ip"],
+                        "dst_ip": event["dst_ip"], "host": event["host_name"],
+                        "user": event["user_name"], "description": event["description"][:200],
+                        "event_type": event["event_type"], "severity_num": event["severity"],
+                        "alerts": len(alerts), "incident": incident_id,
+                        "is_demo": event["is_demo"],
                     })
                 con.execute("UPDATE raw_events SET status='processed', error='', processed_at=?, "
                             "next_attempt_at=NULL WHERE id=?", (db.now(), raw["id"]))
@@ -181,15 +187,27 @@ def process_batch() -> int:
                 if source_type in ("api", "agent", "rest"):
                     source_ids.add("ingest-api")
                 for source_id in source_ids:
+                    old = db.one(con, "SELECT status FROM data_sources WHERE id=?", (source_id,))
                     con.execute("UPDATE data_sources SET event_count=event_count+1, status='connected', "
                                 "last_success=?, last_error='' WHERE id=?", (db.now(), source_id))
+                    if old and old["status"] != "connected":
+                        db.log_connection(con, "source", source_id, "receive", "connected",
+                                          "Erstes erfolgreich verarbeitetes Ereignis", "system")
                 if raw["ingest_endpoint_id"]:
                     con.execute("UPDATE ingest_endpoints SET status='connected', last_success=?, "
                                 "last_error='' WHERE id=?", (db.now(), raw["ingest_endpoint_id"]))
+                if raw["collector_id"]:
+                    con.execute(
+                        "UPDATE collectors SET events_total=events_total+1, bytes_total=bytes_total+?, "
+                        "status='connected', last_contact=?, error_count=0, last_error='' WHERE id=?",
+                        (raw["payload_size"], db.now(), raw["collector_id"]))
+                    source_ids.add("collector:" + raw["collector_id"])
                 processed += 1
             except Exception as exc:
                 errors += 1
                 log.exception("Ereignis %s konnte nicht verarbeitet werden", raw["id"])
+                con.execute("UPDATE data_sources SET error_count=error_count+1, last_error=? "
+                            "WHERE id=?", (str(exc)[:300], raw["source_id"]))
                 attempts = int(raw["attempts"] or 0) + 1
                 error = str(exc)[:500]
                 if attempts >= config.MAX_ATTEMPTS:
@@ -242,6 +260,9 @@ def cleanup():
         con.execute("DELETE FROM rule_executions WHERE ts<?", (cutoff,))
         con.execute("DELETE FROM events WHERE ts<?", (cutoff,))
         con.execute("DELETE FROM raw_events WHERE ts<?", (cutoff,))
+        con.execute("DELETE FROM health_events WHERE created_at<? AND status='resolved'", (cutoff,))
+        con.execute("DELETE FROM connection_logs WHERE created_at<?", (cutoff,))
+        con.execute("DELETE FROM collector_nonces WHERE ts<?", (cutoff,))
         con.execute("DELETE FROM sessions WHERE expires_at<?", (db.now(),))
         from . import iam
         iam.prune_auth_logs(con, int(iam.get_policy(con, "audit_retention_days")))
@@ -367,9 +388,15 @@ def _syslog_stream_loop(port: int, tls: bool = False):
 
 
 def _run():
+    # Lokale Importe vermeiden zyklische Modulabhängigkeiten beim Start.
+    from . import ingestion_health, siem_metrics, wazuh
+
     next_hb = time.time() + 30
     next_cleanup = time.time() + 3600
     next_correlation = time.time() + config.CORRELATION_INTERVAL_SECONDS
+    next_health = time.time() + 15
+    next_wazuh = time.time() + 30
+    next_metrics = time.time() + config.LIVE_METRICS_PUBLISH_SECONDS
     while not _stop.is_set():
         try:
             processed = process_batch()
@@ -389,6 +416,32 @@ def _run():
             except Exception:
                 log.exception("Korrelationslauf fehlgeschlagen")
             next_correlation = time.time() + max(30, config.CORRELATION_INTERVAL_SECONDS)
+        if time.time() >= next_health:
+            try:
+                result = ingestion_health.run_checks()
+                if result.get("opened"):
+                    log.warning("%s neue Ingestion-Health-Warnung(en)", result["opened"])
+            except Exception:
+                log.exception("Ingestion-Health-Prüfung fehlgeschlagen")
+            next_health = time.time() + max(30, config.HEALTH_CHECK_INTERVAL_SECONDS)
+        if time.time() >= next_wazuh and config.WAZUH_ENABLED:
+            try:
+                with db.session() as con:
+                    row = db.one(con, "SELECT status FROM integrations WHERE id='wazuh'")
+                if row and row["status"] == "connected":
+                    result = wazuh.sync("system")
+                    if not result.get("ok"):
+                        log.warning("Wazuh-Sync fehlgeschlagen: %s", result.get("message"))
+            except Exception:
+                log.exception("Wazuh-Synchronisation fehlgeschlagen")
+            next_wazuh = time.time() + max(60, config.WAZUH_SYNC_INTERVAL_SECONDS)
+        if time.time() >= next_metrics:
+            try:
+                bridge.publish_sync({"kind": "metrics", "payload": siem_metrics.metrics(),
+                                     "ts": db.now()})
+            except Exception:
+                log.debug("Live-Metriken konnten nicht veröffentlicht werden")
+            next_metrics = time.time() + max(2, config.LIVE_METRICS_PUBLISH_SECONDS)
         if time.time() >= next_cleanup:
             cleanup()
             next_cleanup = time.time() + 3600

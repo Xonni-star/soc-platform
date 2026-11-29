@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -166,6 +166,78 @@ CREATE TABLE IF NOT EXISTS integrations (
   description TEXT NOT NULL DEFAULT ''
 );
 
+-- Phase 5: zentrale Verwaltung von Datenquellen, Collector, Agenten und Integrationsprotokollen.
+CREATE TABLE IF NOT EXISTS collectors (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  host TEXT NOT NULL DEFAULT '',
+  os TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'connecting',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  secret_hash TEXT NOT NULL DEFAULT '',
+  cred_version INTEGER NOT NULL DEFAULT 1,
+  last_contact TEXT,
+  events_total INTEGER NOT NULL DEFAULT 0,
+  bytes_total INTEGER NOT NULL DEFAULT 0,
+  error_count INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT NOT NULL DEFAULT '',
+  config TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  rotated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_collectors_status ON collectors(status, enabled);
+CREATE TABLE IF NOT EXISTS collector_nonces (
+  collector_id TEXT NOT NULL,
+  nonce TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  PRIMARY KEY(collector_id, nonce)
+);
+CREATE INDEX IF NOT EXISTS idx_collector_nonces_ts ON collector_nonces(ts);
+CREATE TABLE IF NOT EXISTS agents (
+  id TEXT PRIMARY KEY,
+  source_id TEXT NOT NULL DEFAULT '',
+  collector_id TEXT NOT NULL DEFAULT '',
+  hostname TEXT NOT NULL DEFAULT '',
+  os TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'unknown',
+  last_contact TEXT,
+  groups TEXT NOT NULL DEFAULT '',
+  config TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agents_source ON agents(source_id);
+CREATE INDEX IF NOT EXISTS idx_agents_collector ON agents(collector_id);
+CREATE TABLE IF NOT EXISTS connection_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  status TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_conn_logs_entity ON connection_logs(entity_type, entity_id, id);
+CREATE TABLE IF NOT EXISTS health_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  entity_type TEXT NOT NULL DEFAULT '',
+  entity_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  fingerprint TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  resolved_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_health_open_fp ON health_events(fingerprint) WHERE status = 'open';
+CREATE INDEX IF NOT EXISTS idx_health_created ON health_events(created_at);
+
 CREATE TABLE IF NOT EXISTS raw_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ts TEXT NOT NULL,
@@ -185,6 +257,7 @@ CREATE TABLE IF NOT EXISTS raw_events (
   duplicate_count INTEGER NOT NULL DEFAULT 0,
   ingest_endpoint_id TEXT NOT NULL DEFAULT '',
   source_ip TEXT NOT NULL DEFAULT '',
+  collector_id TEXT NOT NULL DEFAULT '',
   priority INTEGER NOT NULL DEFAULT 0,
   payload_size INTEGER NOT NULL DEFAULT 0
 );
@@ -192,6 +265,7 @@ CREATE INDEX IF NOT EXISTS idx_raw_status ON raw_events(status);
 CREATE INDEX IF NOT EXISTS idx_raw_pending ON raw_events(status, next_attempt_at, id);
 CREATE INDEX IF NOT EXISTS idx_raw_received ON raw_events(received_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_raw_dedup ON raw_events(dedup_key) WHERE dedup_key != '';
+CREATE INDEX IF NOT EXISTS idx_raw_collector ON raw_events(collector_id);
 
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -218,6 +292,7 @@ CREATE TABLE IF NOT EXISTS events (
   host_name TEXT NOT NULL DEFAULT '',
   source_id TEXT NOT NULL DEFAULT '',
   ingest_endpoint_id TEXT NOT NULL DEFAULT '',
+  collector_id TEXT NOT NULL DEFAULT '',
   latency_ms REAL NOT NULL DEFAULT 0,
   enrichment_status TEXT NOT NULL DEFAULT 'pending'
 );
@@ -229,6 +304,7 @@ CREATE INDEX IF NOT EXISTS idx_events_user ON events(user_name);
 CREATE INDEX IF NOT EXISTS idx_events_host ON events(host_name);
 CREATE INDEX IF NOT EXISTS idx_events_source_id ON events(source_id);
 CREATE INDEX IF NOT EXISTS idx_events_received ON events(received_at);
+CREATE INDEX IF NOT EXISTS idx_events_collector ON events(collector_id);
 
 -- Phase 4: getrennte Anreicherungsdaten (Original und Normalisierung bleiben unberührt)
 CREATE TABLE IF NOT EXISTS event_enrichments (
@@ -705,6 +781,15 @@ def audit(con, actor: str, action: str, entity: str, entity_id="", detail="",
         (now(), actor, actor_id, action, entity, str(entity_id), str(detail)[:2000], ip, severity))
 
 
+def log_connection(con, entity_type: str, entity_id: str, action: str, status: str,
+                   detail: str = "", actor: str = "system") -> None:
+    con.execute(
+        "INSERT INTO connection_logs(entity_type,entity_id,action,status,detail,actor,created_at) "
+        "VALUES(?,?,?,?,?,?,?)",
+        (entity_type[:40], str(entity_id)[:160], action[:80], status[:40], str(detail)[:1000],
+         actor[:120], now()))
+
+
 def _ensure_columns(con, table: str, definitions: dict[str, str]) -> None:
     existing = {row["name"] for row in con.execute(f"PRAGMA table_info({table})")}
     for name, definition in definitions.items():
@@ -721,12 +806,29 @@ def init_db():
             "last_error_at": "TEXT", "processed_at": "TEXT",
             "dedup_key": "TEXT NOT NULL DEFAULT ''", "duplicate_count": "INTEGER NOT NULL DEFAULT 0",
             "ingest_endpoint_id": "TEXT NOT NULL DEFAULT ''", "source_ip": "TEXT NOT NULL DEFAULT ''",
-            "priority": "INTEGER NOT NULL DEFAULT 0", "payload_size": "INTEGER NOT NULL DEFAULT 0"})
+            "priority": "INTEGER NOT NULL DEFAULT 0", "payload_size": "INTEGER NOT NULL DEFAULT 0",
+            "collector_id": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "events", {
             "normalized_json": "TEXT NOT NULL DEFAULT ''", "user_name": "TEXT NOT NULL DEFAULT ''",
             "host_name": "TEXT NOT NULL DEFAULT ''", "source_id": "TEXT NOT NULL DEFAULT ''",
             "ingest_endpoint_id": "TEXT NOT NULL DEFAULT ''", "latency_ms": "REAL NOT NULL DEFAULT 0",
-            "enrichment_status": "TEXT NOT NULL DEFAULT 'pending'"})
+            "enrichment_status": "TEXT NOT NULL DEFAULT 'pending'",
+            "collector_id": "TEXT NOT NULL DEFAULT ''"})
+        _ensure_columns(con, "data_sources", {
+            "vendor": "TEXT NOT NULL DEFAULT ''", "product": "TEXT NOT NULL DEFAULT ''",
+            "connection_type": "TEXT NOT NULL DEFAULT ''", "host": "TEXT NOT NULL DEFAULT ''",
+            "config_status": "TEXT NOT NULL DEFAULT 'incomplete'", "last_contact": "TEXT",
+            "error_count": "INTEGER NOT NULL DEFAULT 0", "eps": "REAL NOT NULL DEFAULT 0",
+            "latency_ms": "REAL NOT NULL DEFAULT 0", "created_at": "TEXT",
+            "expected_interval_seconds": "INTEGER NOT NULL DEFAULT 900"})
+        _ensure_columns(con, "integrations", {
+            "last_sync": "TEXT", "version": "TEXT NOT NULL DEFAULT ''",
+            "source_id": "TEXT NOT NULL DEFAULT ''", "cursor": "TEXT NOT NULL DEFAULT ''",
+            "sync_count": "INTEGER NOT NULL DEFAULT 0"})
+        con.execute("CREATE INDEX IF NOT EXISTS idx_raw_collector ON raw_events(collector_id)")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_events_collector ON events(collector_id)")
+        con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_health_open_fp "
+                    "ON health_events(fingerprint) WHERE status='open'")
         _ensure_columns(con, "alerts", {
             "reason": "TEXT NOT NULL DEFAULT ''", "src_ip": "TEXT NOT NULL DEFAULT ''",
             "dst_ip": "TEXT NOT NULL DEFAULT ''", "systems": "TEXT NOT NULL DEFAULT ''",
@@ -915,23 +1017,37 @@ INTEGRATION_DEFS = [
 
 def _seed_sources(con):
     con.execute(
-        "INSERT OR IGNORE INTO data_sources(id,name,type,status,config,last_success,event_count,enabled,description) "
-        "VALUES('soc-internal','SOC Internal','self','connected',?,?,0,1,?)",
+        "INSERT OR IGNORE INTO data_sources(id,name,type,status,config,last_success,event_count,enabled,description,"
+        "vendor,product,connection_type,config_status,created_at) "
+        "VALUES('soc-internal','SOC Internal','self','connected',?,?,0,1,?,'SecurityOps SOC','SOC','internal',"
+        "'complete',?)",
         (json.dumps({"heartbeat_seconds": 60}), now(),
-         "Eigene Heartbeat- und Systemereignisse der SOC-Plattform"))
+         "Eigene Heartbeat- und Systemereignisse der SOC-Plattform", now()))
     con.execute(
-        "INSERT OR IGNORE INTO data_sources(id,name,type,status,config,enabled,description) "
-        "VALUES('ingest-api','HTTP Ingest API','api','not_configured','{}',1,?)",
-        ("REST-Endpunkt; Status wird nach erfolgreich verarbeitetem Event auf verbunden gesetzt",))
+        "INSERT OR IGNORE INTO data_sources(id,name,type,status,config,enabled,description,vendor,product,"
+        "connection_type,config_status,created_at) "
+        "VALUES('ingest-api','HTTP Ingest API','api','not_configured','{}',1,?,'SecurityOps SOC','REST API',"
+        "'https-rest','incomplete',?)",
+        ("REST-Endpunkt; Status wird nach erfolgreich verarbeitetem Event auf verbunden gesetzt", now()))
     con.execute(
-        "INSERT OR IGNORE INTO data_sources(id,name,type,status,config,enabled,description) "
-        "VALUES('syslog','Syslog Listener','syslog','not_configured','{}',0,?)",
-        ("RFC3164/RFC5424 Syslog; aktivierbar über SOC_SYSLOG_ENABLED",))
+        "INSERT OR IGNORE INTO data_sources(id,name,type,status,config,enabled,description,vendor,product,"
+        "connection_type,config_status,created_at) "
+        "VALUES('syslog','Syslog Listener','syslog','not_configured','{}',0,?,'Generic','Syslog',"
+        "'syslog-udp','incomplete',?)",
+        ("RFC3164/RFC5424 Syslog; aktivierbar über SOC_SYSLOG_ENABLED", now()))
+    con.execute(
+        "INSERT OR IGNORE INTO data_sources(id,name,type,status,config,enabled,description,vendor,product,"
+        "connection_type,config_status,created_at,expected_interval_seconds) "
+        "VALUES('wazuh','Wazuh Manager','wazuh','not_configured','{}',1,?,'Wazuh','Wazuh Manager',"
+        "'wazuh-api','incomplete',?,900)",
+        ("Wazuh Manager API; Verbindung erst nach erfolgreichem Authentifizierungstest als verbunden markieren",
+         now()))
     endpoints = [
         ("rest-api", "HTTPS REST Ingest", "rest", "api", "json"),
         ("syslog-udp", "Syslog UDP", "syslog-udp", "syslog", "syslog"),
         ("syslog-tcp", "Syslog TCP", "syslog-tcp", "syslog", "syslog"),
         ("syslog-tls", "Syslog TLS", "syslog-tls", "syslog", "syslog"),
+        ("wazuh-manager", "Wazuh Manager API", "wazuh", "wazuh", "json"),
     ]
     for eid, name, etype, source_id, fmt in endpoints:
         con.execute(
