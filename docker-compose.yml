@@ -1,0 +1,20 @@
+services:
+  soc:
+    build: .
+    container_name: securityops-soc
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Nur der Host-Loopback wird veröffentlicht; 80/443/8080 bleiben frei.
+      SOC_HOST: 0.0.0.0
+      SOC_PORT: 8443
+      SOC_DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - soc-data:/app/data
+
+volumes:
+  soc-data:

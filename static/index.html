@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>SecurityOps SOC Command Center</title>
+<link rel="stylesheet" href="/static/css/soc.css">
+</head>
+<body>
+<div id="login-screen" class="login-screen">
+  <form id="login-form" class="login-card" autocomplete="off">
+    <div class="login-mark">SO</div>
+    <div>
+      <h1>Security Operations Center</h1>
+      <p class="muted">Authentifizierung erforderlich</p>
+    </div>
+    <label for="login-user">Benutzername oder E-Mail</label>
+    <input id="login-user" name="username" autocomplete="username" required>
+    <label for="login-pass">Passwort</label>
+    <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+    <label for="login-mfa">MFA-Code <span class="muted">(falls aktiviert)</span></label>
+    <input id="login-mfa" name="mfa_code" inputmode="numeric" autocomplete="one-time-code">
+    <label for="login-recovery">Recovery-Code <span class="muted">(alternativ zum MFA-Code)</span></label>
+    <input id="login-recovery" name="recovery_code" autocomplete="off" spellcheck="false" placeholder="Einmalcode bei Verlust des Authenticators">
+    <button class="btn primary wide" type="submit">Anmelden</button>
+    <div class="login-links">
+      <button id="login-reset-btn" class="link-btn" type="button">Passwort-Reset anfordern</button>
+      <button id="login-emergency-btn" class="link-btn" type="button">Notfallzugang (Super Admin)</button>
+    </div>
+    <p id="login-error" class="error" role="alert"></p>
+    <p class="muted login-foot">Eigenständige SOC-Plattform · keine Verbindung zu anderen Systemen</p>
+  </form>
+</div>
+
+<div id="app-shell" class="shell hidden">
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">SO</div>
+      <div class="brand-text"><b>SECURITYOPS</b><span>COMMAND CENTER</span></div>
+      <button id="collapse-btn" class="icon-btn collapse-btn" type="button" title="Seitenleiste einklappen" aria-label="Seitenleiste einklappen">‹</button>
+    </div>
+    <nav id="nav" aria-label="Hauptnavigation">
+      <button class="nav-group" type="button" data-nav-group="command" aria-expanded="true"><span>COMMAND CENTER</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="command">
+        <a href="#command" data-view="command" title="SOC Command Center"><i class="ic-grid"></i><span class="nav-label">SOC Command Center</span></a>
+        <a href="#dashboard" data-view="dashboard" title="SOC Dashboard"><i class="ic-grid"></i><span class="nav-label">SOC Dashboard</span></a>
+        <a href="#monitoring" data-view="monitoring" title="Live Monitoring"><i class="ic-pulse"></i><span class="nav-label">Live Monitoring</span></a>
+        <a href="#live" data-view="live" title="Event-Livefeed"><i class="ic-pulse"></i><span class="nav-label">Event-Livefeed</span></a>
+        <a href="#stream" data-view="stream" title="Event Stream"><i class="ic-list"></i><span class="nav-label">Event Stream</span></a>
+        <a href="#health" data-view="health" title="Ingestion Health"><i class="ic-warning"></i><span class="nav-label">Ingestion Health</span></a>
+        <a href="#alarms" data-view="alarms" title="Alarmzentrale"><i class="ic-bell"></i><span class="nav-label">Alarmzentrale</span><span class="nav-badge" id="nav-alerts">0</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="mission-control" aria-expanded="true"><span>MISSION CONTROL</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="mission-control">
+        <a href="#cmd-dashboard" data-view="cmd-dashboard" title="Command Dashboard"><i class="ic-grid"></i><span class="nav-label">Command Dashboard</span></a>
+        <a href="#cmd-wall" data-view="cmd-wall" title="Live Operations Wall"><i class="ic-pulse"></i><span class="nav-label">Live Operations Wall</span></a>
+        <a href="#cmd-situation" data-view="cmd-situation" title="Sicherheitslage"><i class="ic-shield"></i><span class="nav-label">Sicherheitslage</span></a>
+        <a href="#cmd-analysts" data-view="cmd-analysts" title="Analysten &amp; Teams"><i class="ic-user"></i><span class="nav-label">Analysten &amp; Teams</span></a>
+        <a href="#cmd-planning" data-view="cmd-planning" title="Einsatzplanung"><i class="ic-list"></i><span class="nav-label">Einsatzplanung</span></a>
+        <a href="#cmd-incident" data-view="cmd-incident" title="Incident Coordination"><i class="ic-target"></i><span class="nav-label">Incident Coordination</span></a>
+        <a href="#cmd-escalation" data-view="cmd-escalation" title="Eskalationsmanagement"><i class="ic-warning"></i><span class="nav-label">Eskalationsmanagement</span></a>
+        <a href="#cmd-infrastructure" data-view="cmd-infrastructure" title="Infrastrukturübersicht"><i class="ic-network"></i><span class="nav-label">Infrastrukturübersicht</span></a>
+        <a href="#cmd-analytics" data-view="cmd-analytics" title="Operations Analytics"><i class="ic-chart"></i><span class="nav-label">Operations Analytics</span></a>
+        <a href="#cmd-notifications" data-view="cmd-notifications" title="Benachrichtigungen"><i class="ic-bell"></i><span class="nav-label">Benachrichtigungen</span></a>
+        <a href="#cmd-settings" data-view="cmd-settings" title="Command Center Einstellungen"><i class="ic-cog"></i><span class="nav-label">Command Center Einstellungen</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="quality" aria-expanded="true"><span>SOC QUALITY ASSURANCE</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="quality">
+        <a href="#qa-dashboard" data-view="qa-dashboard" title="Quality Dashboard"><i class="ic-grid"></i><span class="nav-label">Quality Dashboard</span></a>
+        <a href="#qa-modules" data-view="qa-modules" title="Modulqualität"><i class="ic-chart"></i><span class="nav-label">Modulqualität</span></a>
+        <a href="#qa-tests" data-view="qa-tests" title="Test Management"><i class="ic-list"></i><span class="nav-label">Test Management</span></a>
+        <a href="#qa-runner" data-view="qa-runner" title="Test Runner"><i class="ic-bolt"></i><span class="nav-label">Test Runner</span></a>
+        <a href="#qa-detection" data-view="qa-detection" title="Detection Quality"><i class="ic-target"></i><span class="nav-label">Detection Quality</span></a>
+        <a href="#qa-data" data-view="qa-data" title="Data Quality"><i class="ic-database"></i><span class="nav-label">Data Quality</span></a>
+        <a href="#qa-integrations" data-view="qa-integrations" title="Integration Reliability"><i class="ic-plug"></i><span class="nav-label">Integration Reliability</span></a>
+        <a href="#qa-soar" data-view="qa-soar" title="SOAR Quality"><i class="ic-bolt"></i><span class="nav-label">SOAR Quality</span></a>
+        <a href="#qa-performance" data-view="qa-performance" title="Performance Monitoring"><i class="ic-pulse"></i><span class="nav-label">Performance Monitoring</span></a>
+        <a href="#qa-slo" data-view="qa-slo" title="SLA &amp; SLO"><i class="ic-shield"></i><span class="nav-label">SLA &amp; SLO</span></a>
+        <a href="#qa-issues" data-view="qa-issues" title="Quality Issues"><i class="ic-warning"></i><span class="nav-label">Quality Issues</span></a>
+        <a href="#qa-rca" data-view="qa-rca" title="Root Cause Analysis"><i class="ic-search"></i><span class="nav-label">Root Cause Analysis</span></a>
+        <a href="#qa-improvements" data-view="qa-improvements" title="Continuous Improvement"><i class="ic-target"></i><span class="nav-label">Continuous Improvement</span></a>
+        <a href="#qa-changes" data-view="qa-changes" title="Regression &amp; Change"><i class="ic-history"></i><span class="nav-label">Regression &amp; Change</span></a>
+        <a href="#qa-security" data-view="qa-security" title="Security Quality"><i class="ic-key"></i><span class="nav-label">Security Quality</span></a>
+        <a href="#qa-reports" data-view="qa-reports" title="Quality Reports"><i class="ic-file"></i><span class="nav-label">Quality Reports</span></a>
+        <a href="#qa-settings" data-view="qa-settings" title="Einstellungen"><i class="ic-cog"></i><span class="nav-label">Einstellungen</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="range" aria-expanded="true"><span>SOC CYBER RANGE</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="range">
+        <a href="#range-dashboard" data-view="range-dashboard" title="Range Dashboard"><i class="ic-grid"></i><span class="nav-label">Range Dashboard</span></a>
+        <a href="#range-scenarios" data-view="range-scenarios" title="Simulation Scenarios"><i class="ic-target"></i><span class="nav-label">Simulation Scenarios</span></a>
+        <a href="#range-runs" data-view="range-runs" title="Simulation Runs"><i class="ic-bolt"></i><span class="nav-label">Simulation Runs</span></a>
+        <a href="#range-events" data-view="range-events" title="Generated Events"><i class="ic-layers"></i><span class="nav-label">Generated Events</span></a>
+        <a href="#range-expected" data-view="range-expected" title="Ground Truth"><i class="ic-shield"></i><span class="nav-label">Ground Truth</span></a>
+        <a href="#range-detections" data-view="range-detections" title="Actual Detections"><i class="ic-search"></i><span class="nav-label">Actual Detections</span></a>
+        <a href="#range-validation" data-view="range-validation" title="Validation Results"><i class="ic-chart"></i><span class="nav-label">Validation Results</span></a>
+        <a href="#range-metrics" data-view="range-metrics" title="Detection Metrics"><i class="ic-pulse"></i><span class="nav-label">Detection Metrics</span></a>
+        <a href="#range-mitre" data-view="range-mitre" title="MITRE ATT&amp;CK Matrix"><i class="ic-list"></i><span class="nav-label">MITRE ATT&amp;CK Matrix</span></a>
+        <a href="#range-gaps" data-view="range-gaps" title="Detection Gaps"><i class="ic-warning"></i><span class="nav-label">Detection Gaps</span></a>
+        <a href="#range-timeline" data-view="range-timeline" title="Timeline"><i class="ic-history"></i><span class="nav-label">Timeline</span></a>
+        <a href="#range-replay" data-view="range-replay" title="Replay"><i class="ic-pulse"></i><span class="nav-label">Replay</span></a>
+        <a href="#range-rules" data-view="range-rules" title="Simulation Rules"><i class="ic-key"></i><span class="nav-label">Simulation Rules</span></a>
+        <a href="#range-rule-history" data-view="range-rule-history" title="Rule History"><i class="ic-history"></i><span class="nav-label">Rule History</span></a>
+        <a href="#range-alerts" data-view="range-alerts" title="Synthetic Alerts"><i class="ic-bell"></i><span class="nav-label">Synthetic Alerts</span></a>
+        <a href="#range-reports" data-view="range-reports" title="Range Reports"><i class="ic-file"></i><span class="nav-label">Range Reports</span></a>
+        <a href="#range-audit" data-view="range-audit" title="Range Audit"><i class="ic-database"></i><span class="nav-label">Range Audit</span></a>
+        <a href="#range-settings" data-view="range-settings" title="Settings"><i class="ic-cog"></i><span class="nav-label">Settings</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="forensics" aria-expanded="true"><span>SOC DIGITAL FORENSICS</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="forensics">
+        <a href="#forensics-dashboard" data-view="forensics-dashboard" title="Forensics Dashboard"><i class="ic-grid"></i><span class="nav-label">Forensics Dashboard</span></a>
+        <a href="#forensics-cases" data-view="forensics-cases" title="Investigation Cases"><i class="ic-file"></i><span class="nav-label">Investigation Cases</span></a>
+        <a href="#forensics-evidence" data-view="forensics-evidence" title="Evidence Vault"><i class="ic-database"></i><span class="nav-label">Evidence Vault</span></a>
+        <a href="#forensics-integrity" data-view="forensics-integrity" title="Integrity Verification"><i class="ic-shield"></i><span class="nav-label">Integrity Verification</span></a>
+        <a href="#forensics-verifications" data-view="forensics-verifications" title="Verification Log"><i class="ic-shield"></i><span class="nav-label">Verification Log</span></a>
+        <a href="#forensics-custody" data-view="forensics-custody" title="Chain of Custody"><i class="ic-history"></i><span class="nav-label">Chain of Custody</span></a>
+        <a href="#forensics-analysis" data-view="forensics-analysis" title="Analysis Jobs"><i class="ic-pulse"></i><span class="nav-label">Analysis Jobs</span></a>
+        <a href="#forensics-metadata" data-view="forensics-metadata" title="Metadata & File Types"><i class="ic-layers"></i><span class="nav-label">Metadata & File Types</span></a>
+        <a href="#forensics-findings" data-view="forensics-findings" title="Findings"><i class="ic-warning"></i><span class="nav-label">Findings</span></a>
+        <a href="#forensics-artifacts" data-view="forensics-artifacts" title="Artifacts & IOC"><i class="ic-target"></i><span class="nav-label">Artifacts & IOC</span></a>
+        <a href="#forensics-timeline" data-view="forensics-timeline" title="Case Timeline"><i class="ic-history"></i><span class="nav-label">Case Timeline</span></a>
+        <a href="#forensics-correlation" data-view="forensics-correlation" title="Evidence Correlation"><i class="ic-network"></i><span class="nav-label">Evidence Correlation</span></a>
+        <a href="#forensics-holds" data-view="forensics-holds" title="Legal Holds"><i class="ic-key"></i><span class="nav-label">Legal Holds</span></a>
+        <a href="#forensics-alerts" data-view="forensics-alerts" title="Linked Alerts"><i class="ic-bell"></i><span class="nav-label">Linked Alerts</span></a>
+        <a href="#forensics-incidents" data-view="forensics-incidents" title="Linked Incidents"><i class="ic-shield"></i><span class="nav-label">Linked Incidents</span></a>
+        <a href="#forensics-search" data-view="forensics-search" title="Forensic Search"><i class="ic-search"></i><span class="nav-label">Forensic Search</span></a>
+        <a href="#forensics-reports" data-view="forensics-reports" title="Case Reports"><i class="ic-file"></i><span class="nav-label">Case Reports</span></a>
+        <a href="#forensics-exports" data-view="forensics-exports" title="Forensic Exports"><i class="ic-file"></i><span class="nav-label">Forensic Exports</span></a>
+        <a href="#forensics-audit" data-view="forensics-audit" title="Forensics Audit"><i class="ic-list"></i><span class="nav-label">Forensics Audit</span></a>
+        <a href="#forensics-settings" data-view="forensics-settings" title="Settings"><i class="ic-cog"></i><span class="nav-label">Settings</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="assets" aria-expanded="true"><span>SOC ASSET INTELLIGENCE</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="assets">
+        <a href="#assets-dashboard" data-view="assets-dashboard" title="Asset Intelligence Dashboard"><i class="ic-grid"></i><span class="nav-label">Asset Intelligence Dashboard</span></a>
+        <a href="#assets-cmdb" data-view="assets-cmdb" title="Configuration Items"><i class="ic-database"></i><span class="nav-label">Configuration Items</span></a>
+        <a href="#assets-sync" data-view="assets-sync" title="Asset Sync"><i class="ic-refresh"></i><span class="nav-label">Asset Sync</span></a>
+        <a href="#assets-relations" data-view="assets-relations" title="CI Dependencies"><i class="ic-network"></i><span class="nav-label">CI Dependencies</span></a>
+        <a href="#assets-service-map" data-view="assets-service-map" title="Service Map"><i class="ic-nodes"></i><span class="nav-label">Service Map</span></a>
+        <a href="#assets-changes" data-view="assets-changes" title="Change History"><i class="ic-history"></i><span class="nav-label">Change History</span></a>
+        <a href="#assets-sources" data-view="assets-sources" title="Discovery Sources"><i class="ic-source"></i><span class="nav-label">Discovery Sources</span></a>
+        <a href="#assets-discovered" data-view="assets-discovered" title="Discovered Assets"><i class="ic-search"></i><span class="nav-label">Discovered Assets</span></a>
+        <a href="#assets-imports" data-view="assets-imports" title="Untrusted Imports"><i class="ic-file"></i><span class="nav-label">Untrusted Imports</span></a>
+        <a href="#assets-exposures" data-view="assets-exposures" title="EASM Exposures"><i class="ic-warning"></i><span class="nav-label">EASM Exposures</span></a>
+        <a href="#assets-vulnerabilities" data-view="assets-vulnerabilities" title="Vulnerability Correlation"><i class="ic-shield"></i><span class="nav-label">Vulnerability Correlation</span></a>
+        <a href="#assets-network" data-view="assets-network" title="Network Dependencies"><i class="ic-network"></i><span class="nav-label">Network Dependencies</span></a>
+        <a href="#assets-risk" data-view="assets-risk" title="Risk Correlation"><i class="ic-pulse"></i><span class="nav-label">Risk Correlation</span></a>
+        <a href="#assets-reconciliation" data-view="assets-reconciliation" title="CMDB Reconciliation"><i class="ic-shield"></i><span class="nav-label">CMDB Reconciliation</span></a>
+        <a href="#assets-gaps" data-view="assets-gaps" title="Coverage Gaps"><i class="ic-target"></i><span class="nav-label">Coverage Gaps</span></a>
+        <a href="#assets-scans" data-view="assets-scans" title="Import Runs"><i class="ic-list"></i><span class="nav-label">Import Runs</span></a>
+        <a href="#assets-adoption" data-view="assets-adoption" title="Discovery Adoption"><i class="ic-database"></i><span class="nav-label">Discovery Adoption</span></a>
+        <a href="#assets-reports" data-view="assets-reports" title="Asset Reports"><i class="ic-file"></i><span class="nav-label">Asset Reports</span></a>
+        <a href="#assets-settings" data-view="assets-settings" title="Asset Settings"><i class="ic-cog"></i><span class="nav-label">Asset Settings</span></a>
+        <a href="#assets-audit" data-view="assets-audit" title="Asset Audit"><i class="ic-list"></i><span class="nav-label">Asset Audit</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="identity" aria-expanded="true"><span>SOC IDENTITY INTELLIGENCE</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="identity">
+        <a href="#identity-dashboard" data-view="identity-dashboard" title="Identity Dashboard"><i class="ic-grid"></i><span class="nav-label">Identity Dashboard</span></a>
+        <a href="#identity-inventory" data-view="identity-inventory" title="Identity Inventory"><i class="ic-users"></i><span class="nav-label">Identity Inventory</span></a>
+        <a href="#role-catalog" data-view="role-catalog" title="Role Catalog"><i class="ic-key"></i><span class="nav-label">Role Catalog</span></a>
+        <a href="#permission-catalog" data-view="permission-catalog" title="Permission Catalog"><i class="ic-list"></i><span class="nav-label">Permission Catalog</span></a>
+        <a href="#effective-access" data-view="effective-access" title="Effective Access"><i class="ic-shield"></i><span class="nav-label">Effective Access</span></a>
+        <a href="#privileged-access" data-view="privileged-access" title="Privileged Access"><i class="ic-warning"></i><span class="nav-label">Privileged Access</span></a>
+        <a href="#mfa-posture" data-view="mfa-posture" title="MFA Posture"><i class="ic-shield"></i><span class="nav-label">MFA Posture</span></a>
+        <a href="#session-monitor" data-view="session-monitor" title="Session Monitor"><i class="ic-pulse"></i><span class="nav-label">Session Monitor</span></a>
+        <a href="#login-activity" data-view="login-activity" title="Login Activity"><i class="ic-history"></i><span class="nav-label">Login Activity</span></a>
+        <a href="#auth-events" data-view="auth-events" title="Auth Events"><i class="ic-list"></i><span class="nav-label">Auth Events</span></a>
+        <a href="#identity-systems" data-view="identity-systems" title="Identity Systems"><i class="ic-network"></i><span class="nav-label">Identity Systems</span></a>
+        <a href="#access-dependencies" data-view="access-dependencies" title="Access Dependencies"><i class="ic-network"></i><span class="nav-label">Access Dependencies</span></a>
+        <a href="#secrets-inventory" data-view="secrets-inventory" title="Secrets Inventory"><i class="ic-key"></i><span class="nav-label">Secrets Inventory</span></a>
+        <a href="#secret-rotation" data-view="secret-rotation" title="Secret Rotation"><i class="ic-refresh"></i><span class="nav-label">Secret Rotation</span></a>
+        <a href="#dormant-accounts" data-view="dormant-accounts" title="Dormant Accounts"><i class="ic-user"></i><span class="nav-label">Dormant Accounts</span></a>
+        <a href="#risk-scoring" data-view="risk-scoring" title="Risk Scoring"><i class="ic-pulse"></i><span class="nav-label">Risk Scoring</span></a>
+        <a href="#identity-findings" data-view="identity-findings" title="Identity Findings"><i class="ic-warning"></i><span class="nav-label">Identity Findings</span></a>
+        <a href="#access-reviews" data-view="access-reviews" title="Access Reviews"><i class="ic-file"></i><span class="nav-label">Access Reviews</span></a>
+        <a href="#identity-audit" data-view="identity-audit" title="Identity Audit"><i class="ic-list"></i><span class="nav-label">Identity Audit</span></a>
+        <a href="#identity-settings" data-view="identity-settings" title="Identity Settings"><i class="ic-cog"></i><span class="nav-label">Identity Settings</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="email" aria-expanded="true"><span>SOC EMAIL SECURITY</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="email">
+        <a href="#email-dashboard" data-view="email-dashboard" title="Email Dashboard"><i class="ic-grid"></i><span class="nav-label">Email Dashboard</span></a>
+        <a href="#email-messages" data-view="email-messages" title="Message Inbox"><i class="ic-file"></i><span class="nav-label">Message Inbox</span></a>
+        <a href="#email-headers" data-view="email-headers" title="Header Analysis"><i class="ic-list"></i><span class="nav-label">Header Analysis</span></a>
+        <a href="#email-bodies" data-view="email-bodies" title="Safe Body Text"><i class="ic-file"></i><span class="nav-label">Safe Body Text</span></a>
+        <a href="#email-attachments" data-view="email-attachments" title="Attachments"><i class="ic-file"></i><span class="nav-label">Attachments</span></a>
+        <a href="#email-hashes" data-view="email-hashes" title="Attachment Hashes"><i class="ic-key"></i><span class="nav-label">Attachment Hashes</span></a>
+        <a href="#email-urls" data-view="email-urls" title="Extracted URLs"><i class="ic-network"></i><span class="nav-label">Extracted URLs</span></a>
+        <a href="#email-url-risk" data-view="email-url-risk" title="URL Risk (no fetch)"><i class="ic-warning"></i><span class="nav-label">URL Risk (no fetch)</span></a>
+        <a href="#email-senders" data-view="email-senders" title="Sender Intelligence"><i class="ic-users"></i><span class="nav-label">Sender Intelligence</span></a>
+        <a href="#email-recipients" data-view="email-recipients" title="Recipient Intelligence"><i class="ic-user"></i><span class="nav-label">Recipient Intelligence</span></a>
+        <a href="#email-identities" data-view="email-identities" title="Identity Correlation"><i class="ic-shield"></i><span class="nav-label">Identity Correlation</span></a>
+        <a href="#email-activity" data-view="email-activity" title="User Activity"><i class="ic-pulse"></i><span class="nav-label">User Activity</span></a>
+        <a href="#email-iocs" data-view="email-iocs" title="IOC Correlation"><i class="ic-target"></i><span class="nav-label">IOC Correlation</span></a>
+        <a href="#email-threat-intel" data-view="email-threat-intel" title="Local Threat Intel"><i class="ic-network"></i><span class="nav-label">Local Threat Intel</span></a>
+        <a href="#email-detection" data-view="email-detection" title="Detection &amp; SOAR"><i class="ic-shield"></i><span class="nav-label">Detection &amp; SOAR</span></a>
+        <a href="#email-events" data-view="email-events" title="Linked Events"><i class="ic-list"></i><span class="nav-label">Linked Events</span></a>
+        <a href="#email-findings" data-view="email-findings" title="Phishing Findings"><i class="ic-warning"></i><span class="nav-label">Phishing Findings</span></a>
+        <a href="#email-campaigns" data-view="email-campaigns" title="Campaign Clustering"><i class="ic-network"></i><span class="nav-label">Campaign Clustering</span></a>
+        <a href="#email-response" data-view="email-response" title="Response Actions"><i class="ic-refresh"></i><span class="nav-label">Response Actions</span></a>
+        <a href="#email-reports" data-view="email-reports" title="Email Reports"><i class="ic-file"></i><span class="nav-label">Email Reports</span></a>
+        <a href="#email-audit" data-view="email-audit" title="Email Audit"><i class="ic-list"></i><span class="nav-label">Email Audit</span></a>
+        <a href="#email-settings" data-view="email-settings" title="Email Settings"><i class="ic-cog"></i><span class="nav-label">Email Settings</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="web" aria-expanded="true"><span>SOC WEB SECURITY</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="web">
+        <a href="#web-dashboard" data-view="web-dashboard" title="Web Dashboard"><i class="ic-grid"></i><span class="nav-label">Web Dashboard</span></a>
+        <a href="#web-specs" data-view="web-specs" title="OpenAPI Specs"><i class="ic-file"></i><span class="nav-label">OpenAPI Specs</span></a>
+        <a href="#web-endpoints" data-view="web-endpoints" title="Endpoint Inventory"><i class="ic-list"></i><span class="nav-label">Endpoint Inventory</span></a>
+        <a href="#web-parameters" data-view="web-parameters" title="Parameters"><i class="ic-list"></i><span class="nav-label">Parameters</span></a>
+        <a href="#web-secrets" data-view="web-secrets" title="Redacted Secrets"><i class="ic-key"></i><span class="nav-label">Redacted Secrets</span></a>
+        <a href="#web-auth" data-view="web-auth" title="Auth Schemes"><i class="ic-shield"></i><span class="nav-label">Auth Schemes</span></a>
+        <a href="#web-headers" data-view="web-headers" title="Header Exposure"><i class="ic-list"></i><span class="nav-label">Header Exposure</span></a>
+        <a href="#web-cookies" data-view="web-cookies" title="Cookie Flags"><i class="ic-key"></i><span class="nav-label">Cookie Flags</span></a>
+        <a href="#web-cors" data-view="web-cors" title="CORS Policy"><i class="ic-network"></i><span class="nav-label">CORS Policy</span></a>
+        <a href="#web-vulnerabilities" data-view="web-vulnerabilities" title="Vulnerability Links"><i class="ic-warning"></i><span class="nav-label">Vulnerability Links</span></a>
+        <a href="#web-threat-intel" data-view="web-threat-intel" title="Threat Intel Links"><i class="ic-target"></i><span class="nav-label">Threat Intel Links</span></a>
+        <a href="#web-assets" data-view="web-assets" title="Asset Links"><i class="ic-network"></i><span class="nav-label">Asset Links</span></a>
+        <a href="#web-events" data-view="web-events" title="Detection Events"><i class="ic-pulse"></i><span class="nav-label">Detection Events</span></a>
+        <a href="#web-findings" data-view="web-findings" title="Web Findings"><i class="ic-warning"></i><span class="nav-label">Web Findings</span></a>
+        <a href="#web-response" data-view="web-response" title="Response Approvals"><i class="ic-refresh"></i><span class="nav-label">Response Approvals</span></a>
+        <a href="#web-audit" data-view="web-audit" title="Web Audit &amp; Settings"><i class="ic-list"></i><span class="nav-label">Web Audit &amp; Settings</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="cloud" aria-expanded="true"><span>SOC CLOUD SECURITY</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="cloud">
+        <a href="#cloud-security-dashboard" data-view="cloud-security-dashboard" title="Cloud Security Dashboard"><i class="ic-grid"></i><span class="nav-label">Cloud Security Dashboard</span></a>
+        <a href="#cloud-provider-management" data-view="cloud-provider-management" title="Cloud Provider Management"><i class="ic-network"></i><span class="nav-label">Cloud Provider Management</span></a>
+        <a href="#cloud-account-management" data-view="cloud-account-management" title="Cloud Account Management"><i class="ic-list"></i><span class="nav-label">Cloud Account Management</span></a>
+        <a href="#cloud-asset-inventory" data-view="cloud-asset-inventory" title="Cloud Asset Inventory"><i class="ic-file"></i><span class="nav-label">Cloud Asset Inventory</span></a>
+        <a href="#cloud-cspm" data-view="cloud-cspm" title="CSPM"><i class="ic-shield"></i><span class="nav-label">CSPM</span></a>
+        <a href="#cloud-threat-detection" data-view="cloud-threat-detection" title="Cloud Threat Detection"><i class="ic-pulse"></i><span class="nav-label">Cloud Threat Detection</span></a>
+        <a href="#cloud-identity-security" data-view="cloud-identity-security" title="Cloud Identity Security"><i class="ic-key"></i><span class="nav-label">Cloud Identity Security</span></a>
+        <a href="#cloud-network-security" data-view="cloud-network-security" title="Cloud Network Security"><i class="ic-network"></i><span class="nav-label">Cloud Network Security</span></a>
+        <a href="#cloud-storage-security" data-view="cloud-storage-security" title="Cloud Storage Security"><i class="ic-file"></i><span class="nav-label">Cloud Storage Security</span></a>
+        <a href="#cloud-container-security" data-view="cloud-container-security" title="Container Security"><i class="ic-list"></i><span class="nav-label">Container Security</span></a>
+        <a href="#cloud-kubernetes-security" data-view="cloud-kubernetes-security" title="Kubernetes Security"><i class="ic-grid"></i><span class="nav-label">Kubernetes Security</span></a>
+        <a href="#cloud-workload-protection" data-view="cloud-workload-protection" title="Cloud Workload Protection"><i class="ic-pulse"></i><span class="nav-label">Cloud Workload Protection</span></a>
+        <a href="#cloud-vulnerability-management" data-view="cloud-vulnerability-management" title="Cloud Vulnerability Management"><i class="ic-warning"></i><span class="nav-label">Cloud Vulnerability Management</span></a>
+        <a href="#cloud-compliance" data-view="cloud-compliance" title="Cloud Compliance"><i class="ic-shield"></i><span class="nav-label">Cloud Compliance</span></a>
+        <a href="#cloud-threat-intelligence" data-view="cloud-threat-intelligence" title="Cloud Threat Intelligence"><i class="ic-target"></i><span class="nav-label">Cloud Threat Intelligence</span></a>
+        <a href="#cloud-risk-center" data-view="cloud-risk-center" title="Cloud Risk Center"><i class="ic-warning"></i><span class="nav-label">Cloud Risk Center</span></a>
+        <a href="#cloud-incidents" data-view="cloud-incidents" title="Cloud Incidents"><i class="ic-file"></i><span class="nav-label">Cloud Incidents</span></a>
+        <a href="#cloud-investigations" data-view="cloud-investigations" title="Investigations"><i class="ic-search"></i><span class="nav-label">Investigations</span></a>
+        <a href="#cloud-connectors-integrations" data-view="cloud-connectors-integrations" title="Connectors &amp; Integrations"><i class="ic-refresh"></i><span class="nav-label">Connectors &amp; Integrations</span></a>
+        <a href="#cloud-reports" data-view="cloud-reports" title="Reports"><i class="ic-file"></i><span class="nav-label">Reports</span></a>
+        <a href="#cloud-settings" data-view="cloud-settings" title="Settings"><i class="ic-cog"></i><span class="nav-label">Settings</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="data" aria-expanded="true"><span>SOC DATA SECURITY &amp; INFORMATION PROTECTION</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="data">
+        <a href="#data-security-dashboard" data-view="data-security-dashboard" title="Data Security Dashboard"><i class="ic-grid"></i><span class="nav-label">Data Security Dashboard</span></a>
+        <a href="#data-inventory" data-view="data-inventory" title="Data Inventory"><i class="ic-file"></i><span class="nav-label">Data Inventory</span></a>
+        <a href="#data-discovery" data-view="data-discovery" title="Data Discovery"><i class="ic-search"></i><span class="nav-label">Data Discovery</span></a>
+        <a href="#data-classification" data-view="data-classification" title="Data Classification"><i class="ic-shield"></i><span class="nav-label">Data Classification</span></a>
+        <a href="#dlp-monitoring" data-view="dlp-monitoring" title="DLP Monitoring"><i class="ic-pulse"></i><span class="nav-label">DLP Monitoring</span></a>
+        <a href="#dlp-policy-management" data-view="dlp-policy-management" title="DLP Policy Management"><i class="ic-list"></i><span class="nav-label">DLP Policy Management</span></a>
+        <a href="#data-exfiltration-detection" data-view="data-exfiltration-detection" title="Data Exfiltration Detection"><i class="ic-target"></i><span class="nav-label">Data Exfiltration Detection</span></a>
+        <a href="#insider-threat-detection" data-view="insider-threat-detection" title="Insider Threat Detection"><i class="ic-warning"></i><span class="nav-label">Insider Threat Detection</span></a>
+        <a href="#sensitive-data-access" data-view="sensitive-data-access" title="Sensitive Data Access"><i class="ic-key"></i><span class="nav-label">Sensitive Data Access</span></a>
+        <a href="#email-data-protection" data-view="email-data-protection" title="Email Data Protection"><i class="ic-mail"></i><span class="nav-label">Email Data Protection</span></a>
+        <a href="#web-data-protection" data-view="web-data-protection" title="Web Data Protection"><i class="ic-network"></i><span class="nav-label">Web Data Protection</span></a>
+        <a href="#cloud-data-protection" data-view='cloud-data-protection' title="Cloud Data Protection"><i class="ic-cloud"></i><span class="nav-label">Cloud Data Protection</span></a>
+        <a href="#database-activity-monitoring" data-view="database-activity-monitoring" title="Database Activity Monitoring"><i class="ic-list"></i><span class="nav-label">Database Activity Monitoring</span></a>
+        <a href="#endpoint-data-protection" data-view="endpoint-data-protection" title="Endpoint Data Protection"><i class="ic-device"></i><span class="nav-label">Endpoint Data Protection</span></a>
+        <a href="#data-risk-center" data-view="data-risk-center" title="Data Risk Center"><i class="ic-warning"></i><span class="nav-label">Data Risk Center</span></a>
+        <a href="#data-security-incidents" data-view="data-security-incidents" title="Data Security Incidents"><i class="ic-file"></i><span class="nav-label">Data Security Incidents</span></a>
+        <a href="#investigations-evidence" data-view="investigations-evidence" title="Investigations &amp; Evidence"><i class="ic-search"></i><span class="nav-label">Investigations &amp; Evidence</span></a>
+        <a href="#connectors-integrations" data-view="connectors-integrations" title="Connectors &amp; Integrations"><i class="ic-refresh"></i><span class="nav-label">Connectors &amp; Integrations</span></a>
+        <a href="#data-reports" data-view="data-reports" title="Reports"><i class="ic-file"></i><span class="nav-label">Reports</span></a>
+        <a href="#data-settings" data-view="data-settings" title="Settings"><i class="ic-cog"></i><span class="nav-label">Settings</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="bc" aria-expanded="true"><span>BUSINESS CONTINUITY &amp; CRISIS MANAGEMENT</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="bc">
+        <a href="#bc-command-center" data-view="bc-command-center" title="BC Command Center"><i class="ic-grid"></i><span class="nav-label">BC Command Center</span></a>
+        <a href="#bc-business-impact-analysis" data-view="bc-business-impact-analysis" title="Business Impact Analyse"><i class="ic-chart"></i><span class="nav-label">Business Impact Analyse</span></a>
+        <a href="#bc-processes" data-view="bc-processes" title="Geschäftsprozesse"><i class="ic-list"></i><span class="nav-label">Geschäftsprozesse</span></a>
+        <a href="#bc-rto-rpo" data-view="bc-rto-rpo" title="RTO/RPO-Ziele"><i class="ic-pulse"></i><span class="nav-label">RTO/RPO-Ziele</span></a>
+        <a href="#bc-dr-plans" data-view="bc-dr-plans" title="DR-Pläne"><i class="ic-file"></i><span class="nav-label">DR-Pläne</span></a>
+        <a href="#bc-backup-monitoring" data-view="bc-backup-monitoring" title="Backup-Monitoring"><i class="ic-database"></i><span class="nav-label">Backup-Monitoring</span></a>
+        <a href="#bc-ransomware-recovery" data-view="bc-ransomware-recovery" title="Ransomware-Recovery"><i class="ic-warning"></i><span class="nav-label">Ransomware-Recovery</span></a>
+        <a href="#bc-crisis-management" data-view="bc-crisis-management" title="Krisenmanagement"><i class="ic-shield"></i><span class="nav-label">Krisenmanagement</span></a>
+        <a href="#bc-crisis-teams" data-view="bc-crisis-teams" title="Krisenstäbe"><i class="ic-users"></i><span class="nav-label">Krisenstäbe</span></a>
+        <a href="#bc-emergency-tasks" data-view="bc-emergency-tasks" title="Notfallaufgaben"><i class="ic-list"></i><span class="nav-label">Notfallaufgaben</span></a>
+        <a href="#bc-crisis-communication" data-view="bc-crisis-communication" title="Krisenkommunikation"><i class="ic-mail"></i><span class="nav-label">Krisenkommunikation</span></a>
+        <a href="#bc-critical-infrastructure" data-view="bc-critical-infrastructure" title="Kritische Infrastruktur"><i class="ic-network"></i><span class="nav-label">Kritische Infrastruktur</span></a>
+        <a href="#bc-recovery-operations" data-view="bc-recovery-operations" title="Recovery-Operationen"><i class="ic-refresh"></i><span class="nav-label">Recovery-Operationen</span></a>
+        <a href="#bc-recovery-testing" data-view="bc-recovery-testing" title="Recovery-Tests"><i class="ic-bolt"></i><span class="nav-label">Recovery-Tests</span></a>
+        <a href="#bc-supplier-continuity" data-view="bc-supplier-continuity" title="Lieferantenkontinuität"><i class="ic-user"></i><span class="nav-label">Lieferantenkontinuität</span></a>
+        <a href="#bc-crisis-timeline" data-view="bc-crisis-timeline" title="Krisen-Timeline"><i class="ic-history"></i><span class="nav-label">Krisen-Timeline</span></a>
+        <a href="#bc-decision-log" data-view="bc-decision-log" title="Entscheidungsprotokoll"><i class="ic-key"></i><span class="nav-label">Entscheidungsprotokoll</span></a>
+        <a href="#bc-ai-crisis-assistant" data-view="bc-ai-crisis-assistant" title="KI-Krisenassistent"><i class="ic-target"></i><span class="nav-label">KI-Krisenassistent</span></a>
+        <a href="#bc-reports" data-view="bc-reports" title="BC-Berichte"><i class="ic-file"></i><span class="nav-label">BC-Berichte</span></a>
+        <a href="#bc-settings" data-view="bc-settings" title="BC-Einstellungen"><i class="ic-cog"></i><span class="nav-label">BC-Einstellungen</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="aw" aria-expanded="true"><span>SECURITY AWARENESS &amp; HUMAN RISK</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="aw">
+        <a href="#awareness-command-center" data-view="awareness-command-center" title="Awareness Command Center"><i class="ic-grid"></i><span class="nav-label">Awareness Command Center</span></a>
+        <a href="#awareness-employee" data-view="awareness-employee" title="Mitarbeiterübersicht"><i class="ic-users"></i><span class="nav-label">Mitarbeiterübersicht</span></a>
+        <a href="#awareness-training-center" data-view="awareness-training-center" title="Trainingszentrum"><i class="ic-grid"></i><span class="nav-label">Trainingszentrum</span></a>
+        <a href="#awareness-learning-platform" data-view="awareness-learning-platform" title="Lernplattform"><i class="ic-layers"></i><span class="nav-label">Lernplattform</span></a>
+        <a href="#awareness-course-management" data-view="awareness-course-management" title="Kursverwaltung"><i class="ic-list"></i><span class="nav-label">Kursverwaltung</span></a>
+        <a href="#awareness-quiz-assessment" data-view="awareness-quiz-assessment" title="Quiz &amp; Wissensprüfung"><i class="ic-file"></i><span class="nav-label">Quiz &amp; Wissensprüfung</span></a>
+        <a href="#awareness-phishing-simulation" data-view="awareness-phishing-simulation" title="Phishing-Simulationszentrum"><i class="ic-target"></i><span class="nav-label">Phishing-Simulationszentrum</span></a>
+        <a href="#awareness-phishing-reporting" data-view="awareness-phishing-reporting" title="Phishing-Meldungen"><i class="ic-bell"></i><span class="nav-label">Phishing-Meldungen</span></a>
+        <a href="#awareness-social-engineering" data-view="awareness-social-engineering" title="Social-Engineering-Awareness"><i class="ic-user"></i><span class="nav-label">Social-Engineering-Awareness</span></a>
+        <a href="#awareness-campaign-management" data-view="awareness-campaign-management" title="Kampagnenverwaltung"><i class="ic-bolt"></i><span class="nav-label">Kampagnenverwaltung</span></a>
+        <a href="#awareness-human-risk" data-view="awareness-human-risk" title="Human Risk Management"><i class="ic-warning"></i><span class="nav-label">Human Risk Management</span></a>
+        <a href="#awareness-learning-paths" data-view="awareness-learning-paths" title="Personalisierte Lernpfade"><i class="ic-network"></i><span class="nav-label">Personalisierte Lernpfade</span></a>
+        <a href="#awareness-certificates" data-view="awareness-certificates" title="Zertifikate &amp; Qualifikationen"><i class="ic-key"></i><span class="nav-label">Zertifikate &amp; Qualifikationen</span></a>
+        <a href="#awareness-content-library" data-view="awareness-content-library" title="Content Library"><i class="ic-file"></i><span class="nav-label">Content Library</span></a>
+        <a href="#awareness-calendar" data-view="awareness-calendar" title="Awareness-Kalender"><i class="ic-history"></i><span class="nav-label">Awareness-Kalender</span></a>
+        <a href="#awareness-department-analytics" data-view="awareness-department-analytics" title="Abteilungsanalyse"><i class="ic-chart"></i><span class="nav-label">Abteilungsanalyse</span></a>
+        <a href="#awareness-ai-assistant" data-view="awareness-ai-assistant" title="KI-Awareness-Assistent"><i class="ic-target"></i><span class="nav-label">KI-Awareness-Assistent</span></a>
+        <a href="#awareness-compliance-governance" data-view="awareness-compliance-governance" title="Compliance &amp; Governance"><i class="ic-shield"></i><span class="nav-label">Compliance &amp; Governance</span></a>
+        <a href="#awareness-notifications" data-view="awareness-notifications" title="Benachrichtigungen &amp; Erinnerungen"><i class="ic-bell"></i><span class="nav-label">Benachrichtigungen &amp; Erinnerungen</span></a>
+        <a href="#awareness-reports" data-view="awareness-reports" title="Berichte &amp; Analyse"><i class="ic-file"></i><span class="nav-label">Berichte &amp; Analyse</span></a>
+        <a href="#awareness-settings" data-view="awareness-settings" title="Einstellungen"><i class="ic-cog"></i><span class="nav-label">Einstellungen</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="p27" aria-expanded="true"><span>VULNERABILITY REMEDIATION &amp; PATCH OPERATIONS</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="p27">
+        <a href="#patch-command-center" data-view="patch-command-center" title="Patch Command Center"><i class="ic-grid"></i><span class="nav-label">Patch Command Center</span></a>
+        <a href="#patch-vulnerability-backlog" data-view="patch-vulnerability-backlog" title="Schwachstellen-Backlog (P8-Links)"><i class="ic-warning"></i><span class="nav-label">Schwachstellen-Backlog (P8-Links)</span></a>
+        <a href="#patch-prioritization" data-view="patch-prioritization" title="Remediation-Priorisierung"><i class="ic-target"></i><span class="nav-label">Remediation-Priorisierung</span></a>
+        <a href="#patch-exceptions" data-view="patch-exceptions" title="Risikoakzeptanz &amp; Ausnahmen"><i class="ic-shield"></i><span class="nav-label">Risikoakzeptanz &amp; Ausnahmen</span></a>
+        <a href="#patch-remediation-tasks" data-view="patch-remediation-tasks" title="Remediation-Aufgaben"><i class="ic-list"></i><span class="nav-label">Remediation-Aufgaben</span></a>
+        <a href="#patch-asset-groups" data-view="patch-asset-groups" title="Patch-Gruppen"><i class="ic-users"></i><span class="nav-label">Patch-Gruppen</span></a>
+        <a href="#patch-policies" data-view="patch-policies" title="Patch-Richtlinien"><i class="ic-sliders"></i><span class="nav-label">Patch-Richtlinien</span></a>
+        <a href="#patch-catalog" data-view="patch-catalog" title="Patch-Katalog"><i class="ic-layers"></i><span class="nav-label">Patch-Katalog</span></a>
+        <a href="#patch-compliance" data-view="patch-compliance" title="Patch-Compliance"><i class="ic-chart"></i><span class="nav-label">Patch-Compliance</span></a>
+        <a href="#patch-sla-tracking" data-view="patch-sla-tracking" title="SLA-Verfolgung"><i class="ic-pulse"></i><span class="nav-label">SLA-Verfolgung</span></a>
+        <a href="#patch-maintenance-windows" data-view="patch-maintenance-windows" title="Wartungsfenster"><i class="ic-history"></i><span class="nav-label">Wartungsfenster</span></a>
+        <a href="#patch-change-management" data-view="patch-change-management" title="Change-Management"><i class="ic-file"></i><span class="nav-label">Change-Management</span></a>
+        <a href="#patch-deployment-plans" data-view="patch-deployment-plans" title="Deployment-Pläne"><i class="ic-nodes"></i><span class="nav-label">Deployment-Pläne</span></a>
+        <a href="#patch-deployment-runs" data-view="patch-deployment-runs" title="Deployment-Läufe"><i class="ic-bolt"></i><span class="nav-label">Deployment-Läufe</span></a>
+        <a href="#patch-rollback-plans" data-view="patch-rollback-plans" title="Rollback-Pläne"><i class="ic-refresh"></i><span class="nav-label">Rollback-Pläne</span></a>
+        <a href="#patch-verification" data-view="patch-verification" title="Verifikation"><i class="ic-shield"></i><span class="nav-label">Verifikation</span></a>
+        <a href="#patch-evidence" data-view="patch-evidence" title="Nachweise"><i class="ic-key"></i><span class="nav-label">Nachweise</span></a>
+        <a href="#patch-analytics" data-view="patch-analytics" title="Patch-Analyse"><i class="ic-chart"></i><span class="nav-label">Patch-Analyse</span></a>
+        <a href="#patch-ai-assistant" data-view="patch-ai-assistant" title="KI-Patch-Assistent"><i class="ic-target"></i><span class="nav-label">KI-Patch-Assistent</span></a>
+        <a href="#patch-reports" data-view="patch-reports" title="Berichte &amp; Analyse"><i class="ic-file"></i><span class="nav-label">Berichte &amp; Analyse</span></a>
+        <a href="#patch-settings" data-view="patch-settings" title="Einstellungen"><i class="ic-cog"></i><span class="nav-label">Einstellungen</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="operations" aria-expanded="true"><span>SECURITY OPERATIONS</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="operations">
+        <a href="#incidents" data-view="incidents" title="Incidents"><i class="ic-shield"></i><span class="nav-label">Incidents</span></a>
+        <a href="#tasks" data-view="tasks" title="Aufgaben"><i class="ic-list"></i><span class="nav-label">Aufgaben</span></a>
+        <a href="#escalations" data-view="escalations" title="Eskalationen"><i class="ic-warning"></i><span class="nav-label">Eskalationen</span></a>
+        <a href="#sla" data-view="sla" title="SLA-Übersicht"><i class="ic-pulse"></i><span class="nav-label">SLA-Übersicht</span></a>
+        <a href="#notifications" data-view="notifications" title="Benachrichtigungen"><i class="ic-bell"></i><span class="nav-label">Benachrichtigungen</span></a>
+        <a href="#incident-reports" data-view="incident-reports" title="Incident-Berichte"><i class="ic-file"></i><span class="nav-label">Incident-Berichte</span></a>
+        <a href="#siem" data-view="siem" title="SIEM Event Explorer"><i class="ic-layers"></i><span class="nav-label">SIEM Event Explorer</span></a>
+        <a href="#correlation" data-view="correlation" title="Korrelation"><i class="ic-pulse"></i><span class="nav-label">Korrelation</span></a>
+        <a href="#queue" data-view="queue" title="Event-Queue"><i class="ic-list"></i><span class="nav-label">Event-Queue</span></a>
+        <a href="#intel" data-view="intel" title="Threat Intelligence"><i class="ic-target"></i><span class="nav-label">Threat Intelligence</span></a>
+        <a href="#network" data-view="network" title="Network Security"><i class="ic-network"></i><span class="nav-label">Network Security</span></a>
+        <a href="#endpoints" data-view="endpoints" title="Endpoint Security"><i class="ic-device"></i><span class="nav-label">Endpoint Security</span></a>
+        <a href="#vulnerabilities" data-view="vulnerabilities" title="Vulnerability Management"><i class="ic-warning"></i><span class="nav-label">Vulnerability Mgmt</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="automation" aria-expanded="true"><span>AUTOMATION</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="automation">
+        <a href="#soar" data-view="soar" title="SOAR"><i class="ic-bolt"></i><span class="nav-label">SOAR</span><span class="nav-badge warn" id="nav-soar">0</span></a>
+        <a href="#playbooks" data-view="playbooks" title="Playbooks"><i class="ic-list"></i><span class="nav-label">Playbooks</span><span class="nav-tag">vorbereitet</span></a>
+        <a href="#rules" data-view="rules" title="Automatisierungsregeln"><i class="ic-sliders"></i><span class="nav-label">Automatisierungsregeln</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="intelligence" aria-expanded="true"><span>INTELLIGENCE &amp; RISK</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="intelligence">
+        <a href="#intelligence" data-view="intelligence" title="Intelligence Center"><i class="ic-target"></i><span class="nav-label">Intelligence Center</span></a>
+        <a href="#risk-cases" data-view="risk-cases" title="Risk Cases"><i class="ic-warning"></i><span class="nav-label">Risk Cases</span></a>
+        <a href="#executive" data-view="executive" title="Management Overview"><i class="ic-chart"></i><span class="nav-label">Management Overview</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="governance" aria-expanded="true"><span>GOVERNANCE &amp; COMPLIANCE</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="governance">
+        <a href="#governance" data-view="governance" title="Governance Center"><i class="ic-shield"></i><span class="nav-label">Governance Center</span></a>
+        <a href="#compliance-controls" data-view="compliance-controls" title="Controls &amp; Nachweise"><i class="ic-list"></i><span class="nav-label">Controls &amp; Nachweise</span></a>
+        <a href="#compliance-audits" data-view="compliance-audits" title="Audits &amp; Maßnahmen"><i class="ic-history"></i><span class="nav-label">Audits &amp; Maßnahmen</span></a>
+        <a href="#compliance-policies" data-view="compliance-policies" title="Compliance-Richtlinien"><i class="ic-file"></i><span class="nav-label">Compliance-Richtlinien</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="soc-ai" aria-expanded="true"><span>KI-ASSISTENT</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="soc-ai">
+        <a href="#ai-copilot" data-view="ai-copilot" title="KI-Analyse"><i class="ic-target"></i><span class="nav-label">KI-Analyse</span></a>
+        <a href="#ai-providers" data-view="ai-providers" title="KI-Provider"><i class="ic-plug"></i><span class="nav-label">KI-Provider</span></a>
+        <a href="#ai-knowledge" data-view="ai-knowledge" title="Wissensbasis"><i class="ic-file"></i><span class="nav-label">Wissensbasis</span></a>
+        <a href="#ai-guardrails" data-view="ai-guardrails" title="KI-Guardrails"><i class="ic-shield"></i><span class="nav-label">KI-Guardrails</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="analyse" aria-expanded="true"><span>ANALYSE</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="analyse">
+        <a href="#explorer" data-view="explorer" title="Event Explorer"><i class="ic-search"></i><span class="nav-label">Event Explorer</span></a>
+        <a href="#analytics" data-view="analytics" title="Security Analytics"><i class="ic-chart"></i><span class="nav-label">Security Analytics</span></a>
+        <a href="#reports" data-view="reports" title="Reports"><i class="ic-file"></i><span class="nav-label">Reports</span></a>
+        <a href="#audit" data-view="audit" title="Audit Trail"><i class="ic-history"></i><span class="nav-label">Audit Trail</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="admin" aria-expanded="true"><span>ADMINISTRATION</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="admin">
+        <a href="#users" data-view="users" title="Benutzerverwaltung"><i class="ic-user"></i><span class="nav-label">Benutzerverwaltung</span></a>
+        <a href="#roles" data-view="roles" title="Rollen"><i class="ic-key"></i><span class="nav-label">Rollen</span></a>
+        <a href="#permissions" data-view="permissions" title="Berechtigungskatalog"><i class="ic-key"></i><span class="nav-label">Berechtigungen</span></a>
+        <a href="#policies" data-view="policies" title="Sicherheitsrichtlinien"><i class="ic-sliders"></i><span class="nav-label">Richtlinien</span></a>
+        <a href="#sessions" data-view="sessions" title="Sitzungen"><i class="ic-pulse"></i><span class="nav-label">Sitzungen</span></a>
+        <a href="#login_history" data-view="login_history" title="Anmeldehistorie"><i class="ic-history"></i><span class="nav-label">Anmeldehistorie</span></a>
+        <a href="#security_log" data-view="security_log" title="Sicherheitsprotokoll"><i class="ic-shield"></i><span class="nav-label">Sicherheitsprotokoll</span></a>
+        <a href="#sources" data-view="sources" title="Datenquellen"><i class="ic-database"></i><span class="nav-label">Datenquellen</span></a>
+        <a href="#collectors" data-view="collectors" title="Collector"><i class="ic-device"></i><span class="nav-label">Collector</span></a>
+        <a href="#agents" data-view="agents" title="Agenten"><i class="ic-device"></i><span class="nav-label">Agenten</span></a>
+        <a href="#integration-logs" data-view="integration-logs" title="Integrationsprotokolle"><i class="ic-history"></i><span class="nav-label">Integrationsprotokolle</span></a>
+        <a href="#integrations" data-view="integrations" title="Integrationen"><i class="ic-plug"></i><span class="nav-label">Integrationen</span></a>
+        <a href="#config" data-view="config" title="Systemkonfiguration"><i class="ic-cog"></i><span class="nav-label">Systemkonfiguration</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="account" aria-expanded="true"><span>ACCOUNT</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="account">
+        <a href="#profile" data-view="profile" title="Mein Profil"><i class="ic-user"></i><span class="nav-label">Mein Profil</span></a>
+      </div>
+    </nav>
+    <div class="sidebar-foot"><span class="foot-dot"></span><span>SOC v1.0 · lokal isoliert</span></div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <button id="menu-toggle" class="icon-btn" type="button" aria-label="Navigation öffnen">☰</button>
+      <div class="topbar-title" id="breadcrumb"><span>COMMAND CENTER</span></div>
+      <div class="global-search">
+        <i class="ic-search"></i>
+        <input id="global-search" type="search" autocomplete="off" placeholder="Global suchen – Events, Incidents, IPs …" aria-label="Globale Suche">
+        <div id="search-results" class="search-results hidden" role="listbox"></div>
+      </div>
+      <div class="topbar-actions">
+        <button id="quick-critical" class="icon-btn quick-critical" type="button" title="Kritische Incidents öffnen">
+          <i class="ic-shield"></i><span id="critical-count" class="quick-count">0</span>
+        </button>
+        <span class="pill" id="pill-status">SYSTEM PRÜFUNG</span>
+        <span class="pill" id="pill-sources">QUELLEN –</span>
+        <div class="relative">
+          <button id="notif-btn" class="icon-btn" type="button" aria-label="Benachrichtigungen" aria-expanded="false"><i class="ic-bell"></i><span id="notif-count" class="dot hidden">0</span></button>
+          <div id="notif-panel" class="notif-panel hidden" role="dialog" aria-label="Benachrichtigungen">
+            <div class="notif-head">
+              <b>Benachrichtigungen</b>
+              <div class="row-actions">
+                <button class="btn ghost small" type="button" data-act="notif-mode" data-mode="unread">Ungelesen</button>
+                <button class="btn ghost small" type="button" data-act="notif-mode" data-mode="all">Verlauf</button>
+              </div>
+            </div>
+            <div id="notif-list" class="notif-list"></div>
+            <div class="notif-foot"><button id="notif-mark-all" class="btn small" type="button" data-act="notif-mark-all">Alle als gelesen markieren</button></div>
+          </div>
+        </div>
+        <button id="settings-btn" class="icon-btn" type="button" title="Einstellungen" aria-label="Einstellungen"><i class="ic-cog"></i></button>
+        <button id="profile-btn" class="user-chip" type="button" title="Benutzerprofil">
+          <b id="user-name">–</b><span id="user-role">–</span>
+        </button>
+        <button id="logout-btn" class="btn ghost small" type="button">Abmelden</button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+
+<div id="modal-root" class="modal-root hidden"><div class="modal-backdrop"></div><div id="modal-box" class="modal-box" role="dialog" aria-modal="true"></div></div>
+<div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+<script src="/static/js/ui.js" defer></script>
+<script src="/static/js/charts.js" defer></script>
+<script src="/static/js/app.js" defer></script>
+</body>
+</html>
