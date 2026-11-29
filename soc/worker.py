@@ -389,7 +389,7 @@ def _syslog_stream_loop(port: int, tls: bool = False):
 
 def _run():
     # Lokale Importe vermeiden zyklische Modulabhängigkeiten beim Start.
-    from . import (governance, incident_notifications, ingestion_health, risk_engine,
+    from . import (ai, governance, incident_notifications, ingestion_health, risk_engine,
                    siem_metrics, sla, wazuh)
 
     next_hb = time.time() + 30
@@ -401,6 +401,7 @@ def _run():
     next_sla = time.time() + config.SLA_CHECK_INTERVAL_SECONDS
     next_intelligence = time.time() + min(60, config.INTELLIGENCE_INTERVAL_SECONDS)
     next_governance = time.time() + min(60, config.GOVERNANCE_INTERVAL_SECONDS)
+    next_ai_maintenance = time.time() + min(60, config.AI_MAINTENANCE_INTERVAL_SECONDS)
     next_delivery = time.time() + 30
     while not _stop.is_set():
         try:
@@ -475,6 +476,16 @@ def _run():
             except Exception:
                 log.exception("Governance-Prüfung fehlgeschlagen")
             next_governance = time.time() + max(60, config.GOVERNANCE_INTERVAL_SECONDS)
+        if time.time() >= next_ai_maintenance:
+            try:
+                # Kein Provideraufruf im Worker: nur abgelaufene Freigaben aufräumen.
+                with db.session(write=True) as con:
+                    expired = ai.expire_approvals(con)
+                if expired:
+                    log.info("%s abgelaufene KI-Freigaben beendet", expired)
+            except Exception:
+                log.exception("KI-Wartung fehlgeschlagen")
+            next_ai_maintenance = time.time() + max(60, config.AI_MAINTENANCE_INTERVAL_SECONDS)
         if time.time() >= next_delivery:
             try:
                 delivered = incident_notifications.deliver_pending()

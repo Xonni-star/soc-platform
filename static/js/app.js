@@ -234,7 +234,9 @@
     sla: 'sla.view', notifications: 'notifications.view', 'incident-reports': 'reports.view',
     intelligence: 'intelligence.view', 'risk-cases': 'risk.view', executive: 'executive.view',
     governance: 'compliance.view', 'compliance-controls': 'compliance.view',
-    'compliance-audits': 'compliance.view', 'compliance-policies': 'compliance.view'
+    'compliance-audits': 'compliance.view', 'compliance-policies': 'compliance.view',
+    'ai-copilot': 'ai.view', 'ai-providers': 'ai.view', 'ai-knowledge': 'ai.view',
+    'ai-guardrails': 'ai.view'
   };
 
   function applyNavPermissions() {
@@ -582,7 +584,9 @@
     notifications: 'Benachrichtigungen', 'incident-reports': 'Incident-Berichte',
     intelligence: 'Intelligence Center', 'risk-cases': 'Risk Cases', executive: 'Management Overview',
     governance: 'Governance Center', 'compliance-controls': 'Controls & Nachweise',
-    'compliance-audits': 'Audits & Maßnahmen', 'compliance-policies': 'Compliance-Richtlinien'
+    'compliance-audits': 'Audits & Maßnahmen', 'compliance-policies': 'Compliance-Richtlinien',
+    'ai-copilot': 'KI-Analyse', 'ai-providers': 'KI-Provider', 'ai-knowledge': 'Wissensbasis',
+    'ai-guardrails': 'KI-Guardrails'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -599,6 +603,8 @@
     governance: 'GOVERNANCE & COMPLIANCE', 'compliance-controls': 'GOVERNANCE & COMPLIANCE',
     'compliance-audits': 'GOVERNANCE & COMPLIANCE',
     'compliance-policies': 'GOVERNANCE & COMPLIANCE',
+    'ai-copilot': 'KI-ASSISTENT', 'ai-providers': 'KI-ASSISTENT',
+    'ai-knowledge': 'KI-ASSISTENT', 'ai-guardrails': 'KI-ASSISTENT',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -1839,6 +1845,297 @@
       await api('/api/governance/policies/' + id + '/approve',
         { method: 'POST', body: JSON.stringify({ reason: reason, approver: approver }) });
       closeModal(); toast('Richtlinie genehmigt und auditiert', 'ok'); route();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  // ---------- PHASE 13: optionale KI-Assistenz ----------
+
+  const AI_CONTEXTS = [['overview', 'SOC-Überblick'], ['incident', 'Incident'], ['alert', 'Alarm'],
+    ['vulnerability', 'Schwachstelle'], ['risk_case', 'Risk Case'],
+    ['compliance_control', 'Compliance-Control']];
+
+  function aiOptions(pairs) {
+    return (pairs || []).map(p => '<option value="' + esc(p[0]) + '">' + esc(p[1]) + '</option>').join('');
+  }
+
+  function aiRenderResult(d) {
+    const node = $('#ai-result');
+    if (!node) return;
+    const level = d.status === 'blocked' ? 'critical' : d.status === 'ok' ? 'info' : 'info';
+    node.innerHTML = '<h3>Ergebnis · ' + statusBadge(d.status || 'unbekannt') +
+      (d.provider_id ? ' · <span class="muted">' + esc(d.provider_id) + ' / ' + esc(d.model || '–') + '</span>' : '') +
+      '</h3><div class="notice ' + level + '">' + esc(d.answer || 'Keine Antwort erhalten') + '</div>' +
+      (d.reason ? '<p class="muted">Grund: ' + esc(d.reason) + '</p>' : '') +
+      (d.patterns && d.patterns.length ? '<p class="muted">Erkannte Muster: ' +
+        esc(d.patterns.join(', ')) + '</p>' : '') +
+      panel('Belegte Quellen', table([{ t: 'Dokument', r: r => esc(r.doc_uid) },
+        { t: 'Ausschnitt', r: r => esc(r.snippet) }], d.citations || [],
+        { empty: 'Keine gültigen Quellen belegt' })) +
+      panel('Werkzeugvorschläge · nicht automatisch ausgeführt', table([
+        { t: 'Werkzeug', r: r => esc(r.tool_name) },
+        { t: 'Klasse', r: r => statusBadge(r.access_class) },
+        { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Freigabe', r: r => esc(r.approval_uid || '–') }
+      ], d.tool_proposals || [], { empty: 'Keine Werkzeugvorschläge' })) +
+      (d.dropped_citations ? '<p class="muted">' + num(d.dropped_citations) +
+        ' unbelegte Quellenangaben wurden verworfen.</p>' : '');
+  }
+
+  VIEWS['ai-copilot'] = async function () {
+    const [status, sessions, tools, providers] = await Promise.all([
+      api('/api/ai/status'), api('/api/ai/sessions?limit=100'), api('/api/ai/tools'),
+      api('/api/ai/providers')
+    ]);
+    const g = status.guardrails || {};
+    const eligible = providers.items.filter(p => p.effective);
+    $('#main').innerHTML = '<div class="view-head"><div><h1>KI-Analyse</h1><div class="sub">' +
+      'Optionale Assistenz auf Basis eigener SOC-Daten. Ohne freigegebenen und echt getesteten ' +
+      'Provider antwortet das SOC ausdrücklich mit „nicht verfügbar“; alle regulären Funktionen bleiben nutzbar.</div></div>' +
+      (can('ai.manage') ? '<div class="row-actions"><button class="btn" data-ai-act="new-provider">Provider anlegen</button></div>' : '') + '</div>' +
+      '<div class="grid four">' +
+      card('KI verfügbar', status.available ? 'Ja' : 'Nein', num(status.active_providers) + ' aktive Provider') +
+      card('Sitzungen', num(status.sessions), 'lokal gespeichert') +
+      card('Offene Freigaben', num(status.pending_approvals), 'Human-in-the-Loop', '--orange') +
+      card('Injection-Ereignisse', num(status.injection_events), ' guardrail: ' + esc(g.injection_action || 'block')) + '</div>' +
+      panel('Aussagekraft', '<p class="muted">' + esc(status.statement) + '</p>' +
+        '<p class="muted">Kontextmaximum: ' + num(g.max_context_chars) + ' Zeichen · Antwortmaximum: ' +
+        num(g.max_response_chars) + ' Zeichen · Suche: ' + esc(g.knowledge_search || 'lokal') +
+        ' · Modellversion ' + esc(status.model_version) + '</p>') +
+      panel('Analyse anfordern', '<div class="form-grid">' +
+        '<div><label>Kontext</label><select id="ai-context">' + aiOptions(AI_CONTEXTS) + '</select></div>' +
+        '<div><label>Referenz (ID oder UID)</label><input id="ai-context-ref" placeholder="z. B. INC-2026-0001"></div>' +
+        '<div><label>Provider</label><select id="ai-provider">' + aiOptions(
+          [['', 'Automatisch · nur freigegebene Provider']].concat(eligible.map(p => [p.id, p.name + ' · ' + p.model]))) +
+          '</select></div>' +
+        '<div><label>Sitzung</label><select id="ai-session">' + aiOptions(
+          [['', 'Neue Sitzung']].concat(sessions.items.map(s => [s.id, s.session_uid + ' · ' + s.title]))) +
+          '</select></div></div>' +
+        '<div style="margin-top:8px"><label>Frage</label><textarea id="ai-question" rows="4" ' +
+        'placeholder="Frage zu den ausgewählten echten SOC-Daten"></textarea></div>' +
+        '<div class="row-actions" style="margin-top:12px">' + (can('ai.chat') ?
+          '<button class="btn primary" data-ai-act="ask">Analyse anfordern</button>' :
+          '<span class="muted">Keine Berechtigung für KI-Analysen</span>') + '</div>') +
+      '<div id="ai-result" style="margin-top:12px"></div>' +
+      panel('Lokale Sitzungen', table([{ t: 'UID', r: r => esc(r.session_uid) },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Kontext', r: r => esc(r.context_type || '–') },
+        { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Aktualisiert', ts: true, r: r => short(r.updated_at) },
+        { t: 'Öffnen', r: r => '<button class="btn small" data-ai-act="open-session" data-id="' +
+          r.id + '">Ansehen</button>' }], sessions.items, { empty: 'Noch keine KI-Sitzung vorhanden' })) +
+      panel('Registrierte Werkzeuge', table([{ t: 'Name', r: r => esc(r.name) },
+        { t: 'Klasse', r: r => statusBadge(r.access) }, { t: 'Berechtigung', r: r => esc(r.permission) },
+        { t: 'Beschreibung', r: r => esc(r.description) }], tools.items,
+        { empty: 'Keine Werkzeuge registriert' }));
+  };
+
+  VIEWS['ai-providers'] = async function () {
+    const [providers, health, status] = await Promise.all([
+      api('/api/ai/providers'), api('/api/ai/provider-health?limit=100'), api('/api/ai/status')
+    ]);
+    const manage = can('ai.manage');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>KI-Provider</h1><div class="sub">' +
+      'Provider werden nicht automatisch verwendet. Ein Secret wird ausschließlich verschlüsselt gespeichert, ' +
+      'nie im Frontend angezeigt und erst nach einem echten Verbindungscheck als verifiziert markiert.</div></div>' +
+      (manage ? '<button class="btn primary" data-ai-act="new-provider">Provider anlegen</button>' : '') + '</div>' +
+      panel('Schalter', '<p class="muted">Prozessschalter SOC_AI_ENABLED: ' + esc(status.ai_enabled ? 'an' : 'aus') +
+        ' · externe Zugriffe: ' + esc(status.external_access_enabled ? 'an' : 'aus') +
+        ' · private Ziele: ' + esc(status.private_hosts_enabled ? 'an' : 'aus') +
+        '. Beide Schalter und ein verifizierter Provider müssen aktiv sein, damit KI-Antworten erfolgen.</p>') +
+      panel('Konfigurierte Provider', table([
+        { t: 'ID', r: r => esc(r.id) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Basis-URL', r: r => esc(r.base_url) }, { t: 'Modell', r: r => esc(r.model) },
+        { t: 'Aktiv', r: r => statusBadge(r.enabled ? 'aktiv' : 'inaktiv') },
+        { t: 'Verifiziert', r: r => statusBadge(r.verified ? 'verifiziert' : 'unverifiziert') },
+        { t: 'Wirksam', r: r => statusBadge(r.effective ? 'wirksam' : 'nicht wirksam') },
+        { t: 'Secret', r: r => statusBadge(r.secret_configured ? 'hinterlegt' : 'fehlt') },
+        { t: 'Letzter Fehler', r: r => esc(r.last_error || '–') },
+        { t: 'Aktionen', r: r => manage ?
+          '<button class="btn small" data-ai-act="test-provider" data-id="' + esc(r.id) + '">Testen</button> ' +
+          '<button class="btn small" data-ai-act="disable-provider" data-id="' + esc(r.id) + '">Deaktivieren</button>' : '–' }
+      ], providers.items, { empty: 'Keine KI-Provider konfiguriert – SOC arbeitet ohne KI' })) +
+      panel('Verbindungsprüfungen', table([{ t: 'Provider', r: r => esc(r.provider_id) },
+        { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Ergebnis', r: r => statusBadge(r.status) },
+        { t: 'Latenz', r: r => r.latency_ms == null ? '–' : num(r.latency_ms) + ' ms' },
+        { t: 'Detail', r: r => esc(r.detail || '–') }], health.items,
+        { empty: 'Noch kein Verbindungscheck durchgeführt' }));
+  };
+
+  VIEWS['ai-knowledge'] = async function () {
+    const docs = await api('/api/ai/knowledge?limit=200');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Wissensbasis</h1><div class="sub">' +
+      'Lokale Dokumente mit deterministischer Token-Suche – keine semantischen Embeddings und keine externen ' +
+      'Vektordienste. Dokumente mit Injection-Mustern werden unter Quarantäne gestellt.</div></div>' +
+      (can('ai.manage') ? '<button class="btn primary" data-ai-act="new-knowledge">Dokument hinzufügen</button>' : '') + '</div>' +
+      panel('Lokale Suche', '<div class="form-grid"><div><label>Suchbegriff</label><input id="ai-kb-query"></div>' +
+        '<div><label>Treffer</label><input id="ai-kb-limit" type="number" value="5" min="1" max="20"></div></div>' +
+        '<div class="row-actions" style="margin-top:12px"><button class="btn" data-ai-act="search-knowledge">Suchen</button></div>' +
+        '<div id="ai-knowledge-result" style="margin-top:12px"></div>') +
+      panel('Dokumente', table([{ t: 'UID', r: r => esc(r.doc_uid) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Quelle', r: r => esc(r.source_module) + ' / ' + esc(r.source_ref || '–') },
+        { t: 'Chunks', r: r => num(r.chunk_count) },
+        { t: 'Status', r: r => statusBadge(r.active ? 'aktiv' : 'inaktiv') },
+        { t: 'Hash', r: r => esc((r.sha256 || '').slice(0, 12)) },
+        { t: 'Angelegt', ts: true, r: r => short(r.created_at) },
+        { t: 'Aktion', r: r => can('ai.manage') && r.active ?
+          '<button class="btn small" data-ai-act="disable-knowledge" data-id="' + r.id + '">Deaktivieren</button>' : '–' }
+      ], docs.items, { empty: 'Keine Wissensdokumente vorhanden' }));
+  };
+
+  VIEWS['ai-guardrails'] = async function () {
+    const [approvals, calls, injections, health, tools] = await Promise.all([
+      api('/api/ai/approvals?limit=100'), api('/api/ai/tool-calls?limit=100'),
+      api('/api/ai/injection-events?limit=100'), api('/api/ai/provider-health?limit=100'),
+      api('/api/ai/tools')
+    ]);
+    const allowed = tools.items.filter(t => can(t.permission));
+    $('#main').innerHTML = '<div class="view-head"><div><h1>KI-Guardrails</h1><div class="sub">' +
+      'Werkzeuge sind nach read, write und execution getrennt. Schreib- und Ausführungsaufrufe werden nie ' +
+      'automatisch ausgeführt und benötigen eine zweite, begründete menschliche Freigabe.</div></div>' +
+      (allowed.length ? '<button class="btn primary" data-ai-act="new-proposal">Werkzeug vorschlagen</button>' : '') + '</div>' +
+      panel('Offene und entschiedene Freigaben', table([
+        { t: 'UID', r: r => esc(r.approval_uid) }, { t: 'Werkzeug', r: r => esc(r.tool_name) },
+        { t: 'Klasse', r: r => statusBadge(r.access_class) },
+        { t: 'Antragsteller', r: r => esc(r.requested_by || '–') },
+        { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Gültig bis', ts: true, r: r => short(r.expires_at) },
+        { t: 'Entscheid', r: r => can('ai.approve') && r.status === 'pending' ?
+          '<button class="btn small" data-ai-act="decide" data-decision="approve" data-id="' +
+          esc(r.approval_uid) + '">Freigeben</button> ' +
+          '<button class="btn small" data-ai-act="decide" data-decision="reject" data-id="' +
+          esc(r.approval_uid) + '">Ablehnen</button>' : esc(r.decision_reason || '–') }
+      ], approvals.items, { empty: 'Keine Freigaben erfasst' })) +
+      '<div class="grid two" style="margin-top:12px">' +
+      panel('Werkzeugaufrufe', table([{ t: 'UID', r: r => esc(r.call_uid) },
+        { t: 'Werkzeug', r: r => esc(r.tool_name) }, { t: 'Klasse', r: r => statusBadge(r.access_class) },
+        { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Ausgeführt von', r: r => esc(r.approved_by || '–') },
+        { t: 'Detail', r: r => esc(r.detail || '–') }], calls.items,
+        { empty: 'Keine Werkzeugaufrufe vorhanden' })) +
+      panel('Injection-Ereignisse', table([{ t: 'UID', r: r => esc(r.event_uid) },
+        { t: 'Quelle', r: r => esc(r.source) }, { t: 'Muster', r: r => esc(r.pattern || '–') },
+        { t: 'Aktion', r: r => statusBadge(r.action) },
+        { t: 'Zeit', ts: true, r: r => short(r.created_at) }], injections.items,
+        { empty: 'Keine Injection-Muster erkannt' })) + '</div>' +
+      panel('Werkzeugkatalog', table([{ t: 'Name', r: r => esc(r.name) },
+        { t: 'Klasse', r: r => statusBadge(r.access) }, { t: 'Berechtigung', r: r => esc(r.permission) },
+        { t: 'Parameter', r: r => esc(Object.keys(r.fields || {}).join(', ') || 'keine') },
+        { t: 'Beschreibung', r: r => esc(r.description) }], tools.items,
+        { empty: 'Keine Werkzeuge registriert' })) +
+      panel('Provider-Health', table([{ t: 'Provider', r: r => esc(r.provider_id) },
+        { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Detail', r: r => esc(r.detail || '–') }], health.items,
+        { empty: 'Keine Providerprüfung vorhanden' }));
+  };
+
+  async function handleAiAction(act, btn) {
+    try {
+      if (act === 'ask') {
+        const question = fieldValue('ai-question');
+        if (!question) { toast('Bitte eine Frage eingeben', 'err'); return; }
+        const d = await api('/api/ai/ask', { method: 'POST', body: JSON.stringify({
+          question: question, provider_id: fieldValue('ai-provider'),
+          context_type: fieldValue('ai-context'), context_ref: fieldValue('ai-context-ref'),
+          session_id: Number(fieldValue('ai-session') || 0)
+        }) });
+        aiRenderResult(d);
+        toast(d.status === 'ok' ? 'Analyse aus echten SOC-Daten beantwortet' :
+          d.status === 'blocked' ? 'Anfrage durch Guardrail blockiert' :
+            'KI nicht verfügbar – SOC bleibt ohne KI nutzbar',
+        d.status === 'ok' ? 'ok' : d.status === 'blocked' ? 'err' : 'warn');
+        return;
+      }
+      if (act === 'open-session') {
+        const d = await api('/api/ai/sessions/' + encodeURIComponent(btn.dataset.id));
+        openModal(modalHead('KI-Sitzung ' + d.session.session_uid, d.session.title) +
+          '<div class="detail-grid">' + [['Kontext', d.session.context_type + ' / ' + (d.session.context_ref || '–')],
+            ['Status', d.session.status], ['Erstellt', short(d.session.created_at)]].map(([k, v]) =>
+            '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' +
+          panel('Nachrichten', table([{ t: 'Zeit', ts: true, r: r => short(r.created_at) },
+            { t: 'Rolle', r: r => statusBadge(r.role) }, { t: 'Inhalt', r: r => esc(r.content) }],
+            d.messages, { empty: 'Keine Nachrichten vorhanden' })) +
+          panel('Quellen', table([{ t: 'Dokument', r: r => esc(r.document_uid) },
+            { t: 'Ausschnitt', r: r => esc(r.snippet) }], d.citations,
+            { empty: 'Keine Quellen belegt' })) +
+          panel('Werkzeugaufrufe', table([{ t: 'Werkzeug', r: r => esc(r.tool_name) },
+            { t: 'Klasse', r: r => statusBadge(r.access_class) },
+            { t: 'Status', r: r => statusBadge(r.status) }], d.tool_calls,
+            { empty: 'Keine Werkzeugaufrufe' })));
+        return;
+      }
+      if (act === 'new-provider') {
+        openModal(modalHead('KI-Provider anlegen', 'Secret wird verschlüsselt gespeichert und nie angezeigt') +
+          '<div class="form-grid">' +
+          '<div><label>ID</label><input id="ai-prov-id" placeholder="z. B. soc-llm-1"></div>' +
+          '<div><label>Name</label><input id="ai-prov-name"></div>' +
+          '<div><label>Basis-URL (HTTP(S))</label><input id="ai-prov-url" placeholder="https://llm.example.com/v1"></div>' +
+          '<div><label>Modell</label><input id="ai-prov-model"></div>' +
+          '<div><label>API-Key</label><input id="ai-prov-key" type="password" autocomplete="off"></div>' +
+          '<div><label>Aktiv</label><select id="ai-prov-enabled">' + aiOptions([['0', 'Nein'], ['1', 'Ja']]) + '</select></div></div>' +
+          '<p class="muted">Der Provider bleibt unverifiziert, bis ein echter Verbindungscheck erfolgreich war.</p>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="ai-create-provider">Speichern</button></div>');
+        return;
+      }
+      if (act === 'test-provider') {
+        const r = await api('/api/ai/providers/' + encodeURIComponent(btn.dataset.id) + '/test', { method: 'POST' });
+        toast(r.ok ? 'Echter Verbindungscheck erfolgreich' : 'Verbindungscheck nicht erfolgreich: ' + r.message,
+          r.ok ? 'ok' : 'warn');
+        route(); return;
+      }
+      if (act === 'disable-provider') {
+        if (!confirm('Provider deaktivieren und hinterlegtes Secret entfernen?')) return;
+        await api('/api/ai/providers/' + encodeURIComponent(btn.dataset.id), { method: 'DELETE' });
+        toast('Provider deaktiviert und Secret entfernt', 'ok'); route(); return;
+      }
+      if (act === 'new-knowledge') {
+        openModal(modalHead('Wissensdokument hinzufügen', 'Lokaler Runbook-Inhalt, keine externen Dienste') +
+          '<div class="form-grid">' +
+          '<div><label>Titel</label><input id="ai-kb-title"></div>' +
+          '<div><label>Quellmodul</label><input id="ai-kb-module" value="manual"></div>' +
+          '<div><label>Referenz</label><input id="ai-kb-ref" placeholder="z. B. RUNBOOK-1"></div></div>' +
+          '<div style="margin-top:8px"><label>Inhalt</label><textarea id="ai-kb-content" rows="6"></textarea></div>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="ai-create-knowledge">Aufnehmen</button></div>');
+        return;
+      }
+      if (act === 'search-knowledge') {
+        const r = await api('/api/ai/knowledge/search', { method: 'POST', body: JSON.stringify({
+          query: fieldValue('ai-kb-query'), limit: Number(fieldValue('ai-kb-limit') || 5)
+        }) });
+        const node = $('#ai-knowledge-result');
+        if (node) node.innerHTML = table([{ t: 'Dokument', r: r => esc(r.doc_uid) },
+          { t: 'Titel', r: r => esc(r.title) }, { t: 'Quelle', r: r => esc(r.source_module) },
+          { t: 'Ausschnitt', r: r => esc(r.snippet) }, { t: 'Score', r: r => num(r.score) }],
+        r.items, { empty: 'Keine Treffer in der lokalen Wissensbasis' });
+        return;
+      }
+      if (act === 'disable-knowledge') {
+        if (!confirm('Wissensdokument deaktivieren? Es wird dann nicht mehr in Prompts verwendet.')) return;
+        await api('/api/ai/knowledge/' + encodeURIComponent(btn.dataset.id) + '/disable', { method: 'POST' });
+        toast('Wissensdokument deaktiviert', 'ok'); route(); return;
+      }
+      if (act === 'new-proposal') {
+        const t = await api('/api/ai/tools');
+        const allowed = t.items.filter(x => can(x.permission));
+        if (!allowed.length) { toast('Kein registriertes Werkzeug mit ausreichender Berechtigung', 'err'); return; }
+        openModal(modalHead('Werkzeugvorschlag', 'Es wird ausschließlich eine Freigabe erstellt, kein Werkzeug ausgeführt') +
+          '<div class="form-grid"><div><label>Werkzeug</label><select id="ai-prop-tool">' +
+          allowed.map(x => '<option value="' + esc(x.name) + '">' + esc(x.name) + ' · ' +
+            esc(x.access) + '</option>').join('') + '</select></div>' +
+          '<div><label>Parameter (JSON)</label><input id="ai-prop-payload" value="{}"></div></div>' +
+          '<p class="muted">Felder werden serverseitig gegen die Werkzeugregistrierung validiert.</p>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="ai-create-proposal">Freigabe anfordern</button></div>');
+        return;
+      }
+      if (act === 'decide') {
+        const reason = prompt('Begründung der Entscheidung (Pflicht):');
+        if (!reason) return;
+        const r = await api('/api/ai/approvals/' + encodeURIComponent(btn.dataset.id) + '/decide', {
+          method: 'POST', body: JSON.stringify({ decision: btn.dataset.decision, reason: reason })
+        });
+        toast(r.status === 'executed' ? 'Werkzeug nach Freigabe ausgeführt · auditiert' :
+          r.status === 'rejected' ? 'Freigabe abgelehnt · nicht ausgeführt' :
+            'Entscheidung gespeichert: ' + r.status, r.status === 'rejected' ? 'warn' : 'ok');
+        route(); return;
+      }
     } catch (e) { toast(e.message, 'err'); }
   }
 
@@ -4006,6 +4303,31 @@
           owner: val('gov-pol-owner'), review_due: val('gov-pol-due'), content: val('gov-pol-content')
         }) });
         closeModal(); toast('Richtlinienentwurf angelegt', 'ok'); route(); return;
+      } else if (act === 'ai-create-provider') {
+        const r = await api('/api/ai/providers', { method: 'POST', body: JSON.stringify({
+          id: val('ai-prov-id'), name: val('ai-prov-name'), base_url: val('ai-prov-url'),
+          model: val('ai-prov-model'), api_key: rawFieldValue('ai-prov-key'),
+          enabled: val('ai-prov-enabled') === '1'
+        }) });
+        closeModal(); toast('Provider angelegt – verifiziert erst nach echtem Test', 'ok'); route(); return;
+      } else if (act === 'ai-create-knowledge') {
+        const r = await api('/api/ai/knowledge', { method: 'POST', body: JSON.stringify({
+          title: val('ai-kb-title'), content: rawFieldValue('ai-kb-content'),
+          source_module: val('ai-kb-module') || 'manual', source_ref: val('ai-kb-ref')
+        }) });
+        closeModal(); toast(r.quarantined ? 'Dokument unter Quarantäne gestellt' :
+          'Wissensdokument lokal aufgenommen', r.quarantined ? 'warn' : 'ok'); route(); return;
+      } else if (act === 'ai-create-proposal') {
+        let payload;
+        try { payload = JSON.parse(rawFieldValue('ai-prop-payload') || '{}'); }
+        catch (_) { throw new Error('Parameter müssen gültiges JSON sein'); }
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+          throw new Error('Parameter müssen ein JSON-Objekt sein');
+        }
+        await api('/api/ai/tools/proposals', { method: 'POST', body: JSON.stringify({
+          tool_name: val('ai-prop-tool'), payload: payload, session_id: 0
+        }) });
+        closeModal(); toast('Freigabe angefordert – kein Werkzeug automatisch ausgeführt', 'ok'); route(); return;
       } else if (act === 'rc-create') {
         await api('/api/intelligence/risk-cases', { method: 'POST', body: JSON.stringify({
           title: val('rc-title'), owner: val('rc-owner'), priority: val('rc-priority'),
@@ -4283,6 +4605,8 @@
     if (govFindingStatus) { await govStatusChange('finding', govFindingStatus.dataset.govFindingStatus); return; }
     const govTaskStatus = e.target.closest('[data-gov-task-status]');
     if (govTaskStatus) { await govStatusChange('task', govTaskStatus.dataset.govTaskStatus); return; }
+    const aiAct = e.target.closest('[data-ai-act]');
+    if (aiAct) { await handleAiAction(aiAct.dataset.aiAct, aiAct); return; }
     const btn = e.target.closest('[data-act]');
     if (btn) { await doAction(btn); return; }
     const mb = e.target.closest('[data-mact]');

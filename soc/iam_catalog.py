@@ -95,6 +95,13 @@ PERMISSIONS: dict[str, str] = {
     "audit.manage": "Audits und Findings verwalten",
     "remediation.manage": "Maßnahmen und Finding-Status verwalten",
     "evidence.manage": "Compliance-Nachweise hinzufügen",
+    "ai.view": "KI-Assistent und KI-Status ansehen",
+    "ai.chat": "KI-Analyse mit freigegebenem Kontext anfordern",
+    "ai.manage": "KI-Provider und Wissensbasis verwalten",
+    "ai.read": "KI-Lesewerkzeuge ausführen",
+    "ai.write": "KI-Schreibwerkzeuge vorschlagen und freigeben",
+    "ai.execute": "KI-Ausführungswerkzeuge freigeben",
+    "ai.approve": "KI-Werkzeugaufrufe freigeben",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -129,6 +136,10 @@ _INTEL_MANAGE = _INTEL_VIEW | {"intelligence.manage", "risk.manage", "risk_confi
 _COMPLIANCE_VIEW = {"compliance.view"}
 _COMPLIANCE_MANAGE = _COMPLIANCE_VIEW | {"compliance.manage", "audit.manage",
                                         "remediation.manage", "evidence.manage"}
+_AI_VIEW = {"ai.view"}
+_AI_CHAT = _AI_VIEW | {"ai.chat", "ai.read"}
+_AI_WRITE = _AI_CHAT | {"ai.write"}
+_AI_ADMIN = _AI_WRITE | {"ai.manage", "ai.execute", "ai.approve"}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
@@ -143,7 +154,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "sla.configure", "notifications.view", "notifications.configure",
         "saved_filters.manage", "incident_categories.manage", "incident_rules.manage",
-    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE,
+    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN,
     "soc_manager": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "alerts.update", "alerts.assign", "alerts.resolve",
@@ -156,14 +167,14 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk_case.create", "risk_case.update", "recommendation.manage",
-                       "risk_acceptance.approve"} | _COMPLIANCE_MANAGE,
+                       "risk_acceptance.approve"} | _COMPLIANCE_MANAGE | _AI_WRITE,
     "analyst_l1": {
         "dashboard.view", "events.view", "events.search", "events.ack",
         "alerts.view", "alerts.update", "alerts.assign",
         "incidents.view", "incidents.create", "incidents.update", "incidents.comment",
         "reports.view", "alerts.prioritize", "incidents.tasks", "sla.view",
         "notifications.view", "saved_filters.manage",
-    } | _INTEL_VIEW | _COMPLIANCE_VIEW,
+    } | _INTEL_VIEW | _COMPLIANCE_VIEW | _AI_CHAT,
     "analyst_l2": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -174,7 +185,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "reports.view", "reports.export",
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
-    } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"} | _COMPLIANCE_VIEW,
+    } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"} | _COMPLIANCE_VIEW | _AI_WRITE,
     "analyst_l3": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -187,7 +198,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update",
-                       "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW,
+                       "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW | _AI_WRITE,
     "auditor": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
@@ -196,7 +207,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "security_log.view", "users.view", "roles.view", "permissions.view",
         "policies.view", "sessions.view", "system.view", "sources.view",
         "sla.view", "notifications.view",
-    } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"},
+    } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"} | _AI_VIEW,
     "read_only": set(_READ_VIEW) | {"intelligence.view"},
 }
 
@@ -205,6 +216,7 @@ CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "users.delete", "roles.manage", "permissions.manage", "system.configure",
     "integrations.manage", "soar.execute", "sessions.revoke", "risk_config.manage",
     "risk_acceptance.approve", "compliance.approve",
+    "ai.manage", "ai.execute", "ai.approve",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

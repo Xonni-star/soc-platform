@@ -79,6 +79,21 @@ PRIORITY_CRITICAL_ASSET_FLOOR = float(os.getenv("SOC_PRIORITY_CRITICAL_ASSET_FLO
 SLA_CHECK_INTERVAL_SECONDS = int(os.getenv("SOC_SLA_CHECK_INTERVAL", "60"))
 INTELLIGENCE_INTERVAL_SECONDS = int(os.getenv("SOC_INTELLIGENCE_INTERVAL", "900"))
 GOVERNANCE_INTERVAL_SECONDS = int(os.getenv("SOC_GOVERNANCE_INTERVAL", "3600"))
+
+# Phase 13: KI ist standardmäßig aus. Beide Schalter (Prozess und Provider)
+# müssen aktiv sein, bevor überhaupt eine Anfrage an einen externen Dienst
+# gestellt wird. Ohne KI bleibt das SOC vollständig funktionsfähig.
+AI_ENABLED = os.getenv("SOC_AI_ENABLED", "0") == "1"
+AI_ALLOW_EXTERNAL = os.getenv("SOC_AI_ALLOW_EXTERNAL", "0") == "1"
+AI_ALLOW_PRIVATE_HOSTS = os.getenv("SOC_AI_ALLOW_PRIVATE", "0") == "1"
+AI_PROVIDER_TIMEOUT_SECONDS = float(os.getenv("SOC_AI_TIMEOUT", "10"))
+AI_MAX_TOKENS = int(os.getenv("SOC_AI_MAX_TOKENS", "1024"))
+AI_MAX_CONTEXT_CHARS = int(os.getenv("SOC_AI_CONTEXT_CHARS", "12000"))
+AI_MAX_RESPONSE_CHARS = int(os.getenv("SOC_AI_RESPONSE_CHARS", "8000"))
+AI_TEMPERATURE = float(os.getenv("SOC_AI_TEMPERATURE", "0.2"))
+AI_APPROVAL_TTL_MINUTES = int(os.getenv("SOC_AI_APPROVAL_TTL", "30"))
+AI_MAX_KNOWLEDGE_CHARS = int(os.getenv("SOC_AI_KNOWLEDGE_CHARS", "20000"))
+AI_MAINTENANCE_INTERVAL_SECONDS = int(os.getenv("SOC_AI_MAINTENANCE_INTERVAL", "300"))
 SLA_AUTO_ESCALATE = os.getenv("SOC_SLA_AUTO_ESCALATE", "1") == "1"
 NOTIFICATION_EMAIL_ENABLED = os.getenv("SOC_NOTIFICATION_EMAIL_ENABLED", "0") == "1"
 SMTP_HOST = os.getenv("SOC_SMTP_HOST", "127.0.0.1")

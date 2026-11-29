@@ -14,6 +14,10 @@ os.environ["SOC_ADMIN_PASSWORD"] = "TestAdminPassw0rd!"
 os.environ["SOC_JWT_SECRET"] = "pytest-jwt-secret-not-for-production"
 os.environ["SOC_DEMO_ALLOWED"] = "1"
 os.environ["SOC_SYSLOG_ENABLED"] = "0"
+# Phase 13: Tests dürfen niemals stillschweigend externe KI aufrufen.
+os.environ.setdefault("SOC_AI_ENABLED", "0")
+os.environ.setdefault("SOC_AI_ALLOW_EXTERNAL", "0")
+os.environ.setdefault("SOC_AI_ALLOW_PRIVATE", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 

@@ -12,7 +12,8 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
+
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -1438,12 +1439,161 @@ CREATE TABLE IF NOT EXISTS compliance_reports (
 """
 
 
+SCHEMA13 = r"""
+CREATE TABLE IF NOT EXISTS ai_providers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'openai_compatible',
+  base_url TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 0,
+  timeout_seconds REAL NOT NULL DEFAULT 10,
+  max_tokens INTEGER NOT NULL DEFAULT 1024,
+  temperature REAL NOT NULL DEFAULT 0.2,
+  secret_encrypted TEXT NOT NULL DEFAULT '',
+  secret_configured INTEGER NOT NULL DEFAULT 0,
+  verified INTEGER NOT NULL DEFAULT 0,
+  last_verified_at TEXT,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  last_error TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS ai_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_uid TEXT NOT NULL UNIQUE,
+  user_id INTEGER,
+  title TEXT NOT NULL DEFAULT 'Analyse',
+  context_type TEXT NOT NULL DEFAULT '',
+  context_ref TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  closed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS ai_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_uid TEXT NOT NULL UNIQUE,
+  session_id INTEGER NOT NULL,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  tool_name TEXT NOT NULL DEFAULT '',
+  provider_id TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  prompt_hash TEXT NOT NULL DEFAULT '',
+  usage TEXT NOT NULL DEFAULT '{}',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(session_id) REFERENCES ai_sessions(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_ai_messages_session ON ai_messages(session_id, id);
+CREATE TABLE IF NOT EXISTS ai_tool_calls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  call_uid TEXT NOT NULL UNIQUE,
+  session_id INTEGER NOT NULL,
+  tool_name TEXT NOT NULL,
+  access_class TEXT NOT NULL,
+  input_hash TEXT NOT NULL,
+  result_hash TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  approval_uid TEXT NOT NULL DEFAULT '',
+  result TEXT NOT NULL DEFAULT '{}',
+  requested_by TEXT NOT NULL DEFAULT 'system',
+  approved_by TEXT NOT NULL DEFAULT '',
+  approved_at TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(session_id) REFERENCES ai_sessions(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS ai_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  approval_uid TEXT NOT NULL UNIQUE,
+  session_id INTEGER NOT NULL,
+  tool_name TEXT NOT NULL,
+  access_class TEXT NOT NULL,
+  payload_hash TEXT NOT NULL,
+  rationale TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  requested_by TEXT NOT NULL DEFAULT 'system',
+  requester_id INTEGER,
+  approver TEXT NOT NULL DEFAULT '',
+  approver_id INTEGER,
+  decision_reason TEXT NOT NULL DEFAULT '',
+  expires_at TEXT NOT NULL,
+  decided_at TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(session_id) REFERENCES ai_sessions(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS ai_knowledge_documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  doc_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  source_module TEXT NOT NULL DEFAULT 'manual',
+  source_ref TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL,
+  chunk_count INTEGER NOT NULL DEFAULT 0,
+  sha256 TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_knowledge_chunks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id INTEGER NOT NULL,
+  chunk_index INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  UNIQUE(document_id, chunk_index),
+  FOREIGN KEY(document_id) REFERENCES ai_knowledge_documents(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS ai_citations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL,
+  message_id INTEGER,
+  document_uid TEXT NOT NULL,
+  source_module TEXT NOT NULL DEFAULT 'manual',
+  source_ref TEXT NOT NULL DEFAULT '',
+  snippet TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(session_id) REFERENCES ai_sessions(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS ai_injection_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE,
+  session_uid TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL,
+  pattern TEXT NOT NULL,
+  action TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_provider_health (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  provider_id TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  status TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  latency_ms INTEGER NOT NULL DEFAULT 0,
+  actor TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS ai_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
         con.executescript(SCHEMA6)
         con.executescript(SCHEMA11)
         con.executescript(SCHEMA12)
+        con.executescript(SCHEMA13)
         _ensure_columns(con, "raw_events", {
             "source_type": "TEXT NOT NULL DEFAULT ''", "is_demo": "INTEGER NOT NULL DEFAULT 0",
             "attempts": "INTEGER NOT NULL DEFAULT 0", "next_attempt_at": "TEXT",
@@ -1550,6 +1700,24 @@ def init_db():
         _seed_phase6(con)
         _seed_phase11(con)
         _seed_phase12(con)
+        _seed_phase13(con)
+
+
+def _seed_phase13(con):
+    """Nicht vertrauliche Guardrail-Defaults; keine Provider und keine KI-Ergebnisse."""
+    ts = now()
+    from . import config
+    defaults = {
+        "ai.model.version": "1.0",
+        "ai.guardrail.injection_action": "block",
+        "ai.guardrail.max_context_chars": str(config.AI_MAX_CONTEXT_CHARS),
+        "ai.guardrail.max_response_chars": str(config.AI_MAX_RESPONSE_CHARS),
+        "ai.guardrail.approval_ttl_minutes": str(config.AI_APPROVAL_TTL_MINUTES),
+        "ai.guardrail.available_without_provider": "1",
+    }
+    for key, value in defaults.items():
+        con.execute("INSERT OR IGNORE INTO ai_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    (key, value, ts, "system"))
 
 
 def _seed_phase12(con):
