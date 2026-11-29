@@ -365,7 +365,17 @@
     'cloud-investigations': 'cloud.view',
     'cloud-connectors-integrations': 'cloud.view',
     'cloud-reports': 'cloud.view',
-    'cloud-settings': 'cloud.view',  };
+    'cloud-settings': 'cloud.view',
+    'data-security-dashboard': 'data.view', 'data-inventory': 'data.view',
+    'data-discovery': 'data.view', 'data-classification': 'data.view',
+    'dlp-monitoring': 'data.view', 'dlp-policy-management': 'data.view',
+    'data-exfiltration-detection': 'data.view', 'insider-threat-detection': 'data.view',
+    'sensitive-data-access': 'data.view', 'email-data-protection': 'data.view',
+    'web-data-protection': 'data.view', 'cloud-data-protection': 'data.view',
+    'database-activity-monitoring': 'data.view', 'endpoint-data-protection': 'data.view',
+    'data-risk-center': 'data.view', 'data-security-incidents': 'data.view',
+    'investigations-evidence': 'data.view', 'connectors-integrations': 'data.view',
+    'data-reports': 'data.view', 'data-settings': 'data.view'  };
 
   function applyNavPermissions() {
     $$('nav a[data-view]').forEach(a => {
@@ -858,7 +868,21 @@
     'cloud-risk-center': 'Cloud Risk Center', 'cloud-incidents': 'Cloud Incidents',
     'cloud-investigations': 'Investigations',
     'cloud-connectors-integrations': 'Connectors & Integrations',
-    'cloud-reports': 'Reports', 'cloud-settings': 'Settings'
+    'cloud-reports': 'Reports', 'cloud-settings': 'Settings',
+    'data-security-dashboard': 'Data Security Dashboard', 'data-inventory': 'Data Inventory',
+    'data-discovery': 'Data Discovery', 'data-classification': 'Data Classification',
+    'dlp-monitoring': 'DLP Monitoring', 'dlp-policy-management': 'DLP Policy Management',
+    'data-exfiltration-detection': 'Data Exfiltration Detection',
+    'insider-threat-detection': 'Insider Threat Detection',
+    'sensitive-data-access': 'Sensitive Data Access',
+    'email-data-protection': 'Email Data Protection', 'web-data-protection': 'Web Data Protection',
+    'cloud-data-protection': 'Cloud Data Protection',
+    'database-activity-monitoring': 'Database Activity Monitoring',
+    'endpoint-data-protection': 'Endpoint Data Protection', 'data-risk-center': 'Data Risk Center',
+    'data-security-incidents': 'Data Security Incidents',
+    'investigations-evidence': 'Investigations & Evidence',
+    'connectors-integrations': 'Connectors & Integrations',
+    'data-reports': 'Reports', 'data-settings': 'Settings'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -1001,6 +1025,16 @@
     'cloud-connectors-integrations': 'SOC CLOUD SECURITY',
     'cloud-reports': 'SOC CLOUD SECURITY',
     'cloud-settings': 'SOC CLOUD SECURITY',
+    'data-security-dashboard': 'SOC DATA SECURITY', 'data-inventory': 'SOC DATA SECURITY',
+    'data-discovery': 'SOC DATA SECURITY', 'data-classification': 'SOC DATA SECURITY',
+    'dlp-monitoring': 'SOC DATA SECURITY', 'dlp-policy-management': 'SOC DATA SECURITY',
+    'data-exfiltration-detection': 'SOC DATA SECURITY', 'insider-threat-detection': 'SOC DATA SECURITY',
+    'sensitive-data-access': 'SOC DATA SECURITY', 'email-data-protection': 'SOC DATA SECURITY',
+    'web-data-protection': 'SOC DATA SECURITY', 'cloud-data-protection': 'SOC DATA SECURITY',
+    'database-activity-monitoring': 'SOC DATA SECURITY', 'endpoint-data-protection': 'SOC DATA SECURITY',
+    'data-risk-center': 'SOC DATA SECURITY', 'data-security-incidents': 'SOC DATA SECURITY',
+    'investigations-evidence': 'SOC DATA SECURITY', 'connectors-integrations': 'SOC DATA SECURITY',
+    'data-reports': 'SOC DATA SECURITY', 'data-settings': 'SOC DATA SECURITY',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -10359,6 +10393,859 @@
       closeModal();
       S.cloudSubmit = null;
       toast('Cloud-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+
+  // ---------- P24 – DATA SECURITY, DLP & INFORMATION PROTECTION ----------
+
+  const DATA_VIEW_IDS = [
+    'data-security-dashboard', 'data-inventory', 'data-discovery', 'data-classification',
+    'dlp-monitoring', 'dlp-policy-management', 'data-exfiltration-detection',
+    'insider-threat-detection', 'sensitive-data-access', 'email-data-protection',
+    'web-data-protection', 'cloud-data-protection', 'database-activity-monitoring',
+    'endpoint-data-protection', 'data-risk-center', 'data-security-incidents',
+    'investigations-evidence', 'connectors-integrations', 'data-reports', 'data-settings'
+  ];
+
+  const DATA_REPORT_TYPES = [
+    'data_security_overview', 'data_inventory', 'data_classification_report',
+    'dlp_monitoring_report', 'data_exfiltration_report', 'insider_risk_report',
+    'sensitive_access_report', 'email_data_protection_report', 'web_data_protection_report',
+    'cloud_data_protection_report', 'database_activity_report', 'data_incident_report'
+  ];
+
+  function dataHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function dataKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1],
+      k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function dataPill(value) {
+    const key = String(value == null || value === '' ? 'unbekannt' : value);
+    return '<span class="pill ' + esc(key) + '">' + esc(key) + '</span>';
+  }
+  function dataRisk(value) {
+    const key = String(value || 'unbekannt');
+    return '<span class="pill ' + (key === 'critical' || key === 'high' ? 'mismatch' :
+      key === 'medium' ? 'missing' : 'good') + '">' + esc(key) + '</span>';
+  }
+  function dataBool(value) {
+    return value ? '<span class="pill good">ja</span>' : '<span class="pill mismatch">nein</span>';
+  }
+  function dataTable(columns, items, emptyText) {
+    return table(columns, items || [], { empty: emptyText || 'Keine Einträge' });
+  }
+  function dataPanel(title, body) {
+    return '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
+  }
+  function dataListPanel(title, columns, data, empty) {
+    return dataPanel(title, dataTable(columns, data.items || [], empty || 'Keine Einträge') +
+      dataNote(data, 'note'));
+  }
+  function dataNote(data, key) {
+    return data && data[key] ? '<div class="cmd-note">' + esc(data[key]) + '</div>' : '';
+  }
+  function dataRefresh() {
+    return '<button class="btn ghost small" type="button" data-data="refresh">Aktualisieren</button>';
+  }
+  function dataBtn(act, id, title) {
+    return '<button class="btn ghost small" type="button" data-data="' + esc(act) + '" data-id="' +
+      esc(id) + '">' + esc(title) + '</button>';
+  }
+  function dataForm(title, fields, submitFn) {
+    S.dataSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-data-field="' + esc(f.id) + '">' + (f.options || []).map(o =>
+          '<option value="' + esc(o[0]) + '"' + (value === String(o[0]) ? ' selected' : '') + '>' +
+          esc(o[1]) + '</option>').join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        input = '<textarea data-data-field="' + esc(f.id) + '" rows="6">' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type || 'text') + '" data-data-field="' + esc(f.id) +
+          '" value="' + esc(value) + '">';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' +
+        input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2></div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="data-security-form" class="qa-form">' + body +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">' +
+      'Abbrechen</button><button class="btn primary small" type="submit">Speichern und auditieren</button>' +
+      '</div></form>');
+  }
+  function dataReason() { return { id: 'reason', label: 'Begründung', type: 'textarea', required: true }; }
+  async function dataRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => api(p)));
+        const node = $('#data-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#data-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = dataHead(title, sub, [dataRefresh()].concat(actions || [])) +
+      '<div id="data-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  function dataDownload(path, body, filename) {
+    fetch(path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' },
+      S.token ? { Authorization: 'Bearer ' + S.token } : {}), body: JSON.stringify(body) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+        a.download = filename; a.click(); URL.revokeObjectURL(a.href); })
+      .catch(e => toast(e.message, 'err'));
+  }
+  function dataAssetOptions(data) {
+    return (data.items || []).map(r => [r.asset_uid, String(r.name).slice(0, 90)]);
+  }
+  function dataReviewOptions(data) {
+    return (data.items || []).map(r => [r.review_uid,
+      String(r.asset_uid + ' / ' + r.decision).slice(0, 90)]);
+  }
+  function dataPolicyOptions(data) {
+    return (data.items || []).map(r => [r.policy_id, String(r.title).slice(0, 90)]);
+  }
+  function dataImportAction() {
+    return can('data.inventory.import') ?
+      '<button class="btn primary small" type="button" data-data="import-inventory">' +
+      'Inventar importieren</button>' : '';
+  }
+
+  VIEWS['data-security-dashboard'] = async function () {
+    return dataRender('Data Security Dashboard',
+      'Lokale, nicht vertrauenswürdige Inventare; keine Inhaltsüberwachung, kein Fetch und keine produktive Blockierung.',
+      [dataImportAction()],
+      ['/api/data-security/overview', '/api/data-security/assets?limit=10',
+        '/api/data-security/dlp/events?limit=10', '/api/data-security/insider/indicators?limit=10'],
+      (d, assets, dlp, insider) => dataKpis([
+        ['Assets', d.assets], ['Sensible Assets', d.sensitive_assets],
+        ['Offene Findings', d.open_findings], ['DLP-Ereignisse', d.dlp_events],
+        ['Kritische DLP-Ereignisse', d.critical_dlp_events], ['Exfiltration', d.exfiltration_findings],
+        ['Insider-Hinweise', d.insider_indicators], ['Ungeprüft', d.unreviewed_insider],
+        ['Hohes Risiko', d.risk_high], ['Offene Freigaben', d.pending_approvals],
+        ['Reviews', d.high_risk_reviews], ['Verifizierte Connectoren', d.connectors_verified]]) +
+        '<div class="grid two">' + dataListPanel('Risiko-Assets', [
+          { t: 'Name', r: r => dataBtn('asset-detail', r.asset_uid, String(r.name).slice(0, 35)) },
+          { t: 'Klassifizierung', r: r => dataPill(r.classification) },
+          { t: 'Risiko', r: r => dataRisk(r.risk_level) },
+          { t: 'Owner', r: r => esc(r.owner) }], assets, 'Keine Assets') +
+        dataListPanel('DLP-Ereignisse', [
+          { t: 'Policy', r: r => esc(r.policy_id) },
+          { t: 'Kanal', r: r => dataPill(r.channel) },
+          { t: 'Klassifizierung', r: r => dataPill(r.classification) },
+          { t: 'Schwere', r: r => dataRisk(r.severity) }], dlp, 'Keine Ereignisse') + '</div>' +
+        '<div class="grid two">' + dataListPanel('Insider-Hinweise', [
+          { t: 'Benutzer', r: r => esc(r.user_ref) },
+          { t: 'Art', r: r => esc(r.kind) },
+          { t: 'Score', r: r => esc(r.score) },
+          { t: 'Prüfung', r: r => dataPill(r.review_status) }], insider, 'Keine Hinweise') +
+        dataPanel('Hinweis', '<div class="notice">' + esc(d.note) + '</div>') + '</div>');
+  };
+
+  VIEWS['data-inventory'] = async function () {
+    return dataRender('Data Inventory', 'Inventarisierte Datenbestände mit Klassifizierung und Risiko, ohne Dateiinhalte.',
+      [dataImportAction()], ['/api/data-security/assets?limit=500', '/api/data-security/sources?limit=200'],
+      (assets, sources) => dataKpis([['Assets', assets.total], ['Quellen', (sources.items || []).length],
+        ['Verifiziert', (assets.items || []).filter(a => a.verified).length]]) +
+        dataListPanel('Daten-Assets', [
+          { t: 'UID', r: r => dataBtn('asset-detail', r.asset_uid, String(r.asset_uid).slice(0, 30)) },
+          { t: 'Name', r: r => esc(r.name) },
+          { t: 'Klassifizierung', r: r => dataPill(r.classification) },
+          { t: 'Zweck', r: r => esc(r.purpose) },
+          { t: 'Verschlüsselung', r: r => esc(r.encryption) },
+          { t: 'Risiko', r: r => dataRisk(r.risk_level) }], assets, 'Keine Assets') +
+        dataListPanel('Lokale Quellen', [
+          { t: 'Name', r: r => esc(r.name) }, { t: 'Ort', r: r => esc(r.location) },
+          { t: 'Status', r: r => dataPill(r.status) },
+          { t: 'Verifiziert', r: r => dataBool(r.verified) }], sources, 'Keine Quellen'));
+  };
+
+  VIEWS['data-discovery'] = async function () {
+    return dataRender('Data Discovery',
+      'Kontrollierte Auswertung bereits vorhandener lokaler Metadaten; kein aktives Scannen und kein Dateizugriff.',
+      [dataImportAction()], ['/api/data-security/discovery-events?limit=500',
+        '/api/data-security/sources?limit=200', '/api/data-security/findings?limit=20'],
+      (events, sources, findings) => dataKpis([['Discovery-Ereignisse', (events.items || []).length],
+        ['Quellen', (sources.items || []).length], ['Findings', (findings.items || []).length]]) +
+        '<div class="grid two">' + dataListPanel('Discovery-Ereignisse', [
+          { t: 'Zeit', r: r => esc(short(r.created_at)) }, { t: 'Art', r: r => esc(r.kind) },
+          { t: 'Asset', r: r => esc(r.asset_uid) }, { t: 'Status', r: r => dataPill(r.status) }],
+          events, 'Keine Discovery-Ereignisse') +
+        dataListPanel('Neue Findings', [
+          { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Regel', r: r => esc(r.rule_id) },
+          { t: 'Konfidenz', r: r => esc(r.confidence) }, { t: 'Status', r: r => dataPill(r.status) }],
+          findings, 'Keine Findings') + '</div>');
+  };
+
+  VIEWS['data-classification'] = async function () {
+    const reviewAction = can('data.classification.manage') ?
+      '<button class="btn primary small" type="button" data-data="create-review">Review anlegen</button>' : '';
+    return dataRender('Data Classification',
+      'Regelbasierte Klassifizierung mit menschlicher Korrektur; Treffer sind Hinweise.',
+      [reviewAction], ['/api/data-security/classifications?limit=100',
+        '/api/data-security/classification-rules?limit=200', '/api/data-security/findings?limit=200',
+        '/api/data-security/reviews?limit=200'],
+      (classes, rules, findings, reviews) => dataKpis([
+        ['Klassen', (classes.items || []).length], ['Regeln', (rules.items || []).length],
+        ['Findings', (findings.items || []).length], ['Reviews', (reviews.items || []).length]]) +
+        '<div class="grid two">' + dataListPanel('Klassifizierungen', [
+          { t: 'Code', r: r => esc(r.code) }, { t: 'Label', r: r => esc(r.label) },
+          { t: 'Rang', r: r => esc(r.rank) }], classes, 'Keine Klassifizierungen') +
+        dataListPanel('Regeln', [
+          { t: 'ID', r: r => esc(r.rule_id) }, { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Klasse', r: r => dataPill(r.classification) }, { t: 'Version', r: r => esc(r.version) },
+          { t: 'Ändern', r: r => can('data.classification.manage') ?
+            dataBtn('rule-update', r.rule_uid, 'Regel') : '–' }], rules, 'Keine Regeln') + '</div>' +
+        '<div class="grid two">' + dataListPanel('Findings', [
+          { t: 'Asset', r: r => esc(r.asset_uid) }, { t: 'Kategorie', r: r => esc(r.category) },
+          { t: 'Klasse', r: r => dataPill(r.classification) },
+          { t: 'Entscheid', r: r => can('data.classification.manage') ?
+            dataBtn('finding-status', r.finding_uid, 'Entscheiden') : '–' }], findings, 'Keine Findings') +
+        dataListPanel('Reviews', [
+          { t: 'Asset', r: r => esc(r.asset_uid) }, { t: 'Entscheidung', r: r => dataPill(r.decision) },
+          { t: 'Korrektur', r: r => esc(r.corrected_classification || '–') },
+          { t: 'Entscheiden', r: r => can('data.classification.manage') ?
+            dataBtn('review-decide', r.review_uid, 'Entscheiden') : '–' }], reviews, 'Keine Reviews') + '</div>');
+  };
+
+  VIEWS['dlp-monitoring'] = async function () {
+    return dataRender('DLP Monitoring',
+      'DLP-Ereignisse aus Policies im Testmodus; keine Inhaltsüberwachung und keine produktive Blockierung.',
+      [], ['/api/data-security/dlp/events?limit=500', '/api/data-security/transfer-events?limit=200',
+        '/api/data-security/access-events?limit=200'],
+      (dlp, transfers, access) => dataKpis([
+        ['Ereignisse', (dlp.items || []).length],
+        ['Kritisch', (dlp.items || []).filter(r => r.severity === 'critical').length],
+        ['Transfers', (transfers.items || []).length], ['Zugriffe', (access.items || []).length]]) +
+        dataListPanel('DLP-Ereignisse', [
+          { t: 'UID', r: r => esc(r.event_uid) }, { t: 'Policy', r: r => esc(r.policy_id) },
+          { t: 'Kanal', r: r => dataPill(r.channel) }, { t: 'Ziel', r: r => esc(r.destination) },
+          { t: 'Schwere', r: r => dataRisk(r.severity) }, { t: 'Status', r: r => dataPill(r.status) },
+          { t: 'Bearbeiten', r: r => can('data.event.manage') ?
+            dataBtn('dlp-status', r.event_uid, 'Status') : '–' }], dlp, 'Keine DLP-Ereignisse') +
+        '<div class="grid two">' + dataListPanel('Transfers', [
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Kanal', r: r => esc(r.channel) },
+          { t: 'Ziel', r: r => esc(r.destination) }, { t: 'Bytes', r: r => esc(r.bytes) }],
+          transfers, 'Keine Transfers') + dataListPanel('Zugriffe', [
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Methode', r: r => esc(r.method) },
+          { t: 'Ergebnis', r: r => esc(r.result) }, { t: 'Status', r: r => dataPill(r.permission_status) }],
+          access, 'Keine Zugriffe') + '</div>');
+  };
+
+  VIEWS['dlp-policy-management'] = async function () {
+    const actions = [];
+    if (can('data.dlp.manage')) {
+      actions.push('<button class="btn primary small" type="button" data-data="policy-create">Policy anlegen</button>');
+      actions.push('<button class="btn small" type="button" data-data="exception-create">Ausnahme anlegen</button>');
+    }
+    return dataRender('DLP Policy Management',
+      'Deklarative Policies im Testmodus; Versionen und Ausnahmen sind auditiert.',
+      actions, ['/api/data-security/dlp/policies?limit=200', '/api/data-security/dlp/exceptions?limit=200',
+        '/api/data-security/dlp/policy-versions?limit=100', '/api/data-security/dlp/policy-history?limit=100'],
+      (policies, exceptions, versions, history) => dataKpis([
+        ['Policies', (policies.items || []).length], ['Ausnahmen', (exceptions.items || []).length],
+        ['Versionen', (versions.items || []).length], ['Änderungen', (history.items || []).length]]) +
+        dataListPanel('Policies', [
+          { t: 'ID', r: r => esc(r.policy_id) }, { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Klasse', r: r => dataPill(r.classification) },
+          { t: 'Aktion', r: r => dataPill(r.action) }, { t: 'Modus', r: r => dataPill(r.mode) },
+          { t: 'Version', r: r => esc(r.version) }, { t: 'Ändern', r: r => can('data.dlp.manage') ?
+            dataBtn('policy-update', r.policy_id, 'Ändern') : '–' }], policies, 'Keine Policies') +
+        '<div class="grid two">' + dataListPanel('Ausnahmen', [
+          { t: 'Policy', r: r => esc(r.policy_id) }, { t: 'Asset', r: r => esc(r.asset_uid) },
+          { t: 'Status', r: r => dataPill(r.status) }, { t: 'Ablauf', r: r => esc(r.expires_at || '–') },
+          { t: 'Beenden', r: r => can('data.dlp.manage') ?
+            dataBtn('exception-decide', r.exception_uid, 'Beenden') : '–' }], exceptions, 'Keine Ausnahmen') +
+        dataListPanel('Policy-Historie', [
+          { t: 'Policy', r: r => esc(r.policy_id) }, { t: 'Aktion', r: r => esc(r.action) },
+          { t: 'Benutzer', r: r => esc(r.actor) }, { t: 'Zeit', r: r => esc(short(r.created_at)) }],
+          history, 'Keine Historie') + '</div>');
+  };
+
+  VIEWS['data-exfiltration-detection'] = async function () {
+    return dataRender('Data Exfiltration Detection',
+      'Transfermuster gegen lokale Baseline; Erkenntnisse sind technische Hinweise.',
+      [], ['/api/data-security/exfiltration/findings?limit=500',
+        '/api/data-security/transfer-events?limit=500', '/api/data-security/baselines?limit=500'],
+      (findings, transfers, baselines) => dataKpis([
+        ['Findings', (findings.items || []).length],
+        ['Hoch', (findings.items || []).filter(r => r.level === 'high').length],
+        ['Transfers', (transfers.items || []).length], ['Baselines', (baselines.items || []).length]]) +
+        dataListPanel('Exfiltrationshinweise', [
+          { t: 'UID', r: r => esc(r.finding_uid) }, { t: 'Benutzer', r: r => esc(r.user_ref) },
+          { t: 'Art', r: r => esc(r.kind) }, { t: 'Score', r: r => esc(r.score) },
+          { t: 'Level', r: r => dataRisk(r.level) }, { t: 'Prüfung', r: r => dataPill(r.review_status) },
+          { t: 'Prüfen', r: r => can('data.event.manage') ?
+            dataBtn('exfil-review', r.finding_uid, 'Prüfen') : '–' }], findings, 'Keine Hinweise') +
+        '<div class="grid two">' + dataListPanel('Transfers', [
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Kanal', r: r => esc(r.channel) },
+          { t: 'Ziel', r: r => esc(r.destination) }, { t: 'Bytes', r: r => esc(r.bytes) }],
+          transfers, 'Keine Transfers') + dataListPanel('Verhaltensbaselines', [
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Kanal', r: r => esc(r.channel) },
+          { t: 'Ø Bytes', r: r => esc(Math.round(r.avg_bytes)) }, { t: 'Stichprobe', r: r => esc(r.sample_size) }],
+          baselines, 'Keine Baselines') + '</div>');
+  };
+
+  VIEWS['insider-threat-detection'] = async function () {
+    return dataRender('Insider Threat Detection',
+      'Technische Hinweise ausschließlich für menschliche Kontextprüfung; keine Beschuldigung und keine Automatisierung.',
+      [], ['/api/data-security/insider/indicators?limit=500',
+        '/api/data-security/access-events?limit=200', '/api/data-security/file-events?limit=200'],
+      (indicators, access, files) => dataKpis([
+        ['Hinweise', (indicators.items || []).length],
+        ['Ungeprüft', (indicators.items || []).filter(r => r.review_status === 'unreviewed').length],
+        ['Zugriffe', (access.items || []).length], ['Dateiaktionen', (files.items || []).length]]) +
+        dataListPanel('Insider-Hinweise', [
+          { t: 'UID', r: r => esc(r.indicator_uid) }, { t: 'Benutzer', r: r => esc(r.user_ref) },
+          { t: 'Art', r: r => esc(r.kind) }, { t: 'Score', r: r => esc(r.score) },
+          { t: 'Level', r: r => dataRisk(r.level) }, { t: 'Prüfung', r: r => dataPill(r.review_status) },
+          { t: 'Begründung', r: r => esc(String(r.rationale).slice(0, 100)) },
+          { t: 'Prüfen', r: r => can('data.event.manage') ?
+            dataBtn('insider-review', r.indicator_uid, 'Prüfen') : '–' }], indicators, 'Keine Hinweise') +
+        dataNote(indicators, 'note') + dataListPanel('Zugriffsereignisse', [
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Methode', r: r => esc(r.method) },
+          { t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Bytes', r: r => esc(r.bytes) }],
+          access, 'Keine Zugriffe'));
+  };
+
+  VIEWS['sensitive-data-access'] = async function () {
+    return dataRender('Sensitive Data Access',
+      'Zugriffs- und Dateimetadaten auf klassifizierten Daten; keine Inhalte.',
+      [], ['/api/data-security/access-events?limit=500', '/api/data-security/file-events?limit=500',
+        '/api/data-security/findings?limit=100'],
+      (access, files, findings) => dataKpis([
+        ['Zugriffe', (access.items || []).length], ['Dateiaktionen', (files.items || []).length],
+        ['Findings', (findings.items || []).length]]) +
+        '<div class="grid two">' + dataListPanel('Zugriffe', [
+          { t: 'Asset', r: r => esc(r.asset_uid) }, { t: 'Benutzer', r: r => esc(r.user_ref) },
+          { t: 'Methode', r: r => esc(r.method) }, { t: 'Ergebnis', r: r => esc(r.result) },
+          { t: 'Berechtigung', r: r => dataPill(r.permission_status) },
+          { t: 'Klasse', r: r => dataPill(r.classification) }], access, 'Keine Zugriffe') +
+        dataListPanel('Dateiaktionen', [
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Aktion', r: r => esc(r.action) },
+          { t: 'Pfad (redigiert)', r: r => esc(r.path_redacted) }, { t: 'Gerät', r: r => esc(r.device_ref) }],
+          files, 'Keine Dateiaktionen') + '</div>');
+  };
+
+  VIEWS["email-data-protection"] = async function () {
+    return dataRender('Email Data Protection',
+      'DLP-Hinweise auf dem E-Mail-Kanal; kein Postfachabruf und keine Nachrichteninhalte.',
+      [], ['/api/data-security/dlp/events?channel=email&limit=500',
+        '/api/data-security/correlations?limit=100'],
+      (dlp, links) => dataKpis([['E-Mail-Ereignisse', (dlp.items || []).length],
+        ['Kritisch', (dlp.items || []).filter(r => r.severity === 'critical').length],
+        ['Verknüpfte Events', (links.events || []).length]]) +
+        dataListPanel('E-Mail-DLP', [
+          { t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Policy', r: r => esc(r.policy_id) },
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Ziel', r: r => esc(r.destination) },
+          { t: 'Klasse', r: r => dataPill(r.classification) }, { t: 'Schwere', r: r => dataRisk(r.severity) }],
+          dlp, 'Keine E-Mail-DLP-Ereignisse') + dataPanel('Grenzen',
+          '<div class="notice">' + esc(links.note) + '</div>'));
+  };
+
+  VIEWS["web-data-protection"] = async function () {
+    return dataRender('Web Data Protection',
+      'DLP-Hinweise auf dem Web-Kanal; kein aktives Scannen und keine Inhaltsüberwachung.',
+      [], ['/api/data-security/dlp/events?channel=web&limit=500',
+        '/api/data-security/assets?limit=200'],
+      (dlp, assets) => dataKpis([['Web-Ereignisse', (dlp.items || []).length],
+        ['Assets', assets.total]]) + dataListPanel('Web-DLP', [
+          { t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Policy', r: r => esc(r.policy_id) },
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Ziel', r: r => esc(r.destination) },
+          { t: 'Klasse', r: r => dataPill(r.classification) }, { t: 'Schwere', r: r => dataRisk(r.severity) }],
+          dlp, 'Keine Web-DLP-Ereignisse'));
+  };
+
+  VIEWS["cloud-data-protection"] = async function () {
+    return dataRender('Cloud Data Protection',
+      'Lokale Cloud-Datenmetadaten; Connectoren bleiben vorbereitet und unverifiziert.',
+      [], ['/api/data-security/dlp/events?channel=cloud_storage&limit=500',
+        '/api/data-security/connectors?limit=200'],
+      (dlp, connectors) => dataKpis([
+        ['Cloud-DLP', (dlp.items || []).length], ['Connectoren', (connectors.items || []).length],
+        ['Verifiziert', (connectors.items || []).filter(c => c.verified).length]]) +
+        dataListPanel('Cloud-DLP', [
+          { t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Policy', r: r => esc(r.policy_id) },
+          { t: 'Ziel', r: r => esc(r.destination) }, { t: 'Klasse', r: r => dataPill(r.classification) },
+          { t: 'Schwere', r: r => dataRisk(r.severity) }], dlp, 'Keine Cloud-DLP-Ereignisse') +
+        dataNote(connectors, 'note'));
+  };
+
+  VIEWS['database-activity-monitoring'] = async function () {
+    return dataRender('Database Activity Monitoring',
+      'Metadaten lokaler Datenbankaktivitäten; keine Abfrageinhalte und keine Datenbank-Verbindung.',
+      [], ['/api/data-security/db-servers?limit=200', '/api/data-security/db-activities?limit=500'],
+      (servers, activities) => dataKpis([
+        ['Server', (servers.items || []).length], ['Aktivitäten', (activities.items || []).length]]) +
+        '<div class="grid two">' + dataListPanel('Datenbankserver', [
+          { t: 'Name', r: r => esc(r.name) }, { t: 'Typ', r: r => esc(r.db_type) },
+          { t: 'Umgebung', r: r => esc(r.environment) }, { t: 'Verschlüsselung', r: r => esc(r.encryption) },
+          { t: 'Verifiziert', r: r => dataBool(r.verified) }], servers, 'Keine Server') +
+        dataListPanel('Aktivitäten', [
+          { t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Benutzer', r: r => esc(r.user_ref) },
+          { t: 'Aktion', r: r => esc(r.action) }, { t: 'Zeilen', r: r => esc(r.rows) },
+          { t: 'Ergebnis', r: r => esc(r.result) }], activities, 'Keine Aktivitäten') + '</div>');
+  };
+
+  VIEWS['endpoint-data-protection'] = async function () {
+    return dataRender('Endpoint Data Protection',
+      'Datei- und Endpoint-Metadaten aus lokalen Importen; keine Geräteinteraktion.',
+      [], ['/api/data-security/file-events?limit=500', '/api/data-security/dlp/events?channel=endpoint&limit=500'],
+      (files, dlp) => dataKpis([['Dateiaktionen', (files.items || []).length],
+        ['Endpoint-DLP', (dlp.items || []).length]]) +
+        '<div class="grid two">' + dataListPanel('Dateiaktionen', [
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Aktion', r: r => esc(r.action) },
+          { t: 'Pfad (redigiert)', r: r => esc(r.path_redacted) }, { t: 'Bytes', r: r => esc(r.bytes) },
+          { t: 'Klasse', r: r => dataPill(r.classification) }], files, 'Keine Dateiaktionen') +
+        dataListPanel('Endpoint-DLP', [
+          { t: 'Policy', r: r => esc(r.policy_id) }, { t: 'Benutzer', r: r => esc(r.user_ref) },
+          { t: 'Schwere', r: r => dataRisk(r.severity) }, { t: 'Status', r: r => dataPill(r.status) }],
+          dlp, 'Keine Endpoint-DLP-Ereignisse') + '</div>');
+  };
+
+  VIEWS['data-risk-center'] = async function () {
+    const actions = [];
+    if (can('data.response.manage')) actions.push('<button class="btn primary small" type="button" data-data="response-create">Dry-Run vorbereiten</button>');
+    if (can('data.ai.analyze')) actions.push('<button class="btn small" type="button" data-data="ai-analysis">Lokale Empfehlung</button>');
+    return dataRender('Data Risk Center',
+      'Risikobewertung und dry-run Response-Aktionen mit Vier-Augen-Freigabe; keine produktive Blockierung.',
+      actions, ['/api/data-security/risk?limit=500', '/api/data-security/assets?limit=500',
+        '/api/data-security/correlations?limit=200', '/api/data-security/response-actions?limit=200',
+        '/api/data-security/approvals?limit=200', '/api/data-security/ai-analyses?limit=100'],
+      (risks, assets, links, responses, approvals, ai) => dataKpis([
+        ['Risiken', (risks.items || []).length], ['Hohes Risiko', (assets.items || []).filter(a => a.risk_level === 'high' || a.risk_level === 'critical').length],
+        ['P11-Treffer', (links.incidents || []).filter(i => i.source === 'p24_event').length && (risks.items || []).filter(r => r.p11_link !== 'kein Treffer').length],
+        ['P12-Links', (links.controls || []).length], ['P19-Links', (links.identities || []).length],
+        ['Freigaben offen', (responses.items || []).filter(r => r.status === 'pending_approval').length],
+        ['KI-Empfehlungen', (ai.items || []).length]]) +
+        '<div class="grid two">' + dataListPanel('Risiken', [
+          { t: 'Asset', r: r => esc(r.asset_uid) }, { t: 'Score', r: r => esc(r.score) },
+          { t: 'Level', r: r => dataRisk(r.level) }, { t: 'P11', r: r => esc(r.p11_link) }],
+          risks, 'Keine Risiken') + dataListPanel('Dry-Run Response', [
+          { t: 'Aktion', r: r => esc(r.action_uid) }, { t: 'Art', r: r => esc(r.kind) },
+          { t: 'Status', r: r => dataPill(r.status) },
+          { t: 'Freigeben', r: r => can('data.response.approve') && r.status === 'pending_approval' ?
+            dataBtn('response-approve', r.action_uid, 'Freigeben') : '–' }], responses, 'Keine Aktionen') + '</div>' +
+        '<div class="grid two">' + dataListPanel('Freigaben', [
+          { t: 'Aktion', r: r => esc(r.action_uid) }, { t: 'Benutzer', r: r => esc(r.approver) },
+          { t: 'Entscheidung', r: r => dataPill(r.decision) }], approvals, 'Keine Freigaben') +
+        dataListPanel('Lokale KI-Empfehlungen', [
+          { t: 'Asset', r: r => esc(r.asset_uid) }, { t: 'Modus', r: r => dataPill(r.mode) },
+          { t: 'Anfrage', r: r => esc(String(r.question).slice(0, 80)) }], ai, 'Keine Empfehlungen') + '</div>');
+  };
+
+  VIEWS['data-security-incidents'] = async function () {
+    return dataRender('Data Security Incidents',
+      'Verknüpfte P6-Incidents aus echten P24-Ereignissen; keine zweite Incident-Engine.',
+      [], ['/api/data-security/incidents?limit=500', '/api/data-security/dlp/events?severity=critical&limit=200'],
+      (incidents, dlp) => dataKpis([['Incidents', (incidents.items || []).length],
+        ['Kritische DLP-Ereignisse', (dlp.items || []).length]]) +
+        '<div class="grid two">' + dataListPanel('Incidents', [
+          { t: 'UID', r: r => esc(r.incident_uid) }, { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Schwere', r: r => dataRisk(r.severity) }, { t: 'Status', r: r => dataPill(r.status) },
+          { t: 'Erstellt', r: r => esc(short(r.created_at)) }], incidents, 'Keine Incidents') +
+        dataListPanel('Kritische Ereignisse', [
+          { t: 'Policy', r: r => esc(r.policy_id) }, { t: 'Kanal', r: r => esc(r.channel) },
+          { t: 'Benutzer', r: r => esc(r.user_ref) }, { t: 'Ziel', r: r => esc(r.destination) }],
+          dlp, 'Keine kritischen Ereignisse') + '</div>');
+  };
+
+  VIEWS['investigations-evidence'] = async function () {
+    const actions = [];
+    if (can('data.investigation.manage')) actions.push('<button class="btn primary small" type="button" data-data="investigation-create">Untersuchung anlegen</button>');
+    if (can('data.evidence.manage')) actions.push('<button class="btn small" type="button" data-data="evidence-acquire">Beweis sichern</button>');
+    return dataRender('Investigations & Evidence',
+      'Lokale Untersuchungen und Metadaten-Beweise mit Hash; keine Dateiinhalte und keine automatische Beschuldigung.',
+      actions, ['/api/data-security/investigations?limit=500', '/api/data-security/evidence?limit=500',
+        '/api/data-security/investigation-steps?limit=500'],
+      (investigations, evidence, steps) => dataKpis([
+        ['Untersuchungen', (investigations.items || []).length],
+        ['Beweise', (evidence.items || []).length], ['Schritte', (steps.items || []).length]]) +
+        '<div class="grid two">' + dataListPanel('Untersuchungen', [
+          { t: 'UID', r: r => esc(r.investigation_uid) }, { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Incident', r: r => esc(r.incident_id || '–') }, { t: 'Status', r: r => dataPill(r.status) },
+          { t: 'Aktualisieren', r: r => can('data.investigation.manage') ?
+            dataBtn('investigation-update', r.investigation_uid, 'Aktualisieren') : '–' }],
+          investigations, 'Keine Untersuchungen') +
+        dataListPanel('Beweise', [
+          { t: 'UID', r: r => esc(r.evidence_uid) }, { t: 'Art', r: r => esc(r.kind) },
+          { t: 'Hash', r: r => esc(String(r.hash_sha256).slice(0, 18)) },
+          { t: 'P17', r: r => esc(r.p17_evidence_uid || '–') },
+          { t: 'Integrität', r: r => dataPill(r.integrity) }], evidence, 'Keine Beweise') + '</div>' +
+        dataListPanel('Untersuchungsschritte', [
+          { t: 'Untersuchung', r: r => esc(r.investigation_uid) }, { t: 'Schritt', r: r => esc(r.step) },
+          { t: 'Benutzer', r: r => esc(r.actor) }, { t: 'Zeit', r: r => esc(short(r.created_at)) }],
+          steps, 'Keine Schritte'));
+  };
+
+  VIEWS['connectors-integrations'] = async function () {
+    const actions = can('data.source.manage') ?
+      ['<button class="btn primary small" type="button" data-data="connector-prepare">Connector vorbereiten</button>'] : [];
+    return dataRender('Connectors & Integrations',
+      'Connectoren werden nur vorbereitet. Quoten, Ratenlimits und Berechtigungen bleiben nicht abgefragt.',
+      actions, ['/api/data-security/connectors?limit=200', '/api/data-security/connector-tests?limit=200',
+        '/api/data-security/connector-syncs?limit=200', '/api/data-security/sources?limit=200'],
+      (connectors, tests, syncs, sources) => dataKpis([
+        ['Connectoren', (connectors.items || []).length],
+        ['Verifiziert', (connectors.items || []).filter(c => c.verified).length],
+        ['Tests', (tests.items || []).length], ['Syncs', (syncs.items || []).length],
+        ['Quellen', (sources.items || []).length]]) +
+        dataListPanel('Connectoren', [
+          { t: 'UID', r: r => esc(r.connector_uid) }, { t: 'Art', r: r => esc(r.kind) },
+          { t: 'Anbieter', r: r => esc(r.provider) }, { t: 'Status', r: r => dataPill(r.status) },
+          { t: 'Verifiziert', r: r => dataBool(r.verified) }, { t: 'Aktiv', r: r => dataBool(r.enabled) },
+          { t: 'Test', r: r => can('data.source.manage') ?
+            dataBtn('connector-test', r.connector_uid, 'Test') + ' ' +
+            dataBtn('connector-retry', r.connector_uid, 'Retry') : '–' }], connectors, 'Keine Connectoren') +
+        '<div class="grid two">' + dataListPanel('Tests', [
+          { t: 'Connector', r: r => esc(r.connector_uid) }, { t: 'Ergebnis', r: r => dataPill(r.result) },
+          { t: 'Zeit', r: r => esc(short(r.created_at)) }], tests, 'Keine Tests') +
+        dataListPanel('Syncs', [
+          { t: 'Connector', r: r => esc(r.connector_uid) }, { t: 'Status', r: r => dataPill(r.status) },
+          { t: 'Elemente', r: r => esc(r.items) }, { t: 'Fehler', r: r => esc(r.errors) }],
+          syncs, 'Keine Syncs') + '</div>' + dataNote(connectors, 'note'));
+  };
+
+  VIEWS['data-reports'] = async function () {
+    const action = can('data.export') ?
+      '<button class="btn primary small" type="button" data-data="report-generate">Bericht erstellen</button>' : '';
+    return dataRender('Reports',
+      'Zwölf benannte Berichte als JSON, CSV oder PDF mit Quellen, Zeitraum, Erstellungszeit und Methode.',
+      [action], ['/api/data-security/reports/catalog', '/api/data-security/reports?limit=200'],
+      (catalog, reports) => dataKpis([['Berichtstypen', (catalog.items || []).length],
+        ['Erstellt', (reports.items || []).length]]) +
+        dataListPanel('Katalog', [
+          { t: 'Typ', r: r => esc(r.type) }, { t: 'Beschreibung', r: r => esc(r.description) },
+          { t: 'Formate', r: r => esc((r.formats || []).join(', ')) }], catalog, 'Keine Berichte') +
+        dataListPanel('Verlauf', [
+          { t: 'Typ', r: r => esc(r.report_type) }, { t: 'Format', r: r => esc(r.format) },
+          { t: 'Zeilen', r: r => esc(r.rows) }, { t: 'Bytes', r: r => esc(r.bytes) },
+          { t: 'Zeit', r: r => esc(short(r.created_at)) }], reports, 'Kein Verlauf') +
+        dataNote(catalog, 'note'));
+  };
+
+  VIEWS['data-settings'] = async function () {
+    const actions = [];
+    if (can('data.settings.manage')) {
+      actions.push('<button class="btn primary small" type="button" data-data="settings-save">Einstellungen speichern</button>');
+      actions.push('<button class="btn small" type="button" data-data="retention-create">Retention anlegen</button>');
+    }
+    return dataRender('Settings',
+      'Lokale Grenzwerte, Aufbewahrung und Audit; produktive Response und externe KI bleiben hart deaktiviert.',
+      actions, ['/api/data-security/settings?limit=200', '/api/data-security/retention/policies?limit=200',
+        '/api/data-security/retention/runs?limit=200', '/api/data-security/audit?limit=200'],
+      (settings, policies, runs, audit) => dataKpis([
+        ['Einstellungen', (settings.items || []).length], ['Retention', (policies.items || []).length],
+        ['Läufe', (runs.items || []).length], ['Audit-Ereignisse', (audit.items || []).length],
+        ['Fetch', dataBool(settings.fetch_enabled)], ['Scannen', dataBool(settings.scan_enabled)],
+        ['Produktive Response', dataBool(settings.productive_response_enabled)],
+        ['Externe KI', dataBool(settings.external_ai_enabled)]]) +
+        dataPanel('Einstellungen', '<div class="grid two">' + (settings.items || []).map(r =>
+          '<label class="field"><span>' + esc(r.key) + '</span><input type="number" ' +
+          'data-data-setting="' + esc(r.key) + '" value="' + esc(r.value) + '"' +
+          (r.key.indexOf('data.discovery.fetch_enabled') === 0 ||
+           r.key.indexOf('data.discovery.scan_enabled') === 0 ||
+           r.key.indexOf('data.response.production_enabled') === 0 ||
+           r.key.indexOf('data.ai.external_enabled') === 0 ? ' disabled' : '') +
+          '></label>').join('') +
+          '</div><div class="notice">' + esc(settings.note) + '</div>') +
+        '<div class="grid two">' + dataListPanel('Retention-Richtlinien', [
+          { t: 'Name', r: r => esc(r.name) }, { t: 'Tabelle', r: r => esc(r.table_name) },
+          { t: 'Tage', r: r => esc(r.retention_days) }, { t: 'Status', r: r => dataPill(r.status) },
+          { t: 'Dokumentieren', r: r => can('data.settings.manage') ?
+            dataBtn('retention-run', r.policy_uid, 'Lauf') : '–' }], policies, 'Keine Richtlinien') +
+        dataListPanel('Retention-Läufe', [
+          { t: 'Policy', r: r => esc(r.policy_uid) }, { t: 'Kandidaten', r: r => esc(r.candidates) },
+          { t: 'Gelöscht', r: r => esc(r.deleted) }, { t: 'Status', r: r => dataPill(r.status) }],
+          runs, 'Keine Läufe') + '</div>' +
+        dataListPanel('Audit', [
+          { t: 'Zeit', r: r => esc(short(r.created_at)) }, { t: 'Aktion', r: r => esc(r.action) },
+          { t: 'Benutzer', r: r => esc(r.actor) }, { t: 'Objekt', r: r => esc(r.object_uid) }],
+          audit, 'Keine Audit-Ereignisse'));
+  };
+
+  async function handleDataClick(target) {
+    const act = target.dataset.data;
+    const id = target.dataset.id || '';
+    try {
+      if (act === 'refresh') {
+        if (S.viewRefresh) await S.viewRefresh();
+      } else if (act === 'asset-detail') {
+        const d = await api('/api/data-security/assets/' + encodeURIComponent(id));
+        const safe = { asset: d.asset, description: d.description, location: d.location,
+          system_ref: d.system_ref, findings: d.findings.slice(0, 20),
+          risk: d.risk.slice(0, 10), dlp_events: d.dlp_events.slice(0, 20),
+          iocs: d.iocs.slice(0, 20), controls: d.controls.slice(0, 20),
+          identities: d.identities.slice(0, 20), incidents: d.incidents.slice(0, 20) };
+        openModal('<div class="modal-heading"><div><h2>' + esc(d.asset.name) +
+          '</h2></div><button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+          '<div class="qa-detail"><div class="json-view">' +
+          esc(JSON.stringify(safe, null, 2).slice(0, 14000)) + '</div></div>');
+      } else if (act === 'import-inventory') {
+        dataForm('Lokales Dateninventar importieren', [
+          { id: 'source', label: 'Quelle', value: 'manual' },
+          { id: 'source_ref', label: 'Quellreferenz', value: '/local/inventory.json' },
+          { id: 'document', label: 'JSON-Dokument', type: 'textarea',
+            value: '{"assets":[{"name":"beispiel.csv","classification":"confidential","owner":"Team"}]}' },
+          dataReason()
+        ], async p => {
+          let document;
+          try { document = JSON.parse(p.document); }
+          catch (e) { throw new Error('Ungültiges JSON'); }
+          return api('/api/data-security/inventories', { method: 'POST', body: JSON.stringify({
+            source: p.source, source_ref: p.source_ref, document: document, reason: p.reason }) });
+        });
+      } else if (act === 'create-review') {
+        const assets = await api('/api/data-security/assets?limit=500');
+        if (!assets.items.length) throw new Error('Kein Asset für ein Review vorhanden');
+        dataForm('Klassifizierungsreview anlegen', [
+          { id: 'asset_uid', label: 'Asset', type: 'select', options: dataAssetOptions(assets) },
+          { id: 'finding_uid', label: 'Finding UID (optional)' }, dataReason()
+        ], async p => api('/api/data-security/reviews', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'review-decide') {
+        dataForm('Review-Entscheidung', [
+          { id: 'decision', label: 'Entscheidung', type: 'select', options: [
+            ['confirmed', 'confirmed'], ['corrected', 'corrected'], ['rejected', 'rejected']] },
+          { id: 'corrected_classification', label: 'Korrigierte Klasse', type: 'select', options: [
+            ['', 'keine'], ['public', 'public'], ['internal', 'internal'],
+            ['confidential', 'confidential'], ['restricted', 'restricted'], ['personal', 'personal']] },
+          { id: 'false_positive', label: 'False Positive', type: 'select', options: [
+            ['false', 'nein'], ['true', 'ja']] }, dataReason()
+        ], async p => api('/api/data-security/reviews/' + encodeURIComponent(id) + '/decide', {
+          method: 'POST', body: JSON.stringify({ decision: p.decision,
+            corrected_classification: p.corrected_classification,
+            false_positive: p.false_positive === 'true', reason: p.reason }) }));
+      } else if (act === 'rule-update') {
+        const rules = await api('/api/data-security/classification-rules?limit=500');
+        const rule = (rules.items || []).find(r => r.rule_uid === id) || {};
+        dataForm('Klassifizierungsregel ändern', [
+          { id: 'title', label: 'Titel', value: rule.title || '' },
+          { id: 'classification', label: 'Klasse', type: 'select',
+            value: rule.classification || 'confidential', options: [
+              ['public', 'public'], ['internal', 'internal'], ['confidential', 'confidential'],
+              ['restricted', 'restricted'], ['personal', 'personal']] },
+          { id: 'confidence', label: 'Konfidenz', type: 'number', value: rule.confidence || 60 },
+          { id: 'enabled', label: 'Aktiv', type: 'select', options: [
+            ['true', 'ja'], ['false', 'nein']] }, dataReason()
+        ], async p => api('/api/data-security/classification-rules/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify({ updates: { title: p.title,
+            classification: p.classification, confidence: Number(p.confidence),
+            enabled: p.enabled === 'true' }, reason: p.reason }) }));
+      } else if (act === 'finding-status') {
+        dataForm('Finding entscheiden', [
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['open', 'open'], ['reviewed', 'reviewed'], ['false_positive', 'false_positive'],
+            ['accepted', 'accepted']] }, dataReason()
+        ], async p => api('/api/data-security/findings/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify(p) }));
+      } else if (act === 'dlp-status') {
+        dataForm('DLP-Ereignis bearbeiten', [
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['new', 'new'], ['in_review', 'in_review'], ['closed', 'closed'],
+            ['false_positive', 'false_positive'], ['escalated', 'escalated']] }, dataReason()
+        ], async p => api('/api/data-security/dlp/events/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify(p) }));
+      } else if (act === 'exfil-review') {
+        dataForm('Exfiltrationshinweis prüfen', [
+          { id: 'status', label: 'Prüfstatus', type: 'select', options: [
+            ['unreviewed', 'unreviewed'], ['reviewed', 'reviewed'], ['false_positive', 'false_positive']] },
+          dataReason()
+        ], async p => api('/api/data-security/exfiltration/findings/' + encodeURIComponent(id) + '/review', {
+          method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'insider-review') {
+        dataForm('Insider-Hinweis menschlich prüfen', [
+          { id: 'review_status', label: 'Prüfstatus', type: 'select', options: [
+            ['unreviewed', 'unreviewed'], ['in_review', 'in_review'], ['reviewed', 'reviewed'],
+            ['false_positive', 'false_positive']] },
+          { id: 'review_note', label: 'Kontextnotiz', type: 'textarea' }, dataReason()
+        ], async p => api('/api/data-security/insider/indicators/' + encodeURIComponent(id) + '/review', {
+          method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'policy-create') {
+        dataForm('DLP-Policy anlegen', [
+          { id: 'policy_id', label: 'Policy-ID', value: 'P24-DLP-100' },
+          { id: 'title', label: 'Titel' },
+          { id: 'classification', label: 'Klasse', type: 'select', options: [
+            ['internal', 'internal'], ['confidential', 'confidential'],
+            ['restricted', 'restricted'], ['personal', 'personal']] },
+          { id: 'channels', label: 'Kanäle (kommagetrennt)', value: 'email,web' },
+          { id: 'destination_categories', label: 'Zielkategorien (kommagetrennt)', value: 'external,unknown' },
+          { id: 'condition', label: 'Bedingung JSON', type: 'textarea', value: '{"min_classification_rank":2}' },
+          { id: 'action', label: 'Aktion', type: 'select', options: [
+            ['alert', 'alert'], ['review', 'review'], ['log', 'log']] },
+          { id: 'severity', label: 'Schwere', type: 'select', options: [
+            ['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['critical', 'critical']] },
+          dataReason()
+        ], async p => api('/api/data-security/dlp/policies', { method: 'POST', body: JSON.stringify({
+          policy_id: p.policy_id, title: p.title, classification: p.classification,
+          channels: p.channels.split(',').map(x => x.trim()).filter(Boolean),
+          destination_categories: p.destination_categories.split(',').map(x => x.trim()).filter(Boolean),
+          condition: JSON.parse(p.condition), action: p.action, severity: p.severity, reason: p.reason }) }));
+      } else if (act === 'policy-update') {
+        dataForm('DLP-Policy ändern', [
+          { id: 'severity', label: 'Schwere', type: 'select', options: [
+            ['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['critical', 'critical']] },
+          { id: 'priority', label: 'Priorität', type: 'number', value: 100 },
+          { id: 'enabled', label: 'Aktiv', type: 'select', options: [['true', 'ja'], ['false', 'nein']] },
+          dataReason()
+        ], async p => api('/api/data-security/dlp/policies/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify({ updates: { severity: p.severity,
+            priority: Number(p.priority), enabled: p.enabled === 'true' }, reason: p.reason }) }));
+      } else if (act === 'exception-create') {
+        const policies = await api('/api/data-security/dlp/policies?limit=500');
+        const assets = await api('/api/data-security/assets?limit=500');
+        dataForm('Policy-Ausnahme anlegen', [
+          { id: 'policy_id', label: 'Policy', type: 'select', options: dataPolicyOptions(policies) },
+          { id: 'asset_uid', label: 'Asset', type: 'select', options: dataAssetOptions(assets) },
+          { id: 'user_ref', label: 'Benutzer (optional)' }, { id: 'expires_at', label: 'Ablauf (optional)' },
+          dataReason()
+        ], async p => api('/api/data-security/dlp/exceptions', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'exception-decide') {
+        dataForm('Ausnahme beenden', [
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['active', 'active'], ['expired', 'expired'], ['revoked', 'revoked']] }, dataReason()
+        ], async p => api('/api/data-security/dlp/exceptions/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify(p) }));
+      } else if (act === 'connector-prepare') {
+        dataForm('Connector unverifiziert vorbereiten', [
+          { id: 'kind', label: 'Art', type: 'select', options: [
+            ['endpoint', 'endpoint'], ['filesystem', 'filesystem'], ['email', 'email'],
+            ['cloud_storage', 'cloud_storage'], ['database', 'database'], ['web', 'web'],
+            ['network', 'network']] },
+          { id: 'provider', label: 'Anbieter' }, { id: 'account_ref', label: 'Referenz' },
+          { id: 'auth_mode', label: 'Auth-Modus', value: 'unbekannt' },
+          { id: 'credential_ref', label: 'Credential-Referenz (wird nur fingerprinted)', type: 'password' },
+          { id: 'endpoint_hint', label: 'Endpunkt-Hinweis (optional)' }, dataReason()
+        ], async p => api('/api/data-security/connectors', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'connector-test' || act === 'connector-retry') {
+        const suffix = act === 'connector-test' ? '/test' : '/retry';
+        dataForm(act === 'connector-test' ? 'Lokalen Test dokumentieren' : 'Retry dokumentieren', [
+          dataReason()
+        ], async p => api('/api/data-security/connectors/' + encodeURIComponent(id) + suffix, {
+          method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'investigation-create') {
+        dataForm('Untersuchung anlegen', [
+          { id: 'title', label: 'Titel' }, { id: 'asset_uid', label: 'Asset UID (optional)' },
+          { id: 'dlp_event_uid', label: 'DLP-Ereignis UID (optional)' },
+          { id: 'user_ref', label: 'Benutzer (optional)' }, dataReason()
+        ], async p => api('/api/data-security/investigations', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'investigation-update') {
+        dataForm('Untersuchung aktualisieren', [
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['open', 'open'], ['in_progress', 'in_progress'], ['closed', 'closed']] },
+          { id: 'summary', label: 'Zusammenfassung', type: 'textarea' },
+          { id: 'note', label: 'Notiz', type: 'textarea' }, dataReason()
+        ], async p => api('/api/data-security/investigations/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify(p) }));
+      } else if (act === 'evidence-acquire') {
+        const investigations = await api('/api/data-security/investigations?limit=500');
+        const dlp = await api('/api/data-security/dlp/events?limit=500');
+        if (!investigations.items.length) throw new Error('Keine Untersuchung vorhanden');
+        dataForm('Metadaten-Beweis sichern', [
+          { id: 'investigation_uid', label: 'Untersuchung', type: 'select',
+            options: (investigations.items || []).map(r => [r.investigation_uid, String(r.title).slice(0, 90)]) },
+          { id: 'dlp_event_uid', label: 'DLP-Ereignis', type: 'select',
+            options: [['', 'keines']].concat((dlp.items || []).map(r => [r.event_uid,
+              String(r.policy_id + ' / ' + r.channel).slice(0, 90)])) },
+          { id: 'kind', label: 'Beweisart', type: 'select', options: [
+            ['metadata', 'metadata'], ['indicator', 'indicator'], ['risk', 'risk'],
+            ['decision', 'decision'], ['link', 'link']] },
+          { id: 'p17_case_uid', label: 'P17-Fall UID (optional)' }, dataReason()
+        ], async p => api('/api/data-security/evidence', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'response-create') {
+        const assets = await api('/api/data-security/assets?limit=500');
+        const dlp = await api('/api/data-security/dlp/events?limit=500');
+        dataForm('Dry-Run Response vorbereiten', [
+          { id: 'asset_uid', label: 'Asset', type: 'select', options: [['', 'optional']].concat(dataAssetOptions(assets)) },
+          { id: 'dlp_event_uid', label: 'DLP-Ereignis', type: 'select', options: [['', 'optional']].concat(
+            (dlp.items || []).map(r => [r.event_uid, String(r.policy_id + ' / ' + r.channel).slice(0, 90)])) },
+          { id: 'kind', label: 'Aktion', type: 'select', options: [
+            ['quarantine_recommendation', 'quarantine_recommendation'], ['access_review', 'access_review'],
+            ['owner_notification', 'owner_notification'], ['dlp_policy_tuning', 'dlp_policy_tuning'],
+            ['manual_hold_recommendation', 'manual_hold_recommendation']] },
+          { id: 'target', label: 'Ziel (redigiert)' }, dataReason()
+        ], async p => api('/api/data-security/response-actions', { method: 'POST', body: JSON.stringify({
+          asset_uid: p.asset_uid, dlp_event_uid: p.dlp_event_uid, kind: p.kind, target: p.target,
+          dry_run: true, reason: p.reason }) }));
+      } else if (act === 'response-approve') {
+        dataForm('Freigabe dokumentieren', [dataReason()], async p =>
+          api('/api/data-security/response-actions/' + encodeURIComponent(id) + '/approve', {
+            method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'ai-analysis') {
+        const assets = await api('/api/data-security/assets?limit=500');
+        if (!assets.items.length) throw new Error('Kein Asset für eine Analyse vorhanden');
+        dataForm('Lokale Data-Security-Empfehlung', [
+          { id: 'asset_uid', label: 'Asset', type: 'select', options: dataAssetOptions(assets) },
+          { id: 'question', label: 'Frage', type: 'textarea', value: 'Welche Risiken sind priorisiert?' },
+          dataReason()
+        ], async p => api('/api/data-security/ai-analyses', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'report-generate') {
+        dataForm('Bericht erstellen', [
+          { id: 'report_type', label: 'Typ', type: 'select', options: DATA_REPORT_TYPES.map(x => [x, x]) },
+          { id: 'format', label: 'Format', type: 'select', options: [
+            ['pdf', 'PDF'], ['csv', 'CSV'], ['json', 'JSON']] },
+          { id: 'period_from', label: 'Zeitraum von' }, { id: 'period_to', label: 'Zeitraum bis' },
+          dataReason()
+        ], async p => dataDownload('/api/data-security/reports/generate', p,
+          'PHASE24-' + p.report_type + '.' + p.format));
+      } else if (act === 'settings-save') {
+        const updates = {};
+        $$('[data-data-setting]').forEach(input => {
+          if (!input.disabled) updates[input.dataset.dataSetting] = Number(input.value);
+        });
+        dataForm('Einstellungen speichern', [dataReason()], async p => api('/api/data-security/settings', {
+          method: 'POST', body: JSON.stringify({ updates: updates, reason: p.reason }) }));
+      } else if (act === 'retention-create') {
+        dataForm('Aufbewahrungsrichtlinie anlegen', [
+          { id: 'name', label: 'Name', value: 'DLP-Ereignisse' },
+          { id: 'table_name', label: 'Tabelle', type: 'select', options: [
+            ['p24_dlp_events', 'p24_dlp_events'], ['p24_findings', 'p24_findings'],
+            ['p24_access_events', 'p24_access_events'], ['p24_transfer_events', 'p24_transfer_events'],
+            ['p24_insider_indicators', 'p24_insider_indicators']] },
+          { id: 'retention_days', label: 'Tage', type: 'number', value: 365 }, dataReason()
+        ], async p => api('/api/data-security/retention/policies', { method: 'POST', body: JSON.stringify({
+          name: p.name, table_name: p.table_name, retention_days: Number(p.retention_days),
+          reason: p.reason }) }));
+      } else if (act === 'retention-run') {
+        dataForm('Aufbewahrung dokumentieren', [dataReason()], async p =>
+          api('/api/data-security/retention/runs/' + encodeURIComponent(id) + '/run', {
+            method: 'POST', body: JSON.stringify(p) }));
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  document.addEventListener('click', async e => {
+    const target = e.target.closest('[data-data]');
+    if (!target) return;
+    e.preventDefault();
+    await handleDataClick(target);
+  });
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'data-security-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#data-security-form [data-data-field]').forEach(field => {
+      payload[field.dataset.dataField] = field.value.trim();
+    });
+    const fn = S.dataSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.dataSubmit = null;
+      toast('Data-Security-Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { toast(err.message, 'err'); }
   });

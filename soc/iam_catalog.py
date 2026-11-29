@@ -183,6 +183,20 @@ PERMISSIONS: dict[str, str] = {
     "cloud.ti.import": "lokale STIX-Bundles als untrusted Daten importieren",
     "cloud.ai.analyze": "lokale Cloud-KI-Empfehlung anfordern",
     "cloud.report.generate": "benannte Cloud-Berichte als JSON/CSV/PDF erstellen",
+    "data.view": "Data Security & Information Protection ansehen",
+    "data.source.manage": "lokale Datenquellen und Connector-Vorbereitung verwalten",
+    "data.inventory.import": "lokale Dateninventare als untrusted Daten importieren",
+    "data.discovery.manage": "kontrollierte lokale Data Discovery ausführen",
+    "data.classification.manage": "Klassifizierungen, Regeln und Reviews verwalten",
+    "data.dlp.manage": "DLP-Policies, Testmodus und Ausnahmen verwalten",
+    "data.event.manage": "DLP-, Zugriffs- und Transferereignisse bearbeiten",
+    "data.response.manage": "Datenschutz-Response-Dry-Runs vorbereiten",
+    "data.response.approve": "kritische Datenschutz-Response-Aktionen freigeben",
+    "data.investigation.manage": "Datenschutz-Untersuchungen und Belege führen",
+    "data.evidence.manage": "Datenschutz-Beweise sichern und integritätsprüfen",
+    "data.ai.analyze": "lokale Data-Security-KI-Empfehlung anfordern",
+    "data.export": "Data-Security-Berichte erstellen",
+    "data.settings.manage": "Data-Security-Grenzwerte und Retention verwalten",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -272,6 +286,14 @@ _CLOUD_ANALYST = _CLOUD_VIEW | {"cloud.inventory.import", "cloud.analyze", "clou
 _CLOUD_RESPONDER = _CLOUD_ANALYST | {"cloud.response.manage"}
 _CLOUD_ADMIN = _CLOUD_RESPONDER | {"cloud.connector.prepare", "cloud.connector.manage",
                                    "cloud.response.approve", "cloud.settings.manage"}
+_DATA_VIEW = {"data.view"}
+_DATA_ANALYST = _DATA_VIEW | {"data.inventory.import", "data.discovery.manage",
+                              "data.classification.manage", "data.dlp.manage",
+                              "data.event.manage", "data.investigation.manage",
+                              "data.evidence.manage", "data.ai.analyze", "data.export"}
+_DATA_RESPONDER = _DATA_ANALYST | {"data.response.manage"}
+_DATA_ADMIN = _DATA_RESPONDER | {"data.source.manage", "data.response.approve",
+                                 "data.settings.manage"}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
@@ -286,7 +308,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "sla.configure", "notifications.view", "notifications.configure",
         "saved_filters.manage", "incident_categories.manage", "incident_rules.manage",
-    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN |
+    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN |
       {"command_center.manage"},
     "soc_manager": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
@@ -301,14 +323,14 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk_case.create", "risk_case.update", "recommendation.manage",
                        "risk_acceptance.approve"} | _COMPLIANCE_MANAGE | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN,
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN,
     "analyst_l1": {
         "dashboard.view", "events.view", "events.search", "events.ack",
         "alerts.view", "alerts.update", "alerts.assign",
         "incidents.view", "incidents.create", "incidents.update", "incidents.comment",
         "reports.view", "alerts.prioritize", "incidents.tasks", "sla.view",
         "notifications.view", "saved_filters.manage",
-    } | _INTEL_VIEW | _COMPLIANCE_VIEW | _AI_CHAT | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW,
+    } | _INTEL_VIEW | _COMPLIANCE_VIEW | _AI_CHAT | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW | _DATA_VIEW,
     "analyst_l2": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -320,7 +342,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"} | _COMPLIANCE_VIEW | _AI_WRITE |
-      _COMMAND_VIEW | _QUALITY_REVIEW | _RANGE_SIMULATE | _FORENSICS_ANALYST | _ASSETS_MANAGE | _IDENTITY_REVIEW | _EMAIL_ANALYST | _WEB_ANALYST | _CLOUD_ANALYST | {"tasks.assign"},
+      _COMMAND_VIEW | _QUALITY_REVIEW | _RANGE_SIMULATE | _FORENSICS_ANALYST | _ASSETS_MANAGE | _IDENTITY_REVIEW | _EMAIL_ANALYST | _WEB_ANALYST | _CLOUD_ANALYST | _DATA_ANALYST | {"tasks.assign"},
     "analyst_l3": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -334,7 +356,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update",
                        "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_RESPONDER | _CLOUD_RESPONDER,
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_RESPONDER | _CLOUD_RESPONDER | _DATA_RESPONDER,
     "auditor": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
@@ -344,11 +366,11 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "policies.view", "sessions.view", "system.view", "sources.view",
         "sla.view", "notifications.view",
     } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"} | _AI_VIEW | _COMMAND_VIEW |
-      _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | {"quality.report.manage",
+      _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _DATA_VIEW | {"quality.report.manage",
                                                                     "forensics.report.manage", "assets.view", "assets.export",
                                                                     "identity.view", "email.view", "email.export", "web.view", "web.export",
                                                                     "cloud.view", "cloud.export"},
-    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW,
+    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW | _DATA_VIEW,
 }
 
 # Berechtigungen, die nur ein Super Admin vergeben darf.
@@ -371,6 +393,10 @@ CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "cloud.response.manage", "cloud.response.approve", "cloud.settings.manage",
     "cloud.cspm.manage", "cloud.remediation.manage", "cloud.investigation.manage",
     "cloud.ti.import", "cloud.ai.analyze", "cloud.report.generate",
+    "data.source.manage", "data.inventory.import", "data.discovery.manage",
+    "data.classification.manage", "data.dlp.manage", "data.event.manage",
+    "data.response.manage", "data.response.approve", "data.investigation.manage",
+    "data.evidence.manage", "data.ai.analyze", "data.settings.manage",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

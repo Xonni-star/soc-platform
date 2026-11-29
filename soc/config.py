@@ -182,6 +182,24 @@ CLOUD_ACTIVE_SCAN_ENABLED = False
 CLOUD_PRODUCTIVE_RESPONSE_ENABLED = False
 CLOUD_PROVIDERS = ("aws", "azure", "gcp")
 
+# Phase 24: Data Security / DLP. Auch hier sind Importe ausschließlich lokale,
+# nicht vertrauenswürdige Dokumente. Es gibt keinen Fetch, kein aktives Scannen,
+# keine Inhaltsüberwachung und keine produktive Blockierung.
+DATA_MAX_DOC_BYTES = int(os.getenv("SOC_DATA_MAX_DOC_BYTES", "524288"))
+DATA_MAX_ASSETS = int(os.getenv("SOC_DATA_MAX_ASSETS", "1000"))
+DATA_MAX_ACCESS_EVENTS = int(os.getenv("SOC_DATA_MAX_ACCESS_EVENTS", "2000"))
+DATA_MAX_TRANSFER_EVENTS = int(os.getenv("SOC_DATA_MAX_TRANSFER_EVENTS", "2000"))
+DATA_MAX_FINDINGS = int(os.getenv("SOC_DATA_MAX_FINDINGS", "2000"))
+DATA_MAX_REPORT_ROWS = int(os.getenv("SOC_DATA_REPORT_MAX_ROWS", "5000"))
+DATA_MAX_INLINE_CHARS = int(os.getenv("SOC_DATA_INLINE_CHARS", "512"))
+DATA_RISK_HIGH = int(os.getenv("SOC_DATA_RISK_HIGH", "70"))
+DATA_REQUIRED_APPROVALS = 2
+DATA_DISCOVERY_FETCH_ENABLED = False
+DATA_DISCOVERY_SCAN_ENABLED = False
+DATA_RESPONSE_PRODUCTION_ENABLED = False
+DATA_AI_EXTERNAL_ENABLED = False
+DATA_CONNECTOR_KINDS = ("endpoint", "filesystem", "email", "cloud_storage", "database", "web", "network")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

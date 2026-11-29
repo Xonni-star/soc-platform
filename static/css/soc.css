@@ -452,3 +452,10 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .pill.pending_approval{color:#ffb454;border-color:rgba(255,180,84,.45)}
 .pill.approved_manual,.pill.encrypted,.pill.closed{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
 [data-cloud-setting]{max-width:210px}
+
+/* P24 – Data Security, DLP & Information Protection */
+.pill.prepared_unverified,.pill.pending_approval,.pill.unreviewed{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.approved_manual,.pill.reviewed,.pill.verified_local{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+.pill.critical,.pill.high{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+[data-data-setting]{max-width:210px}
+[data-data-setting]:disabled{opacity:.65;cursor:not-allowed}

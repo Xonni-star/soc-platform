@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
 
 
 SCHEMA = r"""
@@ -3820,6 +3820,364 @@ CREATE TABLE IF NOT EXISTS p22_reports (
 CREATE INDEX IF NOT EXISTS idx_p22_reports_type ON p22_reports(report_type, id DESC);
 """
 
+# P24: additiv zu Schema 23. Keine vorhandene Tabelle wird verändert.
+SCHEMA24 = r"""
+CREATE TABLE IF NOT EXISTS p24_settings (
+  key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL, updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS p24_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  object_uid TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system', detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p24_audit_object ON p24_audit_events(object_uid, id DESC);
+
+CREATE TABLE IF NOT EXISTS p24_sources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_uid TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT 'unbekannt',
+  kind TEXT NOT NULL DEFAULT 'lokales Inventar', location TEXT NOT NULL DEFAULT 'unbekannt',
+  owner TEXT NOT NULL DEFAULT 'unbekannt', scope TEXT NOT NULL DEFAULT 'unbekannt',
+  connector_uid TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  connection_status TEXT NOT NULL DEFAULT 'not_connected',
+  classification TEXT NOT NULL DEFAULT 'unbekannt', purpose TEXT NOT NULL DEFAULT 'unbekannt',
+  verified INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_owners (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_uid TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT 'unbekannt',
+  organization TEXT NOT NULL DEFAULT 'unbekannt', role TEXT NOT NULL DEFAULT 'unbekannt',
+  contact_ref TEXT NOT NULL DEFAULT '', responsibility TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_assets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_uid TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT 'unbekannt',
+  description TEXT NOT NULL DEFAULT '', source_uid TEXT NOT NULL DEFAULT '',
+  source_type TEXT NOT NULL DEFAULT 'unbekannt', location TEXT NOT NULL DEFAULT 'unbekannt',
+  system_ref TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT 'unbekannt',
+  owner_uid TEXT NOT NULL DEFAULT '', organization TEXT NOT NULL DEFAULT 'unbekannt',
+  classification TEXT NOT NULL DEFAULT 'unbekannt',
+  criticality TEXT NOT NULL DEFAULT 'unbekannt', purpose TEXT NOT NULL DEFAULT 'unbekannt',
+  access_control TEXT NOT NULL DEFAULT 'unbekannt', encryption TEXT NOT NULL DEFAULT 'unbekannt',
+  public_access INTEGER NOT NULL DEFAULT 0, size_bytes INTEGER NOT NULL DEFAULT 0,
+  attributes TEXT NOT NULL DEFAULT '{}', tags TEXT NOT NULL DEFAULT '[]',
+  data_types TEXT NOT NULL DEFAULT '[]', risk_score INTEGER NOT NULL DEFAULT 0,
+  risk_level TEXT NOT NULL DEFAULT 'unbekannt', status TEXT NOT NULL DEFAULT 'discovered',
+  last_detected TEXT NOT NULL DEFAULT '', last_changed TEXT NOT NULL DEFAULT '',
+  inventory_uid TEXT NOT NULL DEFAULT '', verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p24_assets_class ON p24_assets(classification, risk_level);
+CREATE INDEX IF NOT EXISTS idx_p24_assets_source ON p24_assets(source_uid, id DESC);
+CREATE TABLE IF NOT EXISTS p24_classifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  classification_uid TEXT NOT NULL UNIQUE, code TEXT NOT NULL UNIQUE,
+  label TEXT NOT NULL DEFAULT '', rank INTEGER NOT NULL DEFAULT 0,
+  custom INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 1,
+  description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_classification_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_uid TEXT NOT NULL UNIQUE, rule_id TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1,
+  title TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT 'rule', pattern TEXT NOT NULL DEFAULT '',
+  classification TEXT NOT NULL DEFAULT 'confidential', confidence INTEGER NOT NULL DEFAULT 60,
+  enabled INTEGER NOT NULL DEFAULT 1, created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  UNIQUE(rule_id, version)
+);
+CREATE TABLE IF NOT EXISTS p24_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  review_uid TEXT NOT NULL UNIQUE, finding_uid TEXT NOT NULL DEFAULT '',
+  asset_uid TEXT NOT NULL DEFAULT '', decision TEXT NOT NULL DEFAULT 'pending',
+  corrected_classification TEXT NOT NULL DEFAULT '', false_positive INTEGER NOT NULL DEFAULT 0,
+  exception_reason TEXT NOT NULL DEFAULT '', reviewer TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  finding_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '', data_type TEXT NOT NULL DEFAULT '',
+  classification TEXT NOT NULL DEFAULT 'unbekannt', method TEXT NOT NULL DEFAULT 'rule',
+  rule_id TEXT NOT NULL DEFAULT '', rule_version INTEGER NOT NULL DEFAULT 1,
+  confidence INTEGER NOT NULL DEFAULT 0, evidence TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'open', false_positive INTEGER NOT NULL DEFAULT 0,
+  reviewed_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p24_findings_status ON p24_findings(status, classification);
+CREATE TABLE IF NOT EXISTS p24_discovery_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE, source_uid TEXT NOT NULL DEFAULT '',
+  asset_uid TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'unbekannt',
+  detail TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new',
+  actor TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_dlp_policies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  policy_uid TEXT NOT NULL UNIQUE, policy_id TEXT NOT NULL UNIQUE,
+  version INTEGER NOT NULL DEFAULT 1, title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '', classification TEXT NOT NULL DEFAULT 'confidential',
+  channels TEXT NOT NULL DEFAULT '[]', destination_categories TEXT NOT NULL DEFAULT '[]',
+  condition TEXT NOT NULL DEFAULT '{}', action TEXT NOT NULL DEFAULT 'alert',
+  severity TEXT NOT NULL DEFAULT 'medium', priority INTEGER NOT NULL DEFAULT 100,
+  enabled INTEGER NOT NULL DEFAULT 1, mode TEXT NOT NULL DEFAULT 'test',
+  owner TEXT NOT NULL DEFAULT 'unbekannt', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_policy_versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  policy_id TEXT NOT NULL, version INTEGER NOT NULL, snapshot TEXT NOT NULL DEFAULT '{}',
+  changed_by TEXT NOT NULL DEFAULT 'system', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL, UNIQUE(policy_id, version)
+);
+CREATE TABLE IF NOT EXISTS p24_policy_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  policy_id TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system', detail TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_policy_exceptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  exception_uid TEXT NOT NULL UNIQUE, policy_id TEXT NOT NULL DEFAULT '',
+  asset_uid TEXT NOT NULL DEFAULT '', user_ref TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT 'unbekannt',
+  expires_at TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_access_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  source_uid TEXT NOT NULL DEFAULT '', user_ref TEXT NOT NULL DEFAULT 'unbekannt',
+  service_account INTEGER NOT NULL DEFAULT 0, method TEXT NOT NULL DEFAULT 'unbekannt',
+  ts TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT 'unbekannt',
+  permission_status TEXT NOT NULL DEFAULT 'unbekannt', bytes INTEGER NOT NULL DEFAULT 0,
+  origin TEXT NOT NULL DEFAULT 'unbekannt', classification TEXT NOT NULL DEFAULT 'unbekannt',
+  correlation_id TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p24_access_user ON p24_access_events(user_ref, ts);
+CREATE TABLE IF NOT EXISTS p24_transfer_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  source_uid TEXT NOT NULL DEFAULT '', user_ref TEXT NOT NULL DEFAULT 'unbekannt',
+  channel TEXT NOT NULL DEFAULT 'unbekannt', destination TEXT NOT NULL DEFAULT 'unbekannt',
+  destination_category TEXT NOT NULL DEFAULT 'unbekannt', ts TEXT NOT NULL DEFAULT '',
+  bytes INTEGER NOT NULL DEFAULT 0, classification TEXT NOT NULL DEFAULT 'unbekannt',
+  correlation_id TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p24_transfer_user ON p24_transfer_events(user_ref, ts);
+CREATE TABLE IF NOT EXISTS p24_file_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  user_ref TEXT NOT NULL DEFAULT 'unbekannt', action TEXT NOT NULL DEFAULT 'unbekannt',
+  path_redacted TEXT NOT NULL DEFAULT '', ts TEXT NOT NULL DEFAULT '',
+  bytes INTEGER NOT NULL DEFAULT 0, device_ref TEXT NOT NULL DEFAULT 'unbekannt',
+  classification TEXT NOT NULL DEFAULT 'unbekannt', source_uid TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_db_servers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  server_uid TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT 'unbekannt',
+  host_ref TEXT NOT NULL DEFAULT '', db_type TEXT NOT NULL DEFAULT 'unbekannt',
+  environment TEXT NOT NULL DEFAULT 'unbekannt', owner TEXT NOT NULL DEFAULT 'unbekannt',
+  criticality TEXT NOT NULL DEFAULT 'unbekannt', encryption TEXT NOT NULL DEFAULT 'unbekannt',
+  backup_status TEXT NOT NULL DEFAULT 'unbekannt', source_uid TEXT NOT NULL DEFAULT '',
+  verified INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_db_activities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE, server_uid TEXT NOT NULL DEFAULT '',
+  database_name TEXT NOT NULL DEFAULT '', schema_name TEXT NOT NULL DEFAULT '',
+  table_name TEXT NOT NULL DEFAULT '', user_ref TEXT NOT NULL DEFAULT 'unbekannt',
+  action TEXT NOT NULL DEFAULT 'unbekannt', rows INTEGER NOT NULL DEFAULT 0,
+  ts TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT 'unbekannt',
+  source_uid TEXT NOT NULL DEFAULT '', classification TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_behavior_baselines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  baseline_uid TEXT NOT NULL UNIQUE, user_ref TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL DEFAULT '', avg_bytes REAL NOT NULL DEFAULT 0,
+  avg_count REAL NOT NULL DEFAULT 0, sample_size INTEGER NOT NULL DEFAULT 0,
+  window TEXT NOT NULL DEFAULT '', computed_at TEXT NOT NULL,
+  UNIQUE(user_ref, channel)
+);
+CREATE TABLE IF NOT EXISTS p24_dlp_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE, policy_id TEXT NOT NULL DEFAULT '',
+  policy_version INTEGER NOT NULL DEFAULT 1, rule_id TEXT NOT NULL DEFAULT '',
+  asset_uid TEXT NOT NULL DEFAULT '', user_ref TEXT NOT NULL DEFAULT 'unbekannt',
+  classification TEXT NOT NULL DEFAULT 'unbekannt', data_type TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL DEFAULT 'unbekannt', destination TEXT NOT NULL DEFAULT 'unbekannt',
+  ts TEXT NOT NULL DEFAULT '', bytes INTEGER NOT NULL DEFAULT 0,
+  severity TEXT NOT NULL DEFAULT 'medium', confidence INTEGER NOT NULL DEFAULT 0,
+  action TEXT NOT NULL DEFAULT 'alert', status TEXT NOT NULL DEFAULT 'new',
+  correlation_id TEXT NOT NULL DEFAULT '', evidence_ref TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p24_dlp_status ON p24_dlp_events(status, severity);
+CREATE INDEX IF NOT EXISTS idx_p24_dlp_policy ON p24_dlp_events(policy_id, id DESC);
+CREATE TABLE IF NOT EXISTS p24_exfiltration_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  finding_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  user_ref TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '',
+  score INTEGER NOT NULL DEFAULT 0, level TEXT NOT NULL DEFAULT 'low',
+  baseline TEXT NOT NULL DEFAULT '{}', explanation TEXT NOT NULL DEFAULT '',
+  evidence_ref TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
+  review_status TEXT NOT NULL DEFAULT 'unreviewed', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_insider_indicators (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  indicator_uid TEXT NOT NULL UNIQUE, user_ref TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT '', score INTEGER NOT NULL DEFAULT 0,
+  level TEXT NOT NULL DEFAULT 'low', rationale TEXT NOT NULL DEFAULT '',
+  role_context TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new',
+  review_status TEXT NOT NULL DEFAULT 'unreviewed', reviewer TEXT NOT NULL DEFAULT '',
+  review_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_risk_assessments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  assessment_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  score INTEGER NOT NULL DEFAULT 0, level TEXT NOT NULL DEFAULT 'low',
+  factors TEXT NOT NULL DEFAULT '[]', method TEXT NOT NULL DEFAULT 'p24_local_factors',
+  p11_link TEXT NOT NULL DEFAULT 'kein Treffer', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_event_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE, dlp_event_uid TEXT NOT NULL DEFAULT '',
+  event_uid TEXT NOT NULL DEFAULT '', event_id INTEGER, alerts TEXT NOT NULL DEFAULT '[]',
+  incident_id INTEGER, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_incident_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  dlp_event_uid TEXT NOT NULL DEFAULT '', incident_id INTEGER NOT NULL,
+  source TEXT NOT NULL DEFAULT 'p24_event', created_at TEXT NOT NULL,
+  UNIQUE(dlp_event_uid, incident_id)
+);
+CREATE TABLE IF NOT EXISTS p24_ioc_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  ioc_id INTEGER, indicator TEXT NOT NULL DEFAULT '', indicator_type TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'P7', confidence INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_compliance_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  control_id TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'P12',
+  status TEXT NOT NULL DEFAULT 'unbekannt', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_identity_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  user_ref TEXT NOT NULL DEFAULT '', identity_uid TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'unbekannt', risk_level TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'P19', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_investigations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  investigation_uid TEXT NOT NULL UNIQUE, title TEXT NOT NULL DEFAULT '',
+  incident_id INTEGER, asset_uid TEXT NOT NULL DEFAULT '', user_ref TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open', summary TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT 'unbekannt', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_investigation_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  investigation_uid TEXT NOT NULL DEFAULT '', step TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_evidence (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  evidence_uid TEXT NOT NULL UNIQUE, investigation_uid TEXT NOT NULL DEFAULT '',
+  dlp_event_uid TEXT NOT NULL DEFAULT '', asset_uid TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'metadata', hash_sha256 TEXT NOT NULL DEFAULT '',
+  metadata TEXT NOT NULL DEFAULT '{}', p17_case_uid TEXT NOT NULL DEFAULT '',
+  p17_evidence_uid TEXT NOT NULL DEFAULT '', acquired_by TEXT NOT NULL DEFAULT 'system',
+  acquired_at TEXT NOT NULL, integrity TEXT NOT NULL DEFAULT 'verified_local',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_connectors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  connector_uid TEXT NOT NULL UNIQUE, kind TEXT NOT NULL DEFAULT 'unbekannt',
+  provider TEXT NOT NULL DEFAULT 'unbekannt', endpoint TEXT NOT NULL DEFAULT '[REDACTED]',
+  credential_ref TEXT NOT NULL DEFAULT '', credential_fingerprint TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'prepared_unverified', enabled INTEGER NOT NULL DEFAULT 0,
+  verified INTEGER NOT NULL DEFAULT 0, health TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  quota_status TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  rate_limit_status TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  permission_status TEXT NOT NULL DEFAULT 'unbekannt', last_test TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_connector_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  test_uid TEXT NOT NULL UNIQUE, connector_uid TEXT NOT NULL DEFAULT '',
+  result TEXT NOT NULL DEFAULT 'prepared_unverified', detail TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_connector_syncs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sync_uid TEXT NOT NULL UNIQUE, connector_uid TEXT NOT NULL DEFAULT '',
+  items INTEGER NOT NULL DEFAULT 0, errors INTEGER NOT NULL DEFAULT 0,
+  retries INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  detail TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_response_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  dlp_event_uid TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '',
+  target TEXT NOT NULL DEFAULT '', dry_run INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'pending_approval', requester TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action_uid TEXT NOT NULL DEFAULT '', approver TEXT NOT NULL DEFAULT '',
+  actor_id INTEGER, decision TEXT NOT NULL DEFAULT 'approved', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL, UNIQUE(action_uid, approver)
+);
+CREATE TABLE IF NOT EXISTS p24_ai_analyses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  analysis_uid TEXT NOT NULL UNIQUE, asset_uid TEXT NOT NULL DEFAULT '',
+  question TEXT NOT NULL DEFAULT '', answer TEXT NOT NULL DEFAULT '',
+  citations TEXT NOT NULL DEFAULT '[]', mode TEXT NOT NULL DEFAULT 'local_deterministic',
+  provider_status TEXT NOT NULL DEFAULT 'no_external_provider',
+  injection_flags TEXT NOT NULL DEFAULT '[]', actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_retention_policies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  policy_uid TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '',
+  table_name TEXT NOT NULL DEFAULT '', retention_days INTEGER NOT NULL DEFAULT 365,
+  owner TEXT NOT NULL DEFAULT 'unbekannt', status TEXT NOT NULL DEFAULT 'active',
+  reason TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_retention_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_uid TEXT NOT NULL UNIQUE, policy_uid TEXT NOT NULL DEFAULT '',
+  candidates INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'documented', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p24_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_uid TEXT NOT NULL UNIQUE, report_type TEXT NOT NULL DEFAULT '',
+  format TEXT NOT NULL DEFAULT '', period_from TEXT NOT NULL DEFAULT '',
+  period_to TEXT NOT NULL DEFAULT '', method TEXT NOT NULL DEFAULT '',
+  sources TEXT NOT NULL DEFAULT '[]', rows INTEGER NOT NULL DEFAULT 0,
+  bytes INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p24_reports_type ON p24_reports(report_type, id DESC);
+"""
+
 
 def init_db():
     with session(write=True) as con:
@@ -3838,6 +4196,7 @@ def init_db():
         con.executescript(SCHEMA21)
         con.executescript(SCHEMA22)
         con.executescript(SCHEMA23)
+        con.executescript(SCHEMA24)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -3960,6 +4319,67 @@ def init_db():
         _seed_email(con)
         _seed_web(con)
         _seed_cloud(con)
+        _seed_data_security(con)
+
+
+def _seed_data_security(con):
+    """P24-Defaults: keine Live-Verbindung, keine produktive Response, keine KI-Externe."""
+    from . import config, data_security
+    ts = now()
+    settings = (
+        ("data.spec.max_bytes", str(config.DATA_MAX_DOC_BYTES)),
+        ("data.assets.max", str(config.DATA_MAX_ASSETS)),
+        ("data.access.max", str(config.DATA_MAX_ACCESS_EVENTS)),
+        ("data.transfers.max", str(config.DATA_MAX_TRANSFER_EVENTS)),
+        ("data.findings.max", str(config.DATA_MAX_FINDINGS)),
+        ("data.risk.high", str(config.DATA_RISK_HIGH)),
+        ("data.report.max_rows", str(config.DATA_MAX_REPORT_ROWS)),
+        ("data.inline.max_chars", str(config.DATA_MAX_INLINE_CHARS)),
+        ("data.discovery.fetch_enabled", "0"),
+        ("data.discovery.scan_enabled", "0"),
+        ("data.response.production_enabled", "0"),
+        ("data.ai.external_enabled", "0"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p24_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
+    for code, label, rank in data_security.CLASSIFICATIONS:
+        con.execute(
+            "INSERT OR IGNORE INTO p24_classifications(classification_uid,code,label,rank,custom,"
+            "enabled,description,created_at) VALUES(?,?,?,?,?,?,?,?)",
+            ("PHASE24-CLS-" + code.upper(), code, label, rank, 0, 1,
+             "Standardklassifizierung des SOC", ts))
+    for rule in data_security.CLASSIFICATION_RULES:
+        con.execute(
+            "INSERT OR IGNORE INTO p24_classification_rules(rule_uid,rule_id,version,title,category,"
+            "method,pattern,classification,confidence,enabled,created_by,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("PHASE24-CLSRULE-" + rule["rule_id"], rule["rule_id"], 1, rule["title"],
+             rule["category"], rule["method"], rule["pattern"], rule["classification"],
+             rule["confidence"], 1, "system", ts, ts))
+    for policy in data_security.DLP_POLICIES:
+        con.execute(
+            "INSERT OR IGNORE INTO p24_dlp_policies(policy_uid,policy_id,version,title,description,"
+            "classification,channels,destination_categories,condition,action,severity,priority,enabled,"
+            "mode,owner,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("PHASE24-POL-" + policy["policy_id"], policy["policy_id"], 1, policy["title"],
+             policy["description"], policy["classification"],
+             json.dumps(policy["channels"]), json.dumps(policy["destination_categories"]),
+             json.dumps(policy["condition"], ensure_ascii=False, sort_keys=True),
+             policy["action"], policy["severity"], policy["priority"], 1, "test", "system",
+             "system", ts, ts))
+        con.execute(
+            "INSERT OR IGNORE INTO p24_policy_versions(policy_id,version,snapshot,changed_by,reason,"
+            "created_at) VALUES(?,?,?,?,?,?)",
+            (policy["policy_id"], 1, json.dumps(policy, ensure_ascii=False, sort_keys=True),
+             "system", "Initiale, nicht produktive Policy", ts))
+    con.execute(
+        "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,"
+        "created_by,created_at,category,threshold,window_seconds,group_by,version,status) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("p24-data-high", "P24 Data Security Risiko",
+         "Regelbasierte Auswertung lokaler Data-Security-Ereignisse aus P24",
+         1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE24"}}',
+         "high", "alert", "T1041", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
 
 
 def _seed_web(con):
