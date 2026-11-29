@@ -296,6 +296,27 @@ PERMISSIONS: dict[str, str] = {
     "gtintel.report.manage": "P31-Berichtsvorlagen verwalten",
     "gtintel.export": "P31-Berichte erstellen und Exporte auditieren",
     "gtintel.ai.analyze": "Lokale deterministische Bedrohungsanalyse anfordern",
+    "archsec.view": "Security Architecture Center ansehen",
+    "archsec.source.manage": "P28-Quellendokumentation verwalten",
+    "archsec.connector.manage": "P28-Connectoren unverifiziert vorbereiten und testen",
+    "archsec.inventory.manage": "Architektur-Inventar und Komponentenbeziehungen pflegen",
+    "archsec.zone.manage": "Trust-Zonen, Grenzen und Grenz Controls dokumentieren",
+    "archsec.boundary.manage": "Trust-Grenzen und Grenzsteuerungen pflegen",
+    "archsec.flow.manage": "Datenflüsse und Flussschritte dokumentieren",
+    "archsec.control.manage": "Controls und P12-Referenzen verwalten",
+    "archsec.decision.manage": "Designentscheidungen und ADR-Optionen pflegen",
+    "archsec.review.manage": "Architektur-Reviews und Feststellungen dokumentieren",
+    "archsec.exception.manage": "Ausnahmen mit Bedingungen und Ablaufdatum verwalten",
+    "archsec.risk.manage": "Architekturrisiken und Behandlungen pflegen",
+    "archsec.posture.manage": "Lokale deterministische Posture neu bewerten",
+    "archsec.evidence.manage": "Evidenzreferenzen und Verknüpfungen dokumentieren",
+    "archsec.change.manage": "Änderungshistorie und Auswirkungen erfassen",
+    "archsec.reference.manage": "UID-Referenzen auf P18/P19/P22/P24/P11/P12/P8 pflegen",
+    "archsec.policy.manage": "P28-Richtlinien, Einstellungen und Freigaben verwalten",
+    "archsec.report.manage": "P28-Berichtsvorlagen verwalten",
+    "archsec.export": "P28-Berichte erstellen und Exporte auditieren",
+    "archsec.analysis.run": "Lokale deterministische Architekturanalyse anfordern",
+    "archsec.approval.manage": "P28-Freigaben mit Begründung entscheiden",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -454,6 +475,20 @@ _GTINTEL_MANAGER = _GTINTEL_ANALYST | {
 }
 _GTINTEL_ADMIN = _GTINTEL_MANAGER | {"gtintel.policy.manage"}
 
+_ARCHSEC_VIEW = {"archsec.view"}
+_ARCHSEC_ANALYST = _ARCHSEC_VIEW | {
+    "archsec.inventory.manage", "archsec.zone.manage", "archsec.boundary.manage",
+    "archsec.flow.manage", "archsec.control.manage", "archsec.decision.manage",
+    "archsec.review.manage", "archsec.exception.manage", "archsec.risk.manage",
+    "archsec.evidence.manage", "archsec.change.manage", "archsec.reference.manage",
+    "archsec.report.manage", "archsec.export", "archsec.analysis.run",
+}
+_ARCHSEC_MANAGER = _ARCHSEC_ANALYST | {
+    "archsec.source.manage", "archsec.connector.manage", "archsec.posture.manage",
+    "archsec.approval.manage",
+}
+_ARCHSEC_ADMIN = _ARCHSEC_MANAGER | {"archsec.policy.manage"}
+
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
     "soc_admin": {
@@ -468,7 +503,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "sla.configure", "notifications.view", "notifications.configure",
         "saved_filters.manage", "incident_categories.manage", "incident_rules.manage",
     } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN | _AW_ADMIN | _P27_ADMIN | _P30_ADMIN |
-      _GTINTEL_ADMIN | {"command_center.manage"},
+      _GTINTEL_ADMIN | _ARCHSEC_ADMIN | {"command_center.manage"},
     "soc_manager": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "alerts.update", "alerts.assign", "alerts.resolve",
@@ -482,7 +517,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk_case.create", "risk_case.update", "recommendation.manage",
                        "risk_acceptance.approve"} | _COMPLIANCE_MANAGE | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN | _AW_ADMIN | _P27_RESPONDER | _P30_MANAGER | _GTINTEL_MANAGER | {"patch.policy.manage"},
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN | _AW_ADMIN | _P27_RESPONDER | _P30_MANAGER | _GTINTEL_MANAGER | _ARCHSEC_MANAGER | {"patch.policy.manage"},
     "analyst_l1": {
         "dashboard.view", "events.view", "events.search", "events.ack",
         "alerts.view", "alerts.update", "alerts.assign",
@@ -515,7 +550,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update",
                        "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_RESPONDER | _CLOUD_RESPONDER | _DATA_RESPONDER | _BC_RESPONDER | _AW_RESPONDER | _P27_RESPONDER | _P30_ANALYST | _GTINTEL_ANALYST,
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_RESPONDER | _CLOUD_RESPONDER | _DATA_RESPONDER | _BC_RESPONDER | _AW_RESPONDER | _P27_RESPONDER | _P30_ANALYST | _GTINTEL_ANALYST | _ARCHSEC_ANALYST,
     "auditor": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
@@ -525,11 +560,11 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "policies.view", "sessions.view", "system.view", "sources.view",
         "sla.view", "notifications.view",
     } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"} | _AI_VIEW | _COMMAND_VIEW |
-      _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW | _P27_VIEW | _P30_VIEWER | _GTINTEL_VIEW | {"gtintel.export", "quality.report.manage",
+      _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW | _P27_VIEW | _P30_VIEWER | _GTINTEL_VIEW | _ARCHSEC_VIEW | {"gtintel.export", "archsec.export", "quality.report.manage",
                                                                     "forensics.report.manage", "assets.view", "assets.export",
                                                                     "identity.view", "email.view", "email.export", "web.view", "web.export",
                                                                     "cloud.view", "cloud.export", "patch.export"},
-    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW | _P27_VIEW | _P30_VIEW | {"gtintel.view"},
+    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW | _P27_VIEW | _P30_VIEW | {"gtintel.view", "archsec.view"},
 }
 
 # Berechtigungen, die nur ein Super Admin vergeben darf.
@@ -589,6 +624,13 @@ CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "gtintel.remediation.manage", "gtintel.risk.manage", "gtintel.watchlist.manage",
     "gtintel.hunt.manage", "gtintel.policy.manage", "gtintel.report.manage",
     "gtintel.export", "gtintel.ai.analyze",
+    "archsec.source.manage", "archsec.connector.manage", "archsec.inventory.manage",
+    "archsec.zone.manage", "archsec.boundary.manage", "archsec.flow.manage",
+    "archsec.control.manage", "archsec.decision.manage", "archsec.review.manage",
+    "archsec.exception.manage", "archsec.risk.manage", "archsec.posture.manage",
+    "archsec.evidence.manage", "archsec.change.manage", "archsec.reference.manage",
+    "archsec.policy.manage", "archsec.report.manage", "archsec.export",
+    "archsec.analysis.run", "archsec.approval.manage",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

@@ -1314,6 +1314,36 @@
     GROUPS[id] = 'GLOBAL THREAT INTELLIGENCE & GEOPOLITICAL RISK';
   });
 
+  // ---------- P28 – NAVIGATION: SECURITY ARCHITECTURE CENTER ----------
+  // Alle Ansichten benötigen archsec.view. Mutationen prüfen zusätzlich das
+  // jeweilige archsec.*-Recht serverseitig. P28 ist eine Neuspezifikation und
+  // referenziert P18/P19/P22/P24/P11/P12/P8 ausschließlich über UIDs.
+  const P28_VIEW_IDS = [
+    'archsec-command-center', 'archsec-sources', 'archsec-connectors',
+    'archsec-connector-tests', 'archsec-inventory', 'archsec-component-links',
+    'archsec-zones', 'archsec-boundaries', 'archsec-boundary-controls',
+    'archsec-data-flows', 'archsec-flow-steps', 'archsec-controls',
+    'archsec-control-mappings', 'archsec-decisions', 'archsec-reviews',
+    'archsec-exceptions', 'archsec-risks', 'archsec-posture',
+    'archsec-evidence', 'archsec-changes', 'archsec-gaps',
+    'archsec-references', 'archsec-reports', 'archsec-settings'
+  ];
+  const P28_VIEW_TITLES = [
+    'Architecture Command Center', 'Sources & Local References', 'Connectors',
+    'Connector Tests', 'Architecture Inventory', 'Component Relationships',
+    'Trust Zones', 'Trust Boundaries', 'Boundary Controls',
+    'Data Flows', 'Flow Steps', 'Controls',
+    'Control Mappings', 'Design Decisions & ADR', 'Architecture Reviews',
+    'Exceptions', 'Architecture Risks', 'Local Posture',
+    'Evidence References', 'Change History', 'Architecture Gaps',
+    'Module UID References', 'Reporting & Export', 'Settings'
+  ];
+  P28_VIEW_IDS.forEach((id, i) => {
+    VIEW_ACCESS[id] = 'archsec.view';
+    TITLES[id] = P28_VIEW_TITLES[i];
+    GROUPS[id] = 'SECURITY ARCHITECTURE CENTER';
+  });
+
   function navigate(view, filters) {
     if (filters) S.filters = Object.assign({}, filters);
     if (location.hash === '#' + view) route();
@@ -17529,6 +17559,635 @@
     const n = Number(value);
     return Number.isFinite(n) ? n : fallback;
   }
+
+  // ---------- P28 – SECURITY ARCHITECTURE CENTER ----------
+  const P28_API = '/api/security-architecture';
+  const P28_BOUNDARY = 'P28 ist eine Neuspezifikation ohne historische Planung. Es referenziert P18/P19/P22/P24/P11/P12/P8 ausschließlich über UIDs und übernimmt keine Ownership. Kein Netzwerkzugriff, kein Live-Scanning, keine externen Provider, keine externe KI, keine automatischen Architekturänderungen, keine erfundenen Reviews oder Evidenzen und keine automatischen Sanktionen. Fehlende Daten sind missing, niemals eine gute Sicherheitslage.';
+  const P28_ENTITY_FORMS = {
+    'p28_components': { perm: 'archsec.inventory.manage', title: 'Architekturkomponente',
+      fields: [['title', 'Titel', 'text', true], ['kind', 'Typ', 'text', false, 'service'],
+        ['scope', 'Scope', 'text', false], ['source_ref', 'Quellreferenz', 'text', false]] },
+    'p28_component_links': { perm: 'archsec.inventory.manage', title: 'Komponentenbeziehung',
+      fields: [['title', 'Titel', 'text', true], ['subject_uid', 'Von', 'text', true],
+        ['target_uid', 'Zu', 'text', true], ['kind', 'Beziehung', 'text', false]] },
+    'p28_trust_zones': { perm: 'archsec.zone.manage', title: 'Trust-Zone',
+      fields: [['title', 'Titel', 'text', true], ['scope', 'Scope', 'text', false],
+        ['risk_level', 'Risikoniveau', 'text', false, 'unknown']] },
+    'p28_zone_boundaries': { perm: 'archsec.zone.manage', title: 'Trust-Grenze',
+      fields: [['title', 'Titel', 'text', true], ['subject_uid', 'Zone A', 'text', true],
+        ['target_uid', 'Zone B', 'text', true]] },
+    'p28_boundary_controls': { perm: 'archsec.boundary.manage', title: 'Grenzsteuerung',
+      fields: [['title', 'Titel', 'text', true], ['control_uid', 'Control-UID', 'text', false],
+        ['boundary_uid', 'Grenz-UID', 'text', false]] },
+    'p28_data_flows': { perm: 'archsec.flow.manage', title: 'Datenfluss',
+      fields: [['title', 'Titel', 'text', true], ['subject_uid', 'Quelle', 'text', true],
+        ['target_uid', 'Ziel', 'text', true], ['classification_uid', 'Klassifikation', 'text', false]] },
+    'p28_flow_steps': { perm: 'archsec.flow.manage', title: 'Flussschritt',
+      fields: [['title', 'Titel', 'text', true], ['flow_uid', 'Fluss-UID', 'text', false],
+        ['subject_uid', 'Schritt', 'text', false]] },
+    'p28_controls': { perm: 'archsec.control.manage', title: 'Architektur-Control',
+      fields: [['title', 'Titel', 'text', true], ['control_uid', 'P12-Referenz', 'text', false],
+        ['kind', 'Typ', 'text', false, 'preventive']] },
+    'p28_control_mappings': { perm: 'archsec.control.manage', title: 'Control-Zuordnung',
+      fields: [['title', 'Titel', 'text', true], ['control_uid', 'Control-UID', 'text', true],
+        ['subject_uid', 'Ziel-UID', 'text', true]] },
+    'p28_decisions': { perm: 'archsec.decision.manage', title: 'Designentscheidung (ADR)',
+      fields: [['title', 'Titel', 'text', true], ['decision_status', 'Status', 'text', false, 'proposed'],
+        ['source_ref', 'Referenz', 'text', false]] },
+    'p28_reviews': { perm: 'archsec.review.manage', title: 'Architektur-Review',
+      fields: [['title', 'Titel', 'text', true], ['review_status', 'Status', 'text', false, 'documented'],
+        ['due_at', 'Datum', 'text', false]] },
+    'p28_exceptions': { perm: 'archsec.exception.manage', title: 'Ausnahme',
+      fields: [['title', 'Titel', 'text', true], ['status', 'Status', 'text', false, 'open'],
+        ['expires_at', 'Ablauf', 'text', false], ['owner', 'Verantwortlich', 'text', false]] },
+    'p28_architecture_risks': { perm: 'archsec.risk.manage', title: 'Architekturrisiko',
+      fields: [['title', 'Titel', 'text', true], ['risk_level', 'Niveau', 'text', false, 'unknown'],
+        ['likelihood', 'Eintrittswahrscheinlichkeit', 'text', false, 'unknown'],
+        ['impact', 'Auswirkung', 'text', false, 'unknown'], ['status', 'Status', 'text', false, 'open']] },
+    'p28_evidence_refs': { perm: 'archsec.evidence.manage', title: 'Evidenzreferenz',
+      fields: [['title', 'Titel', 'text', true], ['source_ref', 'Referenz', 'text', true],
+        ['scope', 'Scope', 'text', false]] },
+    'p28_evidence_links': { perm: 'archsec.evidence.manage', title: 'Evidenzverknüpfung',
+      fields: [['title', 'Titel', 'text', true], ['evidence_uid', 'Evidenz-UID', 'text', true],
+        ['subject_uid', 'Objekt-UID', 'text', true]] },
+    'p28_changes': { perm: 'archsec.change.manage', title: 'Änderung',
+      fields: [['title', 'Titel', 'text', true], ['scope', 'Scope', 'text', false],
+        ['status', 'Status', 'text', false, 'documented']] },
+    'p28_gaps': { perm: 'archsec.change.manage', title: 'Architektur-Lücke',
+      fields: [['title', 'Titel', 'text', true], ['severity', 'Schwere', 'text', false, 'unknown'],
+        ['status', 'Status', 'text', false, 'open']] },
+    'p28_references': { perm: 'archsec.reference.manage', title: 'Modul-UID-Referenz',
+      fields: [['title', 'Titel', 'text', true], ['source_module', 'Modul', 'text', true],
+        ['ref_uid', 'Fremd-UID', 'text', true], ['source_ref', 'Tabelle/Feld', 'text', false]] }
+  };
+  const P28_VIEW_REPORT = {
+    'archsec-command-center': 'executive_architecture_brief', 'archsec-sources': 'inventory_register',
+    'archsec-connectors': 'inventory_register', 'archsec-connector-tests': 'inventory_register',
+    'archsec-inventory': 'inventory_register', 'archsec-component-links': 'inventory_register',
+    'archsec-zones': 'trust_boundary_review', 'archsec-boundaries': 'trust_boundary_review',
+    'archsec-boundary-controls': 'trust_boundary_review', 'archsec-data-flows': 'data_flow_map',
+    'archsec-flow-steps': 'data_flow_map', 'archsec-controls': 'control_coverage',
+    'archsec-control-mappings': 'control_coverage', 'archsec-decisions': 'adr_register',
+    'archsec-reviews': 'review_findings', 'archsec-exceptions': 'exception_register',
+    'archsec-risks': 'architecture_risk', 'archsec-posture': 'posture_summary',
+    'archsec-evidence': 'posture_summary', 'archsec-changes': 'change_history',
+    'archsec-gaps': 'executive_architecture_brief', 'archsec-references': 'inventory_register',
+    'archsec-reports': 'executive_architecture_brief', 'archsec-settings': 'posture_summary'
+  };
+  const P28_REPORT_TYPES = [
+    'inventory_register', 'trust_boundary_review', 'data_flow_map', 'control_coverage',
+    'adr_register', 'review_findings', 'exception_register', 'architecture_risk',
+    'posture_summary', 'change_history', 'executive_architecture_brief'
+  ];
+  S.p28Rows = S.p28Rows || {};
+
+  function p28Text(value) {
+    return value == null || value === '' ? '–' : String(value);
+  }
+  function p28Items(data) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.items)) return data.items;
+    return [];
+  }
+  function p28Object(data) {
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  }
+  function p28Head(title, sub, actions) {
+    return '<div class="page-head"><div><h1>' + esc(title) + '</h1><p class="muted">' + esc(sub) + '</p></div>' +
+      '<div class="row-actions">' + (actions || []).join('') + '</div></div>';
+  }
+  function p28Panel(title, body) {
+    return '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
+  }
+  function p28Note(data, key) {
+    const value = p28Object(data)[key || 'note'];
+    return value ? '<div class="cmd-note">' + esc(value) + '</div>' : '';
+  }
+  function p28Boundary() {
+    return '<div class="notice critical">' + esc(P28_BOUNDARY) + '</div>';
+  }
+  function p28Btn(act, id, title, extra) {
+    return '<button class="btn ghost small" type="button" data-p28="' + esc(act) + '"' +
+      (id ? ' data-id="' + esc(id) + '"' : '') + (extra || '') + '>' + esc(title) + '</button>';
+  }
+  function p28Refresh() {
+    return p28Btn('refresh', '', 'Aktualisieren');
+  }
+  function p28Kpis(pairs) {
+    return '<div class="grid four">' + pairs.map(pair =>
+      card(pair[0], p28Text(pair[1]), '', 'cyan')).join('') + '</div>';
+  }
+  function p28Overview(data) {
+    const o = p28Object(data);
+    return p28Kpis([
+      ['Schema', p28Text(o.schema_version)], ['P28-Tabellen', p28Text(o.p28_tables)],
+      ['Views', p28Text(o.views)], ['Berichtstypen', p28Text(o.report_types)],
+      ['Komponenten', p28Text(o.components)], ['Trust-Zonen', p28Text(o.zones)],
+      ['Datenflüsse', p28Text(o.flows)], ['Posture', p28Text(o.posture)]
+    ]) + p28Note(data);
+  }
+  function p28Matches(row, filter) {
+    if (!filter) return true;
+    return JSON.stringify(row || {}).toLowerCase().indexOf(filter.toLowerCase()) >= 0;
+  }
+  function p28Table(data, preferred) {
+    const rows = p28Items(data).filter(r => p28Matches(r, S.p28Filter || ''));
+    let keys = (preferred || []).slice();
+    rows.slice(0, 8).forEach(r => Object.keys(r || {}).forEach(k => {
+      if (keys.length < 8 && keys.indexOf(k) < 0 && ['id', 'created_at', 'updated_at'].indexOf(k) < 0) keys.push(k);
+    }));
+    if (!keys.length) keys = rows.length ? Object.keys(rows[0]).slice(0, 8) : ['status'];
+    const cols = keys.map(k => ({ t: k.replace(/_/g, ' '),
+      r: row => esc(p28Text(row[k]).slice(0, 120)) }));
+    cols.push({ t: 'Details', r: row => {
+      const uid = row.component_uid || row.flow_uid || row.risk_uid || row.review_uid ||
+        row.decision_uid || row.exception_uid || row.change_uid || row.metric_uid ||
+        row.source_uid || row.connector_uid || row.test_uid || row.evidence_uid ||
+        row.gap_uid || row.reference_uid || row.control_uid || row.zone_uid ||
+        row.boundary_uid || row.score_uid || row.report_uid || row.uid || row.id;
+      if (uid == null) return '–';
+      S.p28Rows[String(uid)] = row;
+      return p28Btn('detail', String(uid), 'Ansehen');
+    } });
+    return table(cols, rows, { empty: S.p28Filter ? 'Keine Treffer für diesen Filter' : 'Keine Einträge' });
+  }
+  function p28Metrics(data) {
+    const rows = p28Items(data).filter(r => r && (r.metric_uid || r.value_kind) &&
+      p28Matches(r, S.p28Filter || ''));
+    const cols = [
+      { t: 'Kennzahl', r: r => esc(p28Text(r.metric_uid || r.key)) },
+      { t: 'Wert', r: r => esc(p28Text(r.value == null ? r.value_text : r.value).slice(0, 60)) },
+      { t: 'Wertart', r: r => esc(p28Text(r.value_kind)) },
+      { t: 'Datenqualität', r: r => esc(p28Text(r.data_quality)) },
+      { t: 'Quelle', r: r => esc((r.sources || []).map(s => p28Text(s.module || s.source_module)).join(', ')) },
+      { t: 'Limitationen', r: r => esc((r.limitations || []).map(x => p28Text(x)).join(' ').slice(0, 90)) }
+    ];
+    return table(cols, rows, { empty: 'Keine Kennzahlen' }) +
+      (p28Object(data).missing_metrics && p28Object(data).missing_metrics.length ?
+        '<div class="cmd-note">missing: ' + esc(p28Object(data).missing_metrics.join(', ')) + '</div>' : '') +
+      p28Note(data);
+  }
+  function p28DataPanel(title, data, preferred) {
+    const rows = p28Items(data);
+    const isMetrics = rows.length > 0 && rows.some(r => r && (r.metric_uid || r.value_kind));
+    return p28Panel(title, isMetrics ? p28Metrics(data) : p28Table(data, preferred) + p28Note(data));
+  }
+  function p28Form(title, fields, submitFn, sub) {
+    S.p28Submit = submitFn;
+    const body = fields.map(f => {
+      const id = Array.isArray(f) ? f[0] : f.id;
+      const label = Array.isArray(f) ? f[1] : f.label;
+      const type = Array.isArray(f) ? f[2] : f.type;
+      const required = Array.isArray(f) ? !!f[3] : !!f.required;
+      const value = (Array.isArray(f) ? f[4] : f.value) == null ? '' : String(Array.isArray(f) ? f[4] : f.value);
+      const input = (type === 'textarea' || type === 'json')
+        ? '<textarea data-p28-field="' + esc(id) + '" rows="4"' + (required ? ' required' : '') + '>' + esc(value) + '</textarea>'
+        : '<input type="' + (type === 'number' ? 'number' : 'text') + '" data-p28-field="' + esc(id) +
+          '" value="' + esc(value) + '"' + (required ? ' required' : '') + '>';
+      return '<label class="field"><span>' + esc(label) + (required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2>' +
+      (sub ? '<p class="muted">' + esc(sub) + '</p>' : '') + '</div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="p28-form" class="qa-form">' + body +
+      '<div class="notice">Alle Änderungen werden begründet und auditiert. Es gibt keine automatische Architekturänderung, keine externen Empfänger und keine Live-Discovery.</div>' +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function p28ReasonField() {
+    return ['reason', 'Begründung', 'textarea', true];
+  }
+  function p28FilterBar() {
+    return '<label class="field p28-filter"><span>Filter (Titel, UID, Status)</span>' +
+      '<input type="text" data-p28-filter value="' + esc(S.p28Filter || '') +
+      '" placeholder="Filterbegriff"></label>';
+  }
+  async function p28Render(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(path => p28Api(path)));
+        const node = $('#p28-content');
+        if (node) node.innerHTML = renderer.apply(null, values) + p28Boundary();
+      } catch (e) {
+        const node = $('#p28-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = p28Head(title, sub, [p28Refresh()].concat(actions || [])) +
+      p28FilterBar() + '<div id="p28-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  function p28EntityBtn(table, title) {
+    const spec = P28_ENTITY_FORMS[table];
+    if (!spec || !can(spec.perm)) return '';
+    return p28Btn('entity-create', table, title, ' data-table="' + esc(table) + '"');
+  }
+
+  const P28_SPECS = {
+    'archsec-command-center': {
+      title: 'Architecture Command Center', sub: 'Lokaler Überblick mit Inventar, Posture und Audit.',
+      paths: [P28_API + '/overview', P28_API + '/metrics', P28_API + '/posture', P28_API + '/audit?limit=100'],
+      actions: () => [can('archsec.posture.manage') ? p28Btn('recalculate', '', 'Kennzahlen neu berechnen') : '',
+        can('archsec.analysis.run') ? p28Btn('analyze', '', 'Lokale Analyse') : ''],
+      render: (overview, metrics, posture, audit) => p28Overview(overview) + '<div class="grid two">' +
+        p28Info('Kennzahlen', metrics) + p28Info('Lokale Posture', posture) + '</div>' +
+        p28Info('Audit', audit, ['action', 'actor', 'entity', 'created_at'])
+    },
+    'archsec-sources': {
+      title: 'Sources & Local References', sub: 'Lokale Dokumente und Quellstatus ohne Verbindungsversuch.',
+      paths: [P28_API + '/sources?limit=300'],
+      actions: () => [can('archsec.source.manage') ? p28Btn('source-import', '', 'Lokales Dokument importieren') : ''],
+      render: sources => p28Info('Quellen', sources, ['title', 'source_module', 'status', 'data_quality'])
+    },
+    'archsec-connectors': {
+      title: 'Connectors', sub: 'Connectoren bleiben prepared_unverified ohne Netzwerkzugriff.',
+      paths: [P28_API + '/connectors?limit=300', P28_API + '/settings/hard-boundaries'],
+      actions: () => [can('archsec.connector.manage') ? p28Btn('connector-create', '', 'Connector vorbereiten') : '',
+        can('archsec.connector.manage') ? p28Btn('connector-test', '', 'Status dokumentieren') : ''],
+      render: (connectors, boundaries) => p28Info('Connectoren', connectors,
+        ['kind', 'provider', 'status', 'verified']) + p28Info('Harte Grenzen', boundaries)
+    },
+    'archsec-connector-tests': {
+      title: 'Connector Tests', sub: 'Lokale Statusprüfung ohne Netzwerkzugriff.',
+      paths: [P28_API + '/connector-tests?limit=300'],
+      actions: () => [can('archsec.connector.manage') ? p28Btn('connector-retry', '', 'Status erneut dokumentieren') : ''],
+      render: tests => p28Info('Tests', tests, ['connector_uid', 'result', 'checked', 'created_at'])
+    },
+    'archsec-inventory': {
+      title: 'Architecture Inventory', sub: 'Dokumentierte Komponenten; keine automatische Discovery.',
+      paths: [P28_API + '/inventory', P28_API + '/entities/p28_components?limit=300'],
+      actions: () => [p28EntityBtn('p28_components', 'Komponente anlegen')],
+      render: (inventory, items) => p28Info('Kennzahl', inventory) +
+        p28Info('Komponenten', items, ['title', 'kind', 'scope', 'status'])
+    },
+    'archsec-component-links': {
+      title: 'Component Relationships', sub: 'UID-Beziehungen als Tabelle, kein Fake-Diagramm.',
+      paths: [P28_API + '/component-links', P28_API + '/entities/p28_component_links?limit=300'],
+      actions: () => [p28EntityBtn('p28_component_links', 'Beziehung anlegen')],
+      render: (links, items) => p28Info('Beziehungen', items, ['title', 'subject_uid', 'target_uid', 'kind']) +
+        p28Note(links)
+    },
+    'archsec-zones': {
+      title: 'Trust Zones', sub: 'Trust-Zonen als lokale Dokumentation.',
+      paths: [P28_API + '/zones', P28_API + '/entities/p28_trust_zones?limit=300'],
+      actions: () => [p28EntityBtn('p28_trust_zones', 'Zone anlegen')],
+      render: (zones, items) => p28Info('Zonen', items, ['title', 'scope', 'risk_level', 'status']) +
+        p28Note(zones)
+    },
+    'archsec-boundaries': {
+      title: 'Trust Boundaries', sub: 'Grenzen zwischen dokumentierten Zonen.',
+      paths: [P28_API + '/boundaries', P28_API + '/entities/p28_zone_boundaries?limit=300'],
+      actions: () => [p28EntityBtn('p28_zone_boundaries', 'Grenze anlegen')],
+      render: (boundaries, items) => p28Info('Grenzen', items, ['title', 'subject_uid', 'target_uid', 'status']) +
+        p28Note(boundaries)
+    },
+    'archsec-boundary-controls': {
+      title: 'Boundary Controls', sub: 'Grenzsteuerungen mit P12-Referenz.',
+      paths: [P28_API + '/boundary-controls', P28_API + '/entities/p28_boundary_controls?limit=300'],
+      actions: () => [p28EntityBtn('p28_boundary_controls', 'Grenzsteuerung anlegen')],
+      render: (controls, items) => p28Info('Steuerungen', items, ['title', 'control_uid', 'boundary_uid']) +
+        p28Note(controls)
+    },
+    'archsec-data-flows': {
+      title: 'Data Flows', sub: 'Datenflüsse mit Klassifikationsreferenz aus P24.',
+      paths: [P28_API + '/data-flows', P28_API + '/entities/p28_data_flows?limit=300'],
+      actions: () => [p28EntityBtn('p28_data_flows', 'Datenfluss anlegen')],
+      render: (flows, items) => p28Info('Flüsse', items, ['title', 'subject_uid', 'target_uid', 'classification_uid']) +
+        p28Note(flows)
+    },
+    'archsec-flow-steps': {
+      title: 'Flow Steps', sub: 'Einzelschritte dokumentierter Datenflüsse.',
+      paths: [P28_API + '/flow-steps', P28_API + '/entities/p28_flow_steps?limit=300'],
+      actions: () => [p28EntityBtn('p28_flow_steps', 'Schritt anlegen')],
+      render: (steps, items) => p28Info('Schritte', items, ['title', 'flow_uid', 'subject_uid', 'status']) +
+        p28Note(steps)
+    },
+    'archsec-controls': {
+      title: 'Controls', sub: 'Architektur-Controls ohne Ownership-Übernahme von P12.',
+      paths: [P28_API + '/controls', P28_API + '/entities/p28_controls?limit=300'],
+      actions: () => [p28EntityBtn('p28_controls', 'Control anlegen')],
+      render: (controls, items) => p28Info('Controls', items, ['title', 'control_uid', 'kind', 'status']) +
+        p28Note(controls)
+    },
+    'archsec-control-mappings': {
+      title: 'Control Mappings', sub: 'Zuordnungen von Controls zu Objekten.',
+      paths: [P28_API + '/control-mappings', P28_API + '/entities/p28_control_mappings?limit=300'],
+      actions: () => [p28EntityBtn('p28_control_mappings', 'Zuordnung anlegen')],
+      render: (mappings, items) => p28Info('Zuordnungen', items, ['title', 'control_uid', 'subject_uid']) +
+        p28Note(mappings)
+    },
+    'archsec-decisions': {
+      title: 'Design Decisions & ADR', sub: 'Entscheidungen und Optionen mit Begründung.',
+      paths: [P28_API + '/decisions', P28_API + '/entities/p28_decisions?limit=300'],
+      actions: () => [p28EntityBtn('p28_decisions', 'ADR anlegen')],
+      render: (decisions, items) => p28Info('Entscheidungen', items, ['title', 'decision_status', 'source_ref']) +
+        p28Note(decisions)
+    },
+    'archsec-reviews': {
+      title: 'Architecture Reviews', sub: 'Reviews nur aus expliziter lokaler Dokumentation.',
+      paths: [P28_API + '/reviews', P28_API + '/entities/p28_reviews?limit=300'],
+      actions: () => [p28EntityBtn('p28_reviews', 'Review dokumentieren')],
+      render: (reviews, items) => p28Info('Reviews', items, ['title', 'review_status', 'due_at', 'status']) +
+        p28Note(reviews)
+    },
+    'archsec-exceptions': {
+      title: 'Exceptions', sub: 'Ausnahmen mit Bedingungen und Ablaufdatum.',
+      paths: [P28_API + '/exceptions', P28_API + '/entities/p28_exceptions?limit=300'],
+      actions: () => [p28EntityBtn('p28_exceptions', 'Ausnahme anlegen')],
+      render: (exceptions, items) => p28Info('Ausnahmen', items, ['title', 'status', 'expires_at', 'owner']) +
+        p28Note(exceptions)
+    },
+    'archsec-risks': {
+      title: 'Architecture Risks', sub: 'Lokale Architekturrisiken ohne automatische Sanktionen.',
+      paths: [P28_API + '/risks', P28_API + '/entities/p28_architecture_risks?limit=300'],
+      actions: () => [p28EntityBtn('p28_architecture_risks', 'Risiko anlegen')],
+      render: (risks, items) => p28Info('Kennzahl', risks) +
+        p28Info('Risiken', items, ['title', 'risk_level', 'likelihood', 'impact', 'status'])
+    },
+    'archsec-posture': {
+      title: 'Local Posture', sub: 'Deterministische Bewertung ausschließlich lokaler Fakten.',
+      paths: [P28_API + '/posture', P28_API + '/posture/history', P28_API + '/entities/p28_posture_scores?limit=100'],
+      actions: () => [can('archsec.posture.manage') ? p28Btn('assess', '', 'Posture bewerten') : ''],
+      render: (posture, history, scores) => p28Info('Posture', posture) +
+        '<div class="grid two">' + p28Info('Historie', history) + p28Info('Bewertungen', scores,
+          ['value', 'value_kind', 'data_available', 'created_at']) + '</div>'
+    },
+    'archsec-evidence': {
+      title: 'Evidence References', sub: 'Evidenzreferenzen und Verknüpfungen; keine erfundenen Evidenzen.',
+      paths: [P28_API + '/evidence', P28_API + '/evidence/links'],
+      actions: () => [p28EntityBtn('p28_evidence_refs', 'Evidenzreferenz anlegen'),
+        p28EntityBtn('p28_evidence_links', 'Evidenz verknüpfen')],
+      render: (evidence, links) => '<div class="grid two">' + p28Info('Referenzen', evidence) +
+        p28Info('Verknüpfungen', links) + '</div>'
+    },
+    'archsec-changes': {
+      title: 'Change History', sub: 'Änderungen und Auswirkungen rein dokumentierend.',
+      paths: [P28_API + '/changes', P28_API + '/entities/p28_changes?limit=300'],
+      actions: () => [p28EntityBtn('p28_changes', 'Änderung dokumentieren')],
+      render: (changes, items) => p28Info('Änderungen', items, ['title', 'scope', 'status']) +
+        p28Note(changes)
+    },
+    'archsec-gaps': {
+      title: 'Architecture Gaps', sub: 'Identifizierte Lücken ohne automatische Maßnahmen.',
+      paths: [P28_API + '/gaps', P28_API + '/entities/p28_gaps?limit=300'],
+      actions: () => [p28EntityBtn('p28_gaps', 'Lücke dokumentieren')],
+      render: (gaps, items) => p28Info('Lücken', items, ['title', 'severity', 'status']) + p28Note(gaps)
+    },
+    'archsec-references': {
+      title: 'Module UID References', sub: 'UID-Referenzen auf P18/P19/P22/P24/P11/P12/P8.',
+      paths: [P28_API + '/references', P28_API + '/entities/p28_references?limit=300'],
+      actions: () => [p28EntityBtn('p28_references', 'UID-Referenz anlegen')],
+      render: (refs, items) => p28Info('Referenzen', items, ['title', 'source_module', 'ref_uid', 'source_ref']) +
+        p28Note(refs)
+    },
+    'archsec-reports': {
+      title: 'Reporting & Export', sub: '11 Berichtstypen in JSON, CSV, XLSX und PDF mit Audit.',
+      paths: [P28_API + '/reports/catalog', P28_API + '/reports?limit=200', P28_API + '/export-audit?limit=200'],
+      actions: () => [can('archsec.export') ? p28Btn('report-generate', '', 'Bericht erstellen') : ''],
+      render: (catalog, reports, audit) => '<div class="grid two">' +
+        p28Info('Berichtstypen', catalog, ['type', 'description']) +
+        p28Info('Berichte', reports, ['title', 'report_type', 'format', 'rows']) + '</div>' +
+        p28Info('Export-Audit', audit, ['report_uid', 'format', 'rows', 'bytes'])
+    },
+    'archsec-settings': {
+      title: 'Settings', sub: 'Auditierbare Konfiguration und hart deaktivierte Flags.',
+      paths: [P28_API + '/settings', P28_API + '/settings/hard-boundaries', P28_API + '/audit?limit=200'],
+      actions: () => [can('archsec.policy.manage') ? p28Btn('settings-save', '', 'Einstellungen speichern') : ''],
+      render: (settings, boundaries, audit) => p28Panel('Konfiguration',
+        p28Table(settings, ['key', 'value_text', 'status']) + p28Note(boundaries, 'note')) +
+        p28Info('Audit', audit, ['action', 'actor', 'entity', 'created_at'])
+    }
+  };
+
+  P28_VIEW_IDS.forEach(id => {
+    const spec = P28_SPECS[id];
+    VIEWS[id] = async function () {
+      const actions = (spec.actions() || []).filter(Boolean);
+      if (can('archsec.export')) actions.push(p28Btn('export', '', 'Export'));
+      return p28Render(spec.title, spec.sub, actions, spec.paths, spec.render);
+    };
+  });
+
+  const P28_ACTION_PERMS = {
+    'refresh': 'archsec.view', 'export': 'archsec.export', 'report-generate': 'archsec.export',
+    'recalculate': 'archsec.posture.manage', 'assess': 'archsec.posture.manage',
+    'analyze': 'archsec.analysis.run', 'settings-save': 'archsec.policy.manage',
+    'source-import': 'archsec.source.manage', 'connector-create': 'archsec.connector.manage',
+    'connector-test': 'archsec.connector.manage', 'connector-retry': 'archsec.connector.manage',
+    'approve': 'archsec.approval.manage', 'detail': 'archsec.view'
+  };
+
+  function p28Api(path, opts) {
+    return api(path, opts);
+  }
+  async function p28DownloadReport(payload) {
+    let res;
+    try {
+      res = await fetch(P28_API + '/reports/generate', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + S.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {
+      toast('Bericht nicht verfügbar: ' + e.message, 'err');
+      return;
+    }
+    if (!res.ok) {
+      let detail = 'HTTP ' + res.status;
+      try { const body = await res.json(); detail = body.detail || detail; } catch (_) {}
+      toast(typeof detail === 'string' ? detail : JSON.stringify(detail), 'err');
+      return;
+    }
+    const uid = res.headers.get('X-Report-Uid') || 'report';
+    const blob = await res.blob();
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = uid + '.' + String(payload.format || 'json');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 2000);
+    toast('Bericht erstellt und exportiert', 'ok');
+  }
+  function p28ExportForm(defaultType) {
+    p28Form('Bericht exportieren', [
+      ['report_type', 'Berichtstyp', 'text', true, defaultType || 'inventory_register'],
+      ['format', 'Format (json/csv/xlsx/pdf)', 'text', true, 'csv'],
+      p28ReasonField()
+    ], async p => p28DownloadReport({ report_type: p.report_type, format: p.format, reason: p.reason }),
+      'Echter Export über /reports/generate mit Audit und X-Report-Uid.');
+  }
+
+  async function handleP28Click(target) {
+    const act = target.dataset.p28 || '';
+    const id = target.dataset.id || '';
+    const table = target.dataset.table || '';
+    const required = P28_ACTION_PERMS[act];
+    if (required && !can(required)) {
+      toast('Keine Berechtigung für diese Aktion', 'err');
+      return;
+    }
+    try {
+      if (act === 'refresh') {
+        if (S.viewRefresh) await S.viewRefresh();
+        return;
+      }
+      if (act === 'detail') {
+        const row = S.p28Rows[id];
+        if (!row) throw new Error('Detail nicht verfügbar');
+        openModal('<div class="modal-heading"><div><h2>' + esc(id) +
+          '</h2><p class="muted">Lokal dokumentierte Daten</p></div>' +
+          '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+          '<pre>' + esc(JSON.stringify(row, null, 2)) + '</pre>');
+        return;
+      }
+      if (act === 'export') {
+        const current = location.hash.replace('#', '');
+        p28ExportForm(P28_VIEW_REPORT[current] || 'inventory_register');
+        return;
+      }
+      if (act === 'recalculate' || act === 'assess') {
+        const endpoint = act === 'assess' ? '/posture/assess' : '/recalculate';
+        p28Form(act === 'assess' ? 'Posture bewerten' : 'Kennzahlen neu berechnen',
+          [p28ReasonField()], async p => p28Api(P28_API + endpoint, { method: 'POST',
+            body: JSON.stringify({ reason: p.reason }) }),
+          'Deterministische lokale Bewertung; keine externe KI und keine automatische Änderung.');
+        return;
+      }
+      if (act === 'analyze') {
+        p28Form('Lokale Architekturanalyse', [
+          ['question', 'Frage', 'textarea', true], p28ReasonField()
+        ], async p => {
+          const result = await p28Api(P28_API + '/analysis', { method: 'POST',
+            body: JSON.stringify({ question: p.question, reason: p.reason }) });
+          openModal('<div class="modal-heading"><div><h2>Lokale Analyse</h2><p class="muted">' +
+            esc(result.mode || 'local_deterministic') + '</p></div>' +
+            '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+            '<div class="panel"><h2>Antwort</h2><p>' + esc(p28Text(result.answer)) + '</p>' +
+            '<h3>Quellen</h3><pre>' + esc(JSON.stringify(result.citations || [], null, 2)) + '</pre>' +
+            '<h3>Unsicherheiten</h3><pre>' + esc(JSON.stringify(result.uncertainties || [], null, 2)) + '</pre></div>');
+        }, 'Keine externe KI; Prompt-Injection wird geprüft und auditiert.');
+        return;
+      }
+      if (act === 'report-generate') {
+        p28Form('Bericht erstellen', [
+          ['report_type', 'Berichtstyp', 'text', true, 'inventory_register'],
+          ['format', 'Format (json/csv/xlsx/pdf)', 'text', true, 'csv'],
+          ['period_from', 'Von', 'text', false], ['period_to', 'Bis', 'text', false],
+          p28ReasonField()
+        ], async p => p28DownloadReport({ report_type: p.report_type, format: p.format,
+          period_from: p.period_from, period_to: p.period_to, reason: p.reason }),
+          'Der Export wird mit X-Report-Uid protokolliert und als Anhang heruntergeladen.');
+        return;
+      }
+      if (act === 'source-import') {
+        p28Form('Lokales Dokument importieren', [
+          ['source', 'Quelle', 'text', true, 'manual'], ['source_ref', 'Quellreferenz', 'text', false],
+          ['document', 'Dokument (JSON)', 'json', true, '{"items":[]}'], p28ReasonField()
+        ], async p => {
+          let doc;
+          try { doc = JSON.parse(p.document); } catch (e) { throw new Error('Ungültiges JSON'); }
+          return p28Api(P28_API + '/sources/import', { method: 'POST',
+            body: JSON.stringify({ source: p.source, source_ref: p.source_ref,
+              document: doc, reason: p.reason }) });
+        }, 'Nur lokale Dokumente; keine externen Feeds.');
+        return;
+      }
+      if (act === 'connector-create') {
+        p28Form('Connector vorbereiten', [
+          ['kind', 'Art', 'text', true, 'reference'], ['provider', 'Anbieter', 'text', false],
+          ['account_ref', 'Kontoreferenz', 'text', true], ['auth_mode', 'Auth-Modus', 'text', false, 'unbekannt'],
+          ['endpoint_hint', 'Endpunkt-Hinweis', 'text', false], p28ReasonField()
+        ], async p => p28Api(P28_API + '/connectors', { method: 'POST',
+          body: JSON.stringify({ kind: p.kind, provider: p.provider, account_ref: p.account_ref,
+            auth_mode: p.auth_mode, endpoint_hint: p.endpoint_hint, reason: p.reason }) }),
+          'Der Connector bleibt prepared_unverified und führt keinen Netzwerkaufruf aus.');
+        return;
+      }
+      if (act === 'connector-test' || act === 'connector-retry') {
+        const uid = id || (p28Items(await p28Api(P28_API + '/connectors?limit=300'))[0] || {}).connector_uid;
+        if (!uid) throw new Error('Kein Connector vorhanden');
+        p28Form(act === 'connector-test' ? 'Connector-Status dokumentieren' : 'Status erneut dokumentieren',
+          [p28ReasonField()], async p => p28Api(P28_API + '/connectors/' + encodeURIComponent(uid) +
+            '/' + (act === 'connector-test' ? 'test' : 'retry'), { method: 'POST',
+            body: JSON.stringify({ reason: p.reason }) }),
+          'Test und Retry prüfen ausschließlich den lokalen Status; keine Verbindung wird aufgebaut.');
+        return;
+      }
+      if (act === 'settings-save') {
+        p28Form('Einstellungen speichern', [
+          ['key', 'Schlüssel', 'text', true, 'archsec.posture.threshold'],
+          ['value', 'Wert', 'text', true], p28ReasonField()
+        ], async p => p28Api(P28_API + '/settings', { method: 'POST',
+          body: JSON.stringify({ updates: { [p.key]: Number(p.value) }, reason: p.reason }) }),
+          'Hart deaktivierte Flags bleiben schreibgeschützt.');
+        return;
+      }
+      if (act === 'approve') {
+        p28Form('Freigabe entscheiden', [
+          ['decision', 'Entscheidung (approved/rejected)', 'text', true, 'approved'],
+          p28ReasonField()
+        ], async p => p28Api(P28_API + '/approvals/' + encodeURIComponent(id) + '/decide',
+          { method: 'POST', body: JSON.stringify({ decision: p.decision, reason: p.reason }) }),
+          'Freigaben erzeugen keine automatische Architekturänderung.');
+        return;
+      }
+      if (act === 'entity-create') {
+        const spec = P28_ENTITY_FORMS[table];
+        if (!spec) throw new Error('Unbekannte Entitätsart');
+        if (!can(spec.perm)) throw new Error('Keine Berechtigung für diese Entität');
+        p28Form(spec.title + ' anlegen', spec.fields.concat([p28ReasonField()]), async p => {
+          const data = {};
+          spec.fields.forEach(f => {
+            const key = Array.isArray(f) ? f[0] : f.id;
+            if (p[key] === '' || p[key] == null) return;
+            data[key] = p[key];
+          });
+          return p28Api(P28_API + '/entities/' + encodeURIComponent(table), { method: 'POST',
+            body: JSON.stringify({ data: data, reason: p.reason }) });
+        }, 'Nur P28-Eigendaten; fremde Fachdaten werden nicht dupliziert.');
+      }
+    } catch (err) {
+      toast(err.message || 'Aktion fehlgeschlagen', 'err');
+    }
+  }
+
+  function p28Info(title, data, preferred) {
+    return p28DataPanel(title, data, preferred);
+  }
+
+  document.addEventListener('input', async e => {
+    if (!e.target || !e.target.dataset || e.target.dataset.p28Filter === undefined) return;
+    S.p28Filter = e.target.value.trim();
+    if (S.viewRefresh) await S.viewRefresh();
+  });
+
+  document.addEventListener('click', async e => {
+    const target = e.target.closest('[data-p28]');
+    if (!target) return;
+    e.preventDefault();
+    await handleP28Click(target);
+  });
+
+  document.addEventListener('submit', async e => {
+    if (!e.target || e.target.id !== 'p28-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#p28-form [data-p28-field]').forEach(field => {
+      payload[field.dataset.p28Field] = field.value.trim();
+    });
+    const fn = S.p28Submit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.p28Submit = null;
+      toast('P28-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
+  });
 
   document.addEventListener('click', async e => {
     const target = e.target.closest('[data-p31]');
