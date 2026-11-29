@@ -133,6 +133,20 @@ QUALITY_TEST_MAX_OUTPUT_BYTES = int(os.getenv("SOC_QUALITY_TEST_MAX_OUTPUT", "20
 QUALITY_TEST_MAX_PARALLEL = int(os.getenv("SOC_QUALITY_TEST_MAX_PARALLEL", "1"))
 QUALITY_TEST_HISTORY_LIMIT = int(os.getenv("SOC_QUALITY_TEST_HISTORY", "100"))
 
+# Phase 20: E-Mail- und Phishing-Analyse arbeitet ausschließlich lokal. Es gibt
+# keinen Postfachzugriff, keinen URL-Abruf und keine Ausführung von Anhängen.
+EMAIL_MAX_MESSAGE_BYTES = int(os.getenv("SOC_EMAIL_MAX_MESSAGE_BYTES", "262144"))
+EMAIL_MAX_BODY_CHARS = int(os.getenv("SOC_EMAIL_MAX_BODY_CHARS", "20000"))
+EMAIL_MAX_URLS = int(os.getenv("SOC_EMAIL_MAX_URLS", "100"))
+EMAIL_MAX_ATTACHMENTS = int(os.getenv("SOC_EMAIL_MAX_ATTACHMENTS", "50"))
+EMAIL_MAX_HEADERS = int(os.getenv("SOC_EMAIL_MAX_HEADERS", "200"))
+EMAIL_MAX_REVIEW_ITEMS = int(os.getenv("SOC_EMAIL_MAX_REVIEW", "500"))
+EMAIL_MAX_REPORT_ROWS = int(os.getenv("SOC_EMAIL_REPORT_MAX_ROWS", "5000"))
+EMAIL_RISK_HIGH = int(os.getenv("SOC_EMAIL_RISK_HIGH", "70"))
+EMAIL_URL_FETCH_ENABLED = False
+EMAIL_EXTERNAL_INGEST_ENABLED = False
+EMAIL_ATTACHMENT_EXECUTION_ENABLED = False
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

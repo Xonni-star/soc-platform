@@ -428,6 +428,12 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .pill.verified_discovery{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
 .qa-form input,.qa-form select,.qa-form textarea{width:100%;color:var(--text);background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:8px 9px;font-size:12px}
 
+/* P20 – Email Security & Phishing Intelligence */
+.pill.phishing_suspected,.pill.block_candidate,.pill.block_requested{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+.pill.needs_review,.pill.in_progress,.pill.dry_run,.pill.manual_required{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.no_obvious_indicator,.pill.acknowledged,.pill.approved_manual{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+[data-eml-setting]{max-width:210px}
+
 /* P19 – Identity Intelligence */
 .pill.enabled,.pill.true{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
 .pill.disabled,.pill.false{color:var(--muted)}

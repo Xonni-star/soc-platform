@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 
 SCHEMA = r"""
@@ -2541,6 +2541,270 @@ CREATE INDEX IF NOT EXISTS idx_p19_audit_object ON p19_audit_events(object_uid, 
 """
 
 
+SCHEMA20 = r"""
+CREATE TABLE IF NOT EXISTS p20_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_uid TEXT NOT NULL UNIQUE,
+  source TEXT NOT NULL DEFAULT 'manual',
+  source_ref TEXT NOT NULL DEFAULT '',
+  received_at TEXT NOT NULL,
+  subject TEXT NOT NULL DEFAULT '',
+  sender TEXT NOT NULL DEFAULT '',
+  sender_domain TEXT NOT NULL DEFAULT '',
+  reply_to TEXT NOT NULL DEFAULT '',
+  message_id TEXT NOT NULL DEFAULT '',
+  recipients TEXT NOT NULL DEFAULT '[]',
+  headers TEXT NOT NULL DEFAULT '{}',
+  body_text TEXT NOT NULL DEFAULT '',
+  body_hash TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  classification TEXT NOT NULL DEFAULT 'unbekannt',
+  risk_score REAL NOT NULL DEFAULT 0,
+  risk_level TEXT NOT NULL DEFAULT 'unbekannt',
+  verdict TEXT NOT NULL DEFAULT 'unbekannt',
+  status TEXT NOT NULL DEFAULT 'new',
+  campaign_uid TEXT NOT NULL DEFAULT '',
+  event_id INTEGER,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_p20_message_dedup ON p20_messages(source, body_hash);
+CREATE INDEX IF NOT EXISTS idx_p20_message_sender ON p20_messages(sender_domain, received_at);
+CREATE INDEX IF NOT EXISTS idx_p20_message_campaign ON p20_messages(campaign_uid);
+
+CREATE TABLE IF NOT EXISTS p20_headers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_uid TEXT NOT NULL,
+  header_name TEXT NOT NULL,
+  header_value TEXT NOT NULL DEFAULT '',
+  suspicious INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid),
+  UNIQUE(message_uid, header_name)
+);
+CREATE INDEX IF NOT EXISTS idx_p20_headers_message ON p20_headers(message_uid);
+
+CREATE TABLE IF NOT EXISTS p20_attachments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  attachment_uid TEXT NOT NULL UNIQUE,
+  message_uid TEXT NOT NULL,
+  filename TEXT NOT NULL DEFAULT '',
+  content_type TEXT NOT NULL DEFAULT '',
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  sha256 TEXT NOT NULL DEFAULT '',
+  extension TEXT NOT NULL DEFAULT '',
+  disposition TEXT NOT NULL DEFAULT '',
+  flags TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid),
+  UNIQUE(message_uid, sha256, filename)
+);
+CREATE INDEX IF NOT EXISTS idx_p20_attachments_hash ON p20_attachments(sha256);
+
+CREATE TABLE IF NOT EXISTS p20_urls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  url_uid TEXT NOT NULL UNIQUE,
+  message_uid TEXT NOT NULL,
+  url TEXT NOT NULL,
+  host TEXT NOT NULL DEFAULT '',
+  scheme TEXT NOT NULL DEFAULT '',
+  port TEXT NOT NULL DEFAULT '',
+  path_hash TEXT NOT NULL DEFAULT '',
+  is_private INTEGER NOT NULL DEFAULT 0,
+  is_ip_address INTEGER NOT NULL DEFAULT 0,
+  risk_flags TEXT NOT NULL DEFAULT '[]',
+  risk_score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid),
+  UNIQUE(message_uid, url)
+);
+CREATE INDEX IF NOT EXISTS idx_p20_urls_host ON p20_urls(host);
+
+CREATE TABLE IF NOT EXISTS p20_senders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender_key TEXT NOT NULL UNIQUE,
+  sender TEXT NOT NULL DEFAULT '',
+  domain TEXT NOT NULL DEFAULT '',
+  messages INTEGER NOT NULL DEFAULT 0,
+  first_seen TEXT,
+  last_seen TEXT,
+  max_risk REAL NOT NULL DEFAULT 0,
+  verdict TEXT NOT NULL DEFAULT 'unbekannt',
+  reputation TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p20_recipients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipient TEXT NOT NULL UNIQUE,
+  messages INTEGER NOT NULL DEFAULT 0,
+  first_seen TEXT,
+  last_seen TEXT,
+  user_id INTEGER,
+  username TEXT NOT NULL DEFAULT '',
+  matched_source TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p20_identity_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_uid TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'unbekannt',
+  match_source TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  confidence TEXT NOT NULL DEFAULT 'unknown',
+  risk_level TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid),
+  UNIQUE(message_uid, user_id, match_source)
+);
+CREATE INDEX IF NOT EXISTS idx_p20_identity_user ON p20_identity_links(user_id);
+
+CREATE TABLE IF NOT EXISTS p20_activity (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  activity_uid TEXT NOT NULL UNIQUE,
+  message_uid TEXT NOT NULL,
+  url_uid TEXT NOT NULL DEFAULT '',
+  user_id INTEGER,
+  username TEXT NOT NULL DEFAULT '',
+  source_table TEXT NOT NULL,
+  source_id TEXT NOT NULL DEFAULT '',
+  event_type TEXT NOT NULL DEFAULT '',
+  ts TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid)
+);
+CREATE INDEX IF NOT EXISTS idx_p20_activity_message ON p20_activity(message_uid, ts);
+
+CREATE TABLE IF NOT EXISTS p20_campaigns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  campaign_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  subject_pattern TEXT NOT NULL DEFAULT '',
+  sender_domain TEXT NOT NULL DEFAULT '',
+  url_host TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  message_count INTEGER NOT NULL DEFAULT 0,
+  first_seen TEXT,
+  last_seen TEXT,
+  confidence TEXT NOT NULL DEFAULT 'low',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p20_campaign_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  campaign_uid TEXT NOT NULL,
+  message_uid TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(campaign_uid) REFERENCES p20_campaigns(campaign_uid),
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid),
+  UNIQUE(campaign_uid, message_uid)
+);
+
+CREATE TABLE IF NOT EXISTS p20_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  finding_uid TEXT NOT NULL UNIQUE,
+  message_uid TEXT NOT NULL,
+  campaign_uid TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL,
+  severity TEXT NOT NULL DEFAULT 'medium',
+  title TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid)
+);
+CREATE INDEX IF NOT EXISTS idx_p20_findings_status ON p20_findings(status, severity);
+
+CREATE TABLE IF NOT EXISTS p20_iocs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ioc_uid TEXT NOT NULL UNIQUE,
+  message_uid TEXT NOT NULL,
+  ioc_type TEXT NOT NULL,
+  value TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'message_analysis',
+  confidence INTEGER NOT NULL DEFAULT 50,
+  status TEXT NOT NULL DEFAULT 'observed',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid),
+  UNIQUE(message_uid, ioc_type, value)
+);
+
+CREATE TABLE IF NOT EXISTS p20_threat_matches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  match_uid TEXT NOT NULL UNIQUE,
+  message_uid TEXT NOT NULL,
+  ioc_uid TEXT NOT NULL DEFAULT '',
+  ioc_type TEXT NOT NULL DEFAULT '',
+  value TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'iocs',
+  confidence INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid),
+  UNIQUE(message_uid, ioc_type, value, source)
+);
+
+CREATE TABLE IF NOT EXISTS p20_injection_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  injection_uid TEXT NOT NULL UNIQUE,
+  message_uid TEXT NOT NULL,
+  pattern TEXT NOT NULL DEFAULT '',
+  snippet TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL DEFAULT 'entfernt',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid),
+  UNIQUE(message_uid, pattern)
+);
+
+CREATE TABLE IF NOT EXISTS p20_response_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action_uid TEXT NOT NULL UNIQUE,
+  message_uid TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  target TEXT NOT NULL DEFAULT '',
+  dry_run INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'dry_run',
+  requested_by TEXT NOT NULL DEFAULT 'system',
+  approved_by TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  soar_execution_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(message_uid) REFERENCES p20_messages(message_uid)
+);
+CREATE INDEX IF NOT EXISTS idx_p20_response_message ON p20_response_actions(message_uid);
+
+CREATE TABLE IF NOT EXISTS p20_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+
+CREATE TABLE IF NOT EXISTS p20_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  object_uid TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p20_audit_object ON p20_audit_events(object_uid, id DESC);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -2554,6 +2818,7 @@ def init_db():
         con.executescript(SCHEMA17)
         con.executescript(SCHEMA18)
         con.executescript(SCHEMA19)
+        con.executescript(SCHEMA20)
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
             "cooldown_minutes": "INTEGER NOT NULL DEFAULT 0",
@@ -2672,6 +2937,34 @@ def init_db():
         _seed_forensics(con)
         _seed_assets(con)
         _seed_identity(con)
+        _seed_email(con)
+
+
+def _seed_email(con):
+    """P20-Defaults: lokale Analyse, keine externen Zugriffe und keine Ausführung."""
+    from . import config
+    ts = now()
+    settings = (
+        ("email.message.max_bytes", str(config.EMAIL_MAX_MESSAGE_BYTES)),
+        ("email.body.max_chars", str(config.EMAIL_MAX_BODY_CHARS)),
+        ("email.urls.max", str(config.EMAIL_MAX_URLS)),
+        ("email.attachments.max", str(config.EMAIL_MAX_ATTACHMENTS)),
+        ("email.review.max_items", str(config.EMAIL_MAX_REVIEW_ITEMS)),
+        ("email.risk.high", str(config.EMAIL_RISK_HIGH)),
+        ("email.url.fetch_enabled", "0"),
+        ("email.external.ingest_enabled", "0"),
+        ("email.attachment.execution_enabled", "0"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p20_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
+    con.execute(
+        "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,"
+        "created_by,created_at,category,threshold,window_seconds,group_by,version,status) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("p20-phishing-high", "P20 Phishing-Verdacht",
+         "Regelbasierte Auswertung lokaler E-Mail-Analyseereignisse aus P20",
+         1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE20"}}',
+         "high", "alert", "T1566", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
 
 
 def _seed_identity(con):

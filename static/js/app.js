@@ -325,7 +325,18 @@
     'identity-findings': 'identity.view',
     'access-reviews': 'identity.view',
     'identity-audit': 'identity.view',
-    'identity-settings': 'identity.view'
+    'identity-settings': 'identity.view',
+    'email-dashboard': 'email.view', 'email-messages': 'email.view',
+    'email-headers': 'email.view', 'email-bodies': 'email.view',
+    'email-attachments': 'email.view', 'email-hashes': 'email.view',
+    'email-urls': 'email.view', 'email-url-risk': 'email.view',
+    'email-senders': 'email.view', 'email-recipients': 'email.view',
+    'email-identities': 'email.view', 'email-activity': 'email.view',
+    'email-iocs': 'email.view', 'email-threat-intel': 'email.view',
+    'email-detection': 'email.view', 'email-events': 'email.view',
+    'email-findings': 'email.view', 'email-campaigns': 'email.view',
+    'email-response': 'email.view', 'email-reports': 'email.view',
+    'email-audit': 'email.view', 'email-settings': 'email.view'
   };
 
   function applyNavPermissions() {
@@ -771,7 +782,29 @@
     'identity-findings': 'Identity Findings',
     'access-reviews': 'Access Reviews',
     'identity-audit': 'Identity Audit',
-    'identity-settings': 'Identity Settings'
+    'identity-settings': 'Identity Settings',
+    'email-dashboard': 'Email Security Dashboard',
+    'email-messages': 'Message Inbox',
+    'email-headers': 'Header Analysis',
+    'email-bodies': 'Safe Body Text',
+    'email-attachments': 'Attachments',
+    'email-hashes': 'Attachment Hashes',
+    'email-urls': 'Extracted URLs',
+    'email-url-risk': 'URL Risk (no fetch)',
+    'email-senders': 'Sender Intelligence',
+    'email-recipients': 'Recipient Intelligence',
+    'email-identities': 'Identity Correlation',
+    'email-activity': 'User Activity',
+    'email-iocs': 'IOC Correlation',
+    'email-threat-intel': 'Local Threat Intel',
+    'email-detection': 'Detection & SOAR',
+    'email-events': 'Linked Events',
+    'email-findings': 'Phishing Findings',
+    'email-campaigns': 'Campaign Clustering',
+    'email-response': 'Response Actions',
+    'email-reports': 'Email Reports',
+    'email-audit': 'Email Audit',
+    'email-settings': 'Email Settings'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -874,6 +907,17 @@
     'access-reviews': 'SOC IDENTITY INTELLIGENCE',
     'identity-audit': 'SOC IDENTITY INTELLIGENCE',
     'identity-settings': 'SOC IDENTITY INTELLIGENCE',
+    'email-dashboard': 'SOC EMAIL SECURITY', 'email-messages': 'SOC EMAIL SECURITY',
+    'email-headers': 'SOC EMAIL SECURITY', 'email-bodies': 'SOC EMAIL SECURITY',
+    'email-attachments': 'SOC EMAIL SECURITY', 'email-hashes': 'SOC EMAIL SECURITY',
+    'email-urls': 'SOC EMAIL SECURITY', 'email-url-risk': 'SOC EMAIL SECURITY',
+    'email-senders': 'SOC EMAIL SECURITY', 'email-recipients': 'SOC EMAIL SECURITY',
+    'email-identities': 'SOC EMAIL SECURITY', 'email-activity': 'SOC EMAIL SECURITY',
+    'email-iocs': 'SOC EMAIL SECURITY', 'email-threat-intel': 'SOC EMAIL SECURITY',
+    'email-detection': 'SOC EMAIL SECURITY', 'email-events': 'SOC EMAIL SECURITY',
+    'email-findings': 'SOC EMAIL SECURITY', 'email-campaigns': 'SOC EMAIL SECURITY',
+    'email-response': 'SOC EMAIL SECURITY', 'email-reports': 'SOC EMAIL SECURITY',
+    'email-audit': 'SOC EMAIL SECURITY', 'email-settings': 'SOC EMAIL SECURITY',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -6273,6 +6317,8 @@
     if (qaTarget) { await handleQaClick(qaTarget); return; }
     const rngTarget = e.target.closest('[data-rng]');
     if (rngTarget) { await handleRngClick(rngTarget); return; }
+    const emlTarget = e.target.closest('[data-eml]');
+    if (emlTarget) { await handleEmlClick(emlTarget); return; }
     const idnTarget = e.target.closest('[data-idn]');
     if (idnTarget) { await handleIdnClick(idnTarget); return; }
     const assTarget = e.target.closest('[data-ass]');
@@ -8476,6 +8522,510 @@
     } catch (e) { toast(e.message, 'err'); }
   }
 
+
+  // ---------- P20 – EMAIL SECURITY & PHISHING INTELLIGENCE ----------
+
+  function emlHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function emlKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1],
+      k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function emlPill(value) {
+    const key = String(value == null || value === '' ? 'unbekannt' : value);
+    return '<span class="pill ' + esc(key) + '">' + esc(key) + '</span>';
+  }
+  function emlRisk(value) {
+    const key = String(value || 'unbekannt');
+    return '<span class="pill ' + (key === 'critical' || key === 'high' ? 'mismatch' :
+      key === 'medium' ? 'missing' : 'good') + '">' + esc(key) + '</span>';
+  }
+  function emlBtn(uid, title) {
+    return '<button class="btn ghost small" type="button" data-eml="message-detail" data-id="' +
+      esc(uid) + '">' + esc(title) + '</button>';
+  }
+  function emlTable(columns, items, emptyText) {
+    return table(columns, items || [], { empty: emptyText || 'Keine Einträge' });
+  }
+  function emlForm(title, fields, submitFn) {
+    S.emlSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-eml-field="' + esc(f.id) + '">' + (f.options || []).map(o =>
+          '<option value="' + esc(o[0]) + '"' + (value === String(o[0]) ? ' selected' : '') + '>' +
+          esc(o[1]) + '</option>').join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        input = '<textarea data-eml-field="' + esc(f.id) + '" rows="4">' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type || 'text') + '" data-eml-field="' + esc(f.id) +
+          '" value="' + esc(value) + '">';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2></div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="eml-form" class="qa-form">' + body +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function emlReason() { return { id: 'reason', label: 'Begründung', type: 'textarea', required: true }; }
+  function emlRefresh() {
+    return '<button class="btn ghost small" type="button" data-eml="refresh">Aktualisieren</button>';
+  }
+  async function emlRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => api(p)));
+        const node = $('#eml-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#eml-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    const refresh = can('email.analyze') ? [emlRefresh()] : [];
+    $('#main').innerHTML = emlHead(title, sub, refresh.concat(actions || [])) +
+      '<div id="eml-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function emlMessageDetail(uid) {
+    try {
+      const d = await api('/api/email/messages/' + encodeURIComponent(uid));
+      const safe = { message_uid: d.message_uid, received_at: d.received_at, subject: d.subject,
+        sender: d.sender, sender_domain: d.sender_domain, recipients: d.recipients,
+        classification: d.classification, risk_score: d.risk_score, risk_level: d.risk_level,
+        body_text: d.body_text, headers: d.headers, attachments: d.attachments, urls: d.urls,
+        findings: d.findings, identity_links: d.identity_links, activity: d.activity,
+        ioc_matches: d.ioc_matches, injections: d.injections, event: d.event, alerts: d.alerts,
+        responses: d.responses, note: 'HTML wurde zu Text reduziert; Geheimnisse sind maskiert' };
+      openModal('<div class="modal-heading"><div><h2>' + esc(d.subject || d.message_uid) + '</h2></div>' +
+        '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+        '<div class="qa-detail"><div class="json-view">' +
+        esc(JSON.stringify(safe, null, 2).slice(0, 12000)) + '</div></div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  async function emlCampaignDetail(uid) {
+    try {
+      const d = await api('/api/email/campaigns/' + encodeURIComponent(uid) + '/messages');
+      openModal('<div class="modal-heading"><div><h2>' + esc(uid) + '</h2></div>' +
+        '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+        '<div class="qa-detail">' + emlTable([
+          { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+          { t: 'Betreff', r: r => esc(r.subject) }, { t: 'Absenderdomäne', r: r => esc(r.sender_domain) },
+          { t: 'Risiko', r: r => emlRisk(r.risk_level) }, { t: 'Zeit', r: r => esc(short(r.received_at)) }
+        ], d.items, 'Keine Nachrichten in dieser Kampagne') + '</div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  function emlDownload(path, body, filename) {
+    fetch(path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' },
+      S.token ? { Authorization: 'Bearer ' + S.token } : {}), body: JSON.stringify(body) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+        a.download = filename; a.click(); URL.revokeObjectURL(a.href); })
+      .catch(e => toast(e.message, 'err'));
+  }
+  function emlMessageOptions(messages) {
+    return (messages.items || []).map(m => [m.message_uid, (m.subject || m.message_uid).slice(0, 80)]);
+  }
+
+  VIEWS['email-dashboard'] = async function () {
+    const actions = can('email.message.ingest') ?
+      ['<button class="btn primary small" type="button" data-eml="ingest">Nachricht aufnehmen</button>'] : [];
+    return emlRender('Email Security Dashboard',
+      'Lokale EML-/HTML-Analyse mit Korrelation zu P4, P7, P10, P18 und P19 – kein Postfachzugriff, kein URL-Abruf.',
+      actions, ['/api/email/overview', '/api/email/messages?limit=10', '/api/email/findings?limit=10',
+                '/api/email/injections?limit=10'],
+      (d, messages, findings, injections) => emlKpis([
+        ['Nachrichten', d.messages], ['Hohes Risiko', d.high_risk],
+        ['Offene Findings', d.open_findings], ['Kampagnen', d.campaigns],
+        ['URLs', d.urls, 'privat: ' + d.private_urls], ['Anhänge', d.attachments],
+        ['Identitätsverknüpfungen', d.identity_links], ['Benutzeraktivitäten', d.activities],
+        ['IOC-Treffer', d.ioc_matches], ['Prompt-Injections', d.injections],
+        ['Ereignisse', d.events], ['Alerts', d.alerts], ['Response-Aktionen', d.responses]]) +
+        '<div class="grid two"><section class="panel"><h2>Nachrichten</h2>' + emlTable([
+          { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+          { t: 'Betreff', r: r => esc(r.subject) }, { t: 'Absender', r: r => esc(r.sender) },
+          { t: 'Risiko', r: r => emlRisk(r.risk_level) },
+          { t: 'Klasse', r: r => emlPill(r.classification) }], messages.items, 'Keine Nachrichten') +
+        '</section><section class="panel"><h2>Findings</h2>' + emlTable([
+          { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Schwere', r: r => emlPill(r.severity) },
+          { t: 'Titel', r: r => esc(r.title) }, { t: 'Status', r: r => emlPill(r.status) }],
+          findings.items, 'Keine Findings') + '</section></div>' +
+        '<div class="grid two"><section class="panel"><h2>Entfernte Anweisungen</h2>' + emlTable([
+          { t: 'Muster', r: r => esc(r.pattern) }, { t: 'Ausschnitt', r: r => esc(r.snippet) },
+          { t: 'Aktion', r: r => esc(r.action) }], injections.items, 'Keine Injection-Muster') +
+        '</section><section class="panel"><h2>Grenzen</h2><div class="notice">' +
+        esc(d.note || 'URL-Fetch und externe Ingestion sind deaktiviert.') +
+        '</div><div class="cmd-note">Letzte Ansicht: ' + esc(short(d.generated_at)) + '</div></section></div>');
+  };
+
+  VIEWS['email-messages'] = async function () {
+    const actions = can('email.message.ingest') ?
+      ['<button class="btn primary small" type="button" data-eml="ingest">Nachricht aufnehmen</button>'] : [];
+    return emlRender('Message Inbox', 'Lokal aufgenommene Nachrichten mit Risiko, Klasse und Detection-Verknüpfung.',
+      actions, ['/api/email/messages?limit=500'],
+      d => '<div class="panel"><h2>Nachrichten (' + esc(d.total) + ')</h2>' + emlTable([
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Empfangen', r: r => esc(short(r.received_at)) }, { t: 'Betreff', r: r => esc(r.subject) },
+        { t: 'Absender', r: r => esc(r.sender) }, { t: 'Domäne', r: r => esc(r.sender_domain) },
+        { t: 'Score', r: r => esc(r.risk_score) }, { t: 'Risiko', r: r => emlRisk(r.risk_level) },
+        { t: 'Klasse', r: r => emlPill(r.classification) }, { t: 'Event', r: r => r.event_id ? esc(r.event_id) : '–' }],
+        d.items, 'Keine Nachrichten') + '</div>');
+  };
+
+  VIEWS['email-headers'] = async function () {
+    return emlRender('Header Analysis', 'Nur auffällige Header – Werte werden vor der Speicherung maskiert.',
+      [], ['/api/email/headers?limit=500'],
+      d => '<div class="panel"><h2>Auffällige Header</h2>' + emlTable([
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Header', r: r => esc(r.header_name) }, { t: 'Wert', r: r => esc(r.header_value) },
+        { t: 'Verdächtig', r: r => r.suspicious ? '<span class="ok">ja</span>' : 'nein' }],
+        d.items, 'Keine auffälligen Header') + '</div>');
+  };
+
+  VIEWS['email-bodies'] = async function () {
+    return emlRender('Safe Body Text', 'HTML wird ohne Ausführung zu Text reduziert; aktive Inhalte werden verworfen.',
+      [], ['/api/email/bodies?limit=200'],
+      d => '<div class="panel"><h2>Sichere Textkörper</h2>' + emlTable([
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Betreff', r: r => esc(r.subject) }, { t: 'Absender', r: r => esc(r.sender) },
+        { t: 'Text', r: r => '<div class="json-view">' + esc(String(r.body_text || '').slice(0, 300)) + '</div>' },
+        { t: 'Hash', r: r => '<span class="mono">' + esc(String(r.body_hash || '').slice(0, 16)) + '</span>' },
+        { t: 'Risiko', r: r => emlRisk(r.risk_level) }], d.items, 'Keine Textkörper') +
+        '<div class="cmd-note">' + esc(d.note) + '</div></div>');
+  };
+
+  VIEWS['email-attachments'] = async function () {
+    return emlRender('Attachments', 'Anhänge werden nur gehasht und klassifiziert – niemals gespeichert oder ausgeführt.',
+      [], ['/api/email/attachments?limit=500'],
+      d => '<div class="panel"><h2>Anhänge</h2>' + emlTable([
+        { t: 'UID', r: r => esc(r.attachment_uid) },
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Dateiname', r: r => esc(r.filename) }, { t: 'Typ', r: r => esc(r.content_type) },
+        { t: 'Größe', r: r => esc(r.size_bytes) }, { t: 'Flags', r: r => esc(r.flags) }],
+        d.items, 'Keine Anhänge') + '</div>');
+  };
+
+  VIEWS['email-hashes'] = async function () {
+    return emlRender('Attachment Hashes', 'Kanonischer SHA-256 über unveränderte Anhangsbytes ohne Dateiablage.',
+      [], ['/api/email/hashes?limit=500'],
+      d => '<div class="panel"><h2>Hash-Inventar</h2>' + emlTable([
+        { t: 'Anhang', r: r => esc(r.attachment_uid) },
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Dateiname', r: r => esc(r.filename) },
+        { t: 'SHA-256', r: r => '<span class="mono">' + esc(r.sha256) + '</span>' },
+        { t: 'Größe', r: r => esc(r.size_bytes) }, { t: 'Flags', r: r => esc(r.flags) }],
+        d.items, 'Keine Hashes') + '<div class="cmd-note">' + esc(d.note) + '</div></div>');
+  };
+
+  VIEWS['email-urls'] = async function () {
+    return emlRender('Extracted URLs', 'Links aus Text und HTML werden nur normalisiert und bewertet, nie abgerufen.',
+      [], ['/api/email/urls?limit=500'],
+      d => '<div class="panel"><h2>Extrahierte URLs</h2>' + emlTable([
+        { t: 'UID', r: r => esc(r.url_uid) },
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'URL', r: r => '<span class="mono">' + esc(r.url) + '</span>' },
+        { t: 'Host', r: r => esc(r.host) }, { t: 'Schema', r: r => esc(r.scheme) },
+        { t: 'Privat', r: r => r.is_private ? '<span class="pill mismatch">ja</span>' : 'nein' },
+        { t: 'Flags', r: r => esc(r.risk_flags) }, { t: 'Score', r: r => esc(r.risk_score) }],
+        d.items, 'Keine URLs') + '</div>');
+  };
+
+  VIEWS['email-url-risk'] = async function () {
+    return emlRender('URL Risk (no fetch)', 'SSRF-Schutz: private Ziele, IP-Literale, Shortener und blockierte Schemata.',
+      [], ['/api/email/url-risk?limit=500'],
+      d => '<div class="panel"><h2>Auffällige URL-Ziele</h2>' + emlTable([
+        { t: 'URL', r: r => '<span class="mono">' + esc(r.url) + '</span>' },
+        { t: 'Host', r: r => esc(r.host) }, { t: 'Privat', r: r => r.is_private ? 'ja' : 'nein' },
+        { t: 'IP-Literal', r: r => r.is_ip_address ? 'ja' : 'nein' },
+        { t: 'Flags', r: r => esc(r.risk_flags) }, { t: 'Score', r: r => esc(r.risk_score) }],
+        d.items, 'Keine auffälligen URLs') + '<div class="notice">' + esc(d.note) + '</div></div>');
+  };
+
+  VIEWS['email-senders'] = async function () {
+    return emlRender('Sender Intelligence', 'Absender und Domains mit Nachrichtenzahl, Zeitfenster und lokalem Status.',
+      [], ['/api/email/senders?limit=500'],
+      d => '<div class="panel"><h2>Absender</h2>' + emlTable([
+        { t: 'Schlüssel', r: r => esc(r.sender_key) }, { t: 'Absender', r: r => esc(r.sender) },
+        { t: 'Domäne', r: r => esc(r.domain) }, { t: 'Nachrichten', r: r => esc(r.messages) },
+        { t: 'Zuletzt', r: r => esc(short(r.last_seen)) }, { t: 'Max Risiko', r: r => esc(r.max_risk) },
+        { t: 'Reputation', r: r => emlPill(r.reputation) }], d.items, 'Keine Absender') + '</div>');
+  };
+
+  VIEWS['email-recipients'] = async function () {
+    return emlRender('Recipient Intelligence', 'Empfänger mit lokaler Benutzerzuordnung aus P3/P19.',
+      [], ['/api/email/recipients?limit=500'],
+      d => '<div class="panel"><h2>Empfänger</h2>' + emlTable([
+        { t: 'Adresse', r: r => esc(r.recipient) }, { t: 'Nachrichten', r: r => esc(r.messages) },
+        { t: 'Zuletzt', r: r => esc(short(r.last_seen)) }, { t: 'Benutzer', r: r => esc(r.username || 'unbekannt') },
+        { t: 'Quelle', r: r => esc(r.matched_source || 'unbekannt') }], d.items, 'Keine Empfänger') + '</div>');
+  };
+
+  VIEWS['email-identities'] = async function () {
+    return emlRender('Identity Correlation', 'Nachrichten mit Benutzern und P19-Risiko korrelieren; keine Kontoänderungen.',
+      [], ['/api/email/identities?limit=500'],
+      d => '<div class="panel"><h2>Identitätsverknüpfungen</h2>' + emlTable([
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Benutzer', r: r => esc(r.username) }, { t: 'Rolle', r: r => esc(r.role) },
+        { t: 'Adresse', r: r => esc(r.address) }, { t: 'Quelle', r: r => esc(r.match_source) },
+        { t: 'Konfidenz', r: r => esc(r.confidence) }, { t: 'P19-Risiko', r: r => emlRisk(r.risk_level) },
+        { t: 'Score', r: r => esc(r.risk_score == null ? 'unbekannt' : r.risk_score) }],
+        d.items, 'Keine Verknüpfungen') + '</div>');
+  };
+
+  VIEWS['email-activity'] = async function () {
+    return emlRender('User Activity', 'Lokale Anmelde-, Auth- und Eventdaten im Zeitfenster der Nachricht.',
+      [], ['/api/email/activity?limit=500'],
+      d => '<div class="panel"><h2>Korrelierte Aktivität</h2>' + emlTable([
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Quelle', r: r => esc(r.source_table) }, { t: 'Benutzer', r: r => esc(r.username || r.user_id || 'unbekannt') },
+        { t: 'Typ', r: r => esc(r.event_type) }, { t: 'Zeit', r: r => esc(short(r.ts)) },
+        { t: 'Detail', r: r => esc(r.detail) }], d.items, 'Keine Aktivität') + '</div>');
+  };
+
+  VIEWS['email-iocs'] = async function () {
+    return emlRender('IOC Correlation', 'Beobachtete Werte und echte Treffer aus der vorhandenen P7-IOC-Datenbank.',
+      [], ['/api/email/iocs?limit=500'],
+      d => '<div class="grid two"><section class="panel"><h2>Treffer</h2>' + emlTable([
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Typ', r: r => esc(r.ioc_type) }, { t: 'Wert', r: r => esc(r.value) },
+        { t: 'Quelle', r: r => esc(r.source) }, { t: 'Konfidenz', r: r => esc(r.confidence) }],
+        d.items, 'Keine Treffer') + '</section><section class="panel"><h2>Beobachtete Werte</h2>' + emlTable([
+        { t: 'Typ', r: r => esc(r.ioc_type) }, { t: 'Wert', r: r => esc(r.value) },
+        { t: 'Konfidenz', r: r => esc(r.confidence) }, { t: 'Status', r: r => esc(r.status) }],
+        d.observed, 'Keine beobachteten Werte') + '</section></div>');
+  };
+
+  VIEWS['email-threat-intel'] = async function () {
+    return emlRender('Local Threat Intel', 'Nur lokal gespeicherte Feeds und IOCs; P20 führt keine externen Abfragen aus.',
+      [], ['/api/email/threat-intel?limit=500'],
+      d => '<div class="grid two"><section class="panel"><h2>Feeds</h2>' + emlTable([
+        { t: 'Name', r: r => esc(r.name) }, { t: 'Typ', r: r => esc(r.type) },
+        { t: 'Status', r: r => esc(r.status) }, { t: 'Letzter Sync', r: r => esc(short(r.last_sync)) },
+        { t: 'Einträge', r: r => esc(r.count) }, { t: 'Fehler', r: r => esc(r.error || '–') }],
+        d.feeds, 'Keine Feeds') + '</section><section class="panel"><h2>IOCs</h2>' + emlTable([
+        { t: 'Typ', r: r => esc(r.type) }, { t: 'Wert', r: r => esc(r.value) },
+        { t: 'Schwere', r: r => esc(r.severity) }, { t: 'Konfidenz', r: r => esc(r.confidence) },
+        { t: 'Quelle', r: r => esc(r.source) }], d.iocs, 'Keine IOCs') +
+        '<div class="cmd-note">' + esc(d.note) + '</div></section></div>');
+  };
+
+  VIEWS['email-detection'] = async function () {
+    return emlRender('Detection & SOAR', 'Die bestehende P4-Engine und SOAR aus P10 werden genutzt – keine zweite Erkennung.',
+      [], ['/api/email/detection?limit=500'],
+      d => '<div class="grid two"><section class="panel"><h2>Regel</h2>' + emlTable([
+        { t: 'ID', r: r => esc(r.id) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Aktiv', r: r => r.enabled ? '<span class="ok">ja</span>' : 'nein' },
+        { t: 'Bedingungen', r: r => '<div class="json-view">' + esc(r.conditions) + '</div>' },
+        { t: 'Treffer', r: r => esc(r.hit_count) }], d.rules, 'Keine Regel') +
+        '</section><section class="panel"><h2>Ausführungen</h2>' + emlTable([
+        { t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Treffer', r: r => r.matched ? 'ja' : 'nein' },
+        { t: 'Detail', r: r => '<div class="json-view">' + esc(r.detail) + '</div>' }],
+        d.executions, 'Keine Ausführungen') + '</section></div>' +
+        '<div class="grid two"><section class="panel"><h2>Alerts</h2>' + emlTable([
+        { t: 'UID', r: r => esc(r.alert_uid) }, { t: 'Zeit', r: r => esc(short(r.ts)) },
+        { t: 'Schwere', r: r => emlRisk(r.severity) }, { t: 'Status', r: r => esc(r.status) },
+        { t: 'Titel', r: r => esc(r.title) }], d.alerts, 'Keine Alerts') +
+        '</section><section class="panel"><h2>SOAR</h2>' + emlTable([
+        { t: 'ID', r: r => esc(r.id) }, { t: 'Aktion', r: r => esc(r.action) },
+        { t: 'Ziel', r: r => esc(r.target) }, { t: 'Status', r: r => esc(r.status) },
+        { t: 'Detail', r: r => esc(r.detail) }], d.soar, 'Keine SOAR-Ausführungen') + '</section></div>');
+  };
+
+  VIEWS['email-events'] = async function () {
+    return emlRender('Linked Events', 'Aus P20 erzeugte Ereignisse mit Alert- und Incident-Korrelation.',
+      [], ['/api/email/events?limit=500'],
+      d => '<div class="panel"><h2>Verknüpfte Ereignisse</h2>' + emlTable([
+        { t: 'Event', r: r => esc(r.event_uid) }, { t: 'Zeit', r: r => esc(short(r.ts)) },
+        { t: 'Schwere', r: r => emlRisk(r.severity) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Status', r: r => esc(r.status) }, { t: 'Benutzer', r: r => esc(r.user_name || '–') },
+        { t: 'Host/Domäne', r: r => esc(r.host_name || '–') },
+        { t: 'Nachricht', r: r => r.message_uid ? emlBtn(r.message_uid, r.message_uid.slice(-12)) : '–' }],
+        d.items, 'Keine Ereignisse') + '</div>');
+  };
+
+  VIEWS['email-findings'] = async function () {
+    return emlRender('Phishing Findings', 'Begründete Befunde mit Statusverwaltung; jede Entscheidung wird auditiert.',
+      [], ['/api/email/findings?limit=500'],
+      d => '<div class="panel"><h2>Findings</h2>' + emlTable([
+        { t: 'UID', r: r => esc(r.finding_uid) },
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Schwere', r: r => emlRisk(r.severity) },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Beleg', r: r => esc(r.evidence) },
+        { t: 'Status', r: r => emlPill(r.status) },
+        { t: 'Aktion', r: r => can('email.analyze') && r.status !== 'closed' ?
+          '<button class="btn small" type="button" data-eml="finding-status" data-id="' +
+          esc(r.finding_uid) + '">Entscheiden</button>' : '–' }], d.items, 'Keine Findings') + '</div>');
+  };
+
+  VIEWS['email-campaigns'] = async function () {
+    return emlRender('Campaign Clustering', 'Gruppierung nach Absenderdomäne und URL-Host bzw. normalisiertem Betreff.',
+      [], ['/api/email/campaigns?limit=500'],
+      d => '<div class="panel"><h2>Kampagnen</h2>' + emlTable([
+        { t: 'UID', r: r => '<button class="btn ghost small" type="button" data-eml="campaign-detail" data-id="' +
+          esc(r.campaign_uid) + '">' + esc(r.campaign_uid.slice(-12)) + '</button>' },
+        { t: 'Name', r: r => esc(r.name) }, { t: 'Domäne', r: r => esc(r.sender_domain || 'unbekannt') },
+        { t: 'URL-Host', r: r => esc(r.url_host || 'unbekannt') },
+        { t: 'Nachrichten', r: r => esc(r.message_count) }, { t: 'Konfidenz', r: r => esc(r.confidence) },
+        { t: 'Status', r: r => emlPill(r.status) },
+        { t: 'Aktion', r: r => can('email.campaign.manage') && r.status !== 'closed' ?
+          '<button class="btn small" type="button" data-eml="campaign-status" data-id="' +
+          esc(r.campaign_uid) + '">Status</button>' : '–' }], d.items, 'Keine Kampagnen') + '</div>');
+  };
+
+  VIEWS['email-response'] = async function () {
+    const actions = can('email.response.manage') ?
+      ['<button class="btn primary small" type="button" data-eml="create-response">Dry-Run vorbereiten</button>'] : [];
+    return emlRender('Response Actions', 'Lokale Empfehlungen und Freigaben; keine Postfach-, Firewall- oder DNS-Änderung.',
+      actions, ['/api/email/response-actions?limit=500', '/api/email/messages?limit=500'],
+      (actionsData, messages) => '<div class="panel"><h2>Response-Aktionen</h2>' + emlTable([
+        { t: 'UID', r: r => esc(r.action_uid) },
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Typ', r: r => esc(r.kind) }, { t: 'Ziel', r: r => esc(r.target || '–') },
+        { t: 'Dry-Run', r: r => r.dry_run ? '<span class="ok">ja</span>' : 'nein' },
+        { t: 'Status', r: r => emlPill(r.status) }, { t: 'Begründung', r: r => esc(r.reason) },
+        { t: ' Freigabe', r: r => can('email.response.manage') && r.status === 'dry_run' ?
+          '<button class="btn small" type="button" data-eml="approve-response" data-id="' +
+          esc(r.action_uid) + '">Freigeben</button>' : esc(r.approved_by || '–') }],
+        actionsData.items, 'Keine Response-Aktionen') +
+        '<div class="notice">' + esc(messages.items.length ?
+          'Freigaben werden nur dokumentiert; die Umsetzung erfolgt manuell durch berechtigte Operatoren.' :
+          'Für Response-Aktionen ist mindestens eine Nachricht erforderlich.') + '</div></div>');
+  };
+
+  VIEWS['email-reports'] = async function () {
+    const actions = can('email.export') ?
+      ['<button class="btn primary small" type="button" data-eml="report">Bericht erstellen</button>'] : [];
+    return emlRender('Email Reports', 'JSON- und CSV-Exporte einzelner Nachrichten inklusive Findings und Korrelationen.',
+      actions, ['/api/email/messages?limit=500'],
+      d => '<div class="panel"><h2>Berichtsbasis</h2>' + emlTable([
+        { t: 'Nachricht', r: r => emlBtn(r.message_uid, r.message_uid.slice(-12)) },
+        { t: 'Betreff', r: r => esc(r.subject) }, { t: 'Absender', r: r => esc(r.sender) },
+        { t: 'Risiko', r: r => emlRisk(r.risk_level) }, { t: 'Klasse', r: r => emlPill(r.classification) }],
+        d.items, 'Keine Nachrichten für einen Bericht') + '</div>');
+  };
+
+  VIEWS['email-audit'] = async function () {
+    return emlRender('Email Audit', 'Eigene Audit-Kette zusätzlich zum zentralen audit_log – ohne Geheimniswerte.',
+      [], ['/api/email/audit?limit=500'],
+      d => '<div class="panel"><h2>Email Audit</h2>' + emlTable([
+        { t: 'Aktion', r: r => esc(r.action) }, { t: 'Objekt', r: r => esc(r.object_uid || 'system') },
+        { t: 'Actor', r: r => esc(r.actor) },
+        { t: 'Details', r: r => '<div class="json-view">' + esc(r.detail) + '</div>' },
+        { t: 'Zeit', r: r => esc(short(r.created_at)) }], d.items, 'Keine Email-Audits') + '</div>');
+  };
+
+  VIEWS['email-settings'] = async function () {
+    const actions = can('email.settings.manage') ?
+      ['<button class="btn primary small" type="button" data-eml="save-settings">Einstellungen speichern</button>'] : [];
+    return emlRender('Email Settings', 'Grenzwerte der lokalen Analyse; URL-Fetch, externe Ingestion und Anhangsausführung bleiben deaktiviert.',
+      actions, ['/api/email/settings'],
+      d => emlKpis([['URL-Fetch', d.url_fetch_enabled ? 'aktiv' : 'deaktiviert'],
+                    ['Externe Ingestion', d.external_ingest_enabled ? 'aktiv' : 'deaktiviert'],
+                    ['Anhangsausführung', d.attachment_execution_enabled ? 'aktiv' : 'deaktiviert']]) +
+        '<div class="panel"><h2>Grenzwerte</h2>' + emlTable([
+          { t: 'Schlüssel', r: r => esc(r.key) },
+          { t: 'Wert', r: r => can('email.settings.manage') &&
+            /max_bytes|max_chars|email.urls.max|email.attachments.max|max_items|risk.high/.test(r.key) ?
+            '<input type="number" data-eml-setting="' + esc(r.key) + '" value="' + esc(r.value) + '">' :
+            esc(r.value) }], d.items, 'Keine Einstellungen') +
+        '<div class="cmd-note">' + esc(d.note) + '</div></div>');
+  };
+
+  async function handleEmlClick(el) {
+    const act = el.dataset.eml;
+    const id = el.dataset.id;
+    try {
+      if (act === 'refresh' || act === 'refresh-analysis') {
+        if (act === 'refresh-analysis' && !can('email.analyze')) return;
+        emlForm(act === 'refresh' ? 'Ansicht aktualisieren' : 'E-Mail-Analyse ausführen', [emlReason()],
+          async p => api('/api/email/refresh', { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'message-detail') {
+        return await emlMessageDetail(id);
+      } else if (act === 'campaign-detail') {
+        return await emlCampaignDetail(id);
+      } else if (act === 'ingest') {
+        emlForm('E-Mail-Nachricht lokal aufnehmen', [
+          { id: 'source', label: 'Quelle', value: 'manual' },
+          { id: 'source_ref', label: 'Quellreferenz' },
+          { id: 'subject', label: 'Betreff' },
+          { id: 'sender', label: 'Absender' },
+          { id: 'body_text', label: 'Textkörper', type: 'textarea' },
+          { id: 'body_html', label: 'HTML (nur Textextraktion)', type: 'textarea' },
+          { id: 'raw_eml', label: 'EML-Rohdaten (optional)', type: 'textarea' }, emlReason()
+        ], async p => api('/api/email/messages', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'finding-status') {
+        emlForm('Finding entscheiden', [
+          { id: 'status', label: 'Status', type: 'select',
+            options: [['acknowledged', 'acknowledged'], ['in_progress', 'in_progress'],
+                      ['closed', 'closed'], ['false_positive', 'false_positive']] }, emlReason()
+        ], async p => api('/api/email/findings/' + encodeURIComponent(id), { method: 'PATCH',
+          body: JSON.stringify({ status: p.status, reason: p.reason }) }));
+      } else if (act === 'campaign-status') {
+        emlForm('Kampagnenstatus ändern', [
+          { id: 'status', label: 'Status', type: 'select',
+            options: [['open', 'open'], ['in_progress', 'in_progress'], ['closed', 'closed'],
+                      ['false_positive', 'false_positive']] }, emlReason()
+        ], async p => api('/api/email/campaigns/' + encodeURIComponent(id), { method: 'PATCH',
+          body: JSON.stringify({ status: p.status, reason: p.reason }) }));
+      } else if (act === 'create-response') {
+        const messages = await api('/api/email/messages?limit=500');
+        if (!messages.items.length) throw new Error('Für Response ist keine Nachricht vorhanden');
+        emlForm('Response-Dry-Run vorbereiten', [
+          { id: 'message_uid', label: 'Nachricht', type: 'select',
+            options: emlMessageOptions(messages) },
+          { id: 'kind', label: 'Typ', type: 'select',
+            options: [['quarantine_request', 'quarantine_request'],
+                      ['sender_block_request', 'sender_block_request'],
+                      ['url_block_request', 'url_block_request'],
+                      ['awareness_followup', 'awareness_followup']] },
+          { id: 'target', label: 'Ziel (optional)' }, emlReason()
+        ], async p => api('/api/email/response-actions', { method: 'POST',
+          body: JSON.stringify({ message_uid: p.message_uid, kind: p.kind, target: p.target,
+                                 dry_run: true, reason: p.reason }) }));
+      } else if (act === 'approve-response') {
+        emlForm('Response-Freigabe dokumentieren', [emlReason()], async p =>
+          api('/api/email/response-actions/' + encodeURIComponent(id) + '/approve', {
+            method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'report') {
+        const messages = await api('/api/email/messages?limit=500');
+        if (!messages.items.length) throw new Error('Keine Nachricht für einen Bericht vorhanden');
+        emlForm('E-Mail-Bericht erstellen', [
+          { id: 'message_uid', label: 'Nachricht', type: 'select', options: emlMessageOptions(messages) },
+          { id: 'format', label: 'Format', type: 'select', options: [['json', 'json'], ['csv', 'csv']] },
+          emlReason()
+        ], async p => emlDownload('/api/email/messages/' + encodeURIComponent(p.message_uid) + '/report',
+          { format: p.format, reason: p.reason }, 'PHASE20-email.' + p.format));
+      } else if (act === 'save-settings') {
+        const updates = {};
+        $$('[data-eml-setting]').forEach(input => { updates[input.dataset.emlSetting] = Number(input.value); });
+        emlForm('Einstellungen speichern', [emlReason()], async p => api('/api/email/settings',
+          { method: 'POST', body: JSON.stringify({ updates: updates, reason: p.reason }) }));
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'eml-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#eml-form [data-eml-field]').forEach(field => { payload[field.dataset.emlField] = field.value.trim(); });
+    const fn = S.emlSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.emlSubmit = null;
+      toast('E-Mail-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message, 'err'); }
+  });
 
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'idn-form') return;
