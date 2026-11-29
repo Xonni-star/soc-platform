@@ -161,6 +161,13 @@ PERMISSIONS: dict[str, str] = {
     "email.response.manage": "E-Mail-Response-Aktionen vorbereiten und freigeben",
     "email.export": "E-Mail-Berichte erstellen",
     "email.settings.manage": "E-Mail-Grenzwerte ändern",
+    "web.view": "Web Security & Application Protection ansehen",
+    "web.spec.import": "OpenAPI-Spezifikationen als untrusted Daten importieren",
+    "web.analyze": "Web-Analyse und Korrelation ausführen",
+    "web.response.manage": "Web-Response-Aktionen als Dry-Run vorbereiten",
+    "web.response.approve": "Kritische Web-Response-Aktionen freigeben",
+    "web.export": "Web-Sicherheitsberichte erstellen",
+    "web.settings.manage": "Web-Grenzwerte ändern",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -238,6 +245,10 @@ _EMAIL_VIEW = {"email.view"}
 _EMAIL_ANALYST = _EMAIL_VIEW | {"email.message.ingest", "email.analyze",
                                 "email.campaign.manage", "email.export"}
 _EMAIL_ADMIN = _EMAIL_ANALYST | {"email.response.manage", "email.settings.manage"}
+_WEB_VIEW = {"web.view"}
+_WEB_ANALYST = _WEB_VIEW | {"web.spec.import", "web.analyze", "web.export"}
+_WEB_RESPONDER = _WEB_ANALYST | {"web.response.manage"}
+_WEB_ADMIN = _WEB_RESPONDER | {"web.response.approve", "web.settings.manage"}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
@@ -252,7 +263,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "sla.configure", "notifications.view", "notifications.configure",
         "saved_filters.manage", "incident_categories.manage", "incident_rules.manage",
-    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN |
+    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN |
       {"command_center.manage"},
     "soc_manager": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
@@ -267,14 +278,14 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk_case.create", "risk_case.update", "recommendation.manage",
                        "risk_acceptance.approve"} | _COMPLIANCE_MANAGE | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN,
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN,
     "analyst_l1": {
         "dashboard.view", "events.view", "events.search", "events.ack",
         "alerts.view", "alerts.update", "alerts.assign",
         "incidents.view", "incidents.create", "incidents.update", "incidents.comment",
         "reports.view", "alerts.prioritize", "incidents.tasks", "sla.view",
         "notifications.view", "saved_filters.manage",
-    } | _INTEL_VIEW | _COMPLIANCE_VIEW | _AI_CHAT | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW,
+    } | _INTEL_VIEW | _COMPLIANCE_VIEW | _AI_CHAT | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW,
     "analyst_l2": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -286,7 +297,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"} | _COMPLIANCE_VIEW | _AI_WRITE |
-      _COMMAND_VIEW | _QUALITY_REVIEW | _RANGE_SIMULATE | _FORENSICS_ANALYST | _ASSETS_MANAGE | _IDENTITY_REVIEW | _EMAIL_ANALYST | {"tasks.assign"},
+      _COMMAND_VIEW | _QUALITY_REVIEW | _RANGE_SIMULATE | _FORENSICS_ANALYST | _ASSETS_MANAGE | _IDENTITY_REVIEW | _EMAIL_ANALYST | _WEB_ANALYST | {"tasks.assign"},
     "analyst_l3": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -300,7 +311,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update",
                        "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN,
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_RESPONDER,
     "auditor": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
@@ -312,8 +323,8 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
     } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"} | _AI_VIEW | _COMMAND_VIEW |
       _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | {"quality.report.manage",
                                                                     "forensics.report.manage", "assets.view", "assets.export",
-                                                                    "identity.view", "email.view", "email.export"},
-    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW,
+                                                                    "identity.view", "email.view", "email.export", "web.view", "web.export"},
+    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW,
 }
 
 # Berechtigungen, die nur ein Super Admin vergeben darf.
@@ -331,6 +342,7 @@ CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "assets.reconcile", "assets.settings.manage",
     "identity.review.manage", "identity.settings.manage",
     "email.message.ingest", "email.response.manage", "email.settings.manage",
+    "web.spec.import", "web.response.manage", "web.response.approve", "web.settings.manage",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

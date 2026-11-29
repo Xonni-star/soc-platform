@@ -147,6 +147,21 @@ EMAIL_URL_FETCH_ENABLED = False
 EMAIL_EXTERNAL_INGEST_ENABLED = False
 EMAIL_ATTACHMENT_EXECUTION_ENABLED = False
 
+# Phase 21: OpenAPI-Importe sind nicht vertrauenswürdige Daten. Es gibt keinen
+# externen Spec-Abruf, keine Ausführung und keine produktive Response-Umsetzung.
+WEB_MAX_SPEC_BYTES = int(os.getenv("SOC_WEB_MAX_SPEC_BYTES", "524288"))
+WEB_MAX_PATHS = int(os.getenv("SOC_WEB_MAX_PATHS", "500"))
+WEB_MAX_ENDPOINTS = int(os.getenv("SOC_WEB_MAX_ENDPOINTS", "1000"))
+WEB_MAX_PARAMS = int(os.getenv("SOC_WEB_MAX_PARAMS", "5000"))
+WEB_MAX_SECRETS = int(os.getenv("SOC_WEB_MAX_SECRETS", "500"))
+WEB_MAX_REVIEW_ITEMS = int(os.getenv("SOC_WEB_MAX_REVIEW", "500"))
+WEB_MAX_REPORT_ROWS = int(os.getenv("SOC_WEB_REPORT_MAX_ROWS", "5000"))
+WEB_RISK_HIGH = int(os.getenv("SOC_WEB_RISK_HIGH", "70"))
+WEB_REQUIRED_APPROVALS = 2
+WEB_URL_FETCH_ENABLED = False
+WEB_ACTIVE_SCANNING_ENABLED = False
+WEB_PRODUCTIVE_RESPONSE_ENABLED = False
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

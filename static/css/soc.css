@@ -434,6 +434,11 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .pill.no_obvious_indicator,.pill.acknowledged,.pill.approved_manual{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
 [data-eml-setting]{max-width:210px}
 
+/* P21 – Web Security & Application Protection */
+.pill.pending_approval,.pill.missing_auth,.pill.secret_in_query,.pill.secret_exposure{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.approved_manual,.pill.vulnerability_link,.pill.cookie_flags{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+[data-web-setting]{max-width:210px}
+
 /* P19 – Identity Intelligence */
 .pill.enabled,.pill.true{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
 .pill.disabled,.pill.false{color:var(--muted)}

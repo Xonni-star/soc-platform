@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 21
 
 
 SCHEMA = r"""
@@ -2804,6 +2804,262 @@ CREATE TABLE IF NOT EXISTS p20_audit_events (
 CREATE INDEX IF NOT EXISTS idx_p20_audit_object ON p20_audit_events(object_uid, id DESC);
 """
 
+SCHEMA21 = r"""
+-- Phase 21: Web Security & Application Protection. OpenAPI-Spezifikationen
+-- werden ausschließlich als nicht vertrauenswürdige lokale Dokumente behandelt.
+CREATE TABLE IF NOT EXISTS p21_specs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  spec_uid TEXT NOT NULL UNIQUE,
+  source TEXT NOT NULL DEFAULT 'manual',
+  source_ref TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  version TEXT NOT NULL DEFAULT 'unbekannt',
+  basename TEXT NOT NULL DEFAULT '',
+  spec_hash TEXT NOT NULL,
+  spec_bytes INTEGER NOT NULL DEFAULT 0,
+  paths_count INTEGER NOT NULL DEFAULT 0,
+  endpoint_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'imported',
+  imported_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  UNIQUE(source, spec_hash)
+);
+
+CREATE TABLE IF NOT EXISTS p21_endpoints (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  endpoint_uid TEXT NOT NULL UNIQUE,
+  spec_uid TEXT NOT NULL,
+  path TEXT NOT NULL,
+  host TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL,
+  operation_id TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '[]',
+  auth_required INTEGER NOT NULL DEFAULT 0,
+  deprecated INTEGER NOT NULL DEFAULT 0,
+  risk_score REAL NOT NULL DEFAULT 0,
+  risk_level TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(spec_uid) REFERENCES p21_specs(spec_uid),
+  UNIQUE(spec_uid, method, path)
+);
+CREATE INDEX IF NOT EXISTS idx_p21_endpoints_spec ON p21_endpoints(spec_uid, risk_level);
+
+CREATE TABLE IF NOT EXISTS p21_parameters (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  param_uid TEXT NOT NULL UNIQUE,
+  endpoint_uid TEXT NOT NULL,
+  spec_uid TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL DEFAULT '',
+  required INTEGER NOT NULL DEFAULT 0,
+  schema_type TEXT NOT NULL DEFAULT '',
+  example_redacted TEXT NOT NULL DEFAULT '',
+  secret_like INTEGER NOT NULL DEFAULT 0,
+  risk_score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(endpoint_uid) REFERENCES p21_endpoints(endpoint_uid),
+  UNIQUE(endpoint_uid, location, name)
+);
+CREATE INDEX IF NOT EXISTS idx_p21_params_secret ON p21_parameters(secret_like);
+
+CREATE TABLE IF NOT EXISTS p21_secrets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  secret_uid TEXT NOT NULL UNIQUE,
+  endpoint_uid TEXT NOT NULL,
+  spec_uid TEXT NOT NULL,
+  location TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT '',
+  redacted_value TEXT NOT NULL DEFAULT '[REDACTED]',
+  fingerprint TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(endpoint_uid) REFERENCES p21_endpoints(endpoint_uid),
+  UNIQUE(endpoint_uid, location, fingerprint)
+);
+
+CREATE TABLE IF NOT EXISTS p21_auth_schemes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  scheme_uid TEXT NOT NULL UNIQUE,
+  spec_uid TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  scheme_type TEXT NOT NULL DEFAULT '',
+  scheme_name TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(spec_uid) REFERENCES p21_specs(spec_uid),
+  UNIQUE(spec_uid, name)
+);
+
+CREATE TABLE IF NOT EXISTS p21_headers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  header_uid TEXT NOT NULL UNIQUE,
+  spec_uid TEXT NOT NULL,
+  endpoint_uid TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  value_redacted TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'response',
+  status TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(spec_uid) REFERENCES p21_specs(spec_uid),
+  UNIQUE(spec_uid, endpoint_uid, name, category)
+);
+
+CREATE TABLE IF NOT EXISTS p21_cookies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cookie_uid TEXT NOT NULL UNIQUE,
+  endpoint_uid TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  flags TEXT NOT NULL DEFAULT '[]',
+  missing_flags TEXT NOT NULL DEFAULT '[]',
+  risk_score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(endpoint_uid) REFERENCES p21_endpoints(endpoint_uid),
+  UNIQUE(endpoint_uid, name)
+);
+
+CREATE TABLE IF NOT EXISTS p21_cors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cors_uid TEXT NOT NULL UNIQUE,
+  spec_uid TEXT NOT NULL,
+  endpoint_uid TEXT NOT NULL DEFAULT '',
+  origin TEXT NOT NULL DEFAULT '',
+  credentials INTEGER NOT NULL DEFAULT 0,
+  methods TEXT NOT NULL DEFAULT '',
+  risk_score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(spec_uid) REFERENCES p21_specs(spec_uid),
+  UNIQUE(spec_uid, endpoint_uid, origin)
+);
+
+CREATE TABLE IF NOT EXISTS p21_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  finding_uid TEXT NOT NULL UNIQUE,
+  spec_uid TEXT NOT NULL DEFAULT '',
+  endpoint_uid TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL,
+  severity TEXT NOT NULL DEFAULT 'medium',
+  title TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(endpoint_uid) REFERENCES p21_endpoints(endpoint_uid)
+);
+CREATE INDEX IF NOT EXISTS idx_p21_findings_status ON p21_findings(status, severity);
+
+CREATE TABLE IF NOT EXISTS p21_vuln_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  endpoint_uid TEXT NOT NULL,
+  vuln_id INTEGER NOT NULL,
+  cve TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'unbekannt',
+  match_source TEXT NOT NULL DEFAULT 'path',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(endpoint_uid) REFERENCES p21_endpoints(endpoint_uid),
+  UNIQUE(endpoint_uid, vuln_id, match_source)
+);
+
+CREATE TABLE IF NOT EXISTS p21_ioc_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  endpoint_uid TEXT NOT NULL,
+  ioc_id INTEGER NOT NULL,
+  ioc_type TEXT NOT NULL DEFAULT '',
+  value TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '',
+  confidence INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(endpoint_uid) REFERENCES p21_endpoints(endpoint_uid),
+  UNIQUE(endpoint_uid, ioc_id)
+);
+
+CREATE TABLE IF NOT EXISTS p21_asset_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  endpoint_uid TEXT NOT NULL,
+  ci_uid TEXT NOT NULL,
+  ci_name TEXT NOT NULL DEFAULT '',
+  match_source TEXT NOT NULL DEFAULT '',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(endpoint_uid) REFERENCES p21_endpoints(endpoint_uid),
+  UNIQUE(endpoint_uid, ci_uid)
+);
+
+CREATE TABLE IF NOT EXISTS p21_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE,
+  endpoint_uid TEXT NOT NULL,
+  spec_uid TEXT NOT NULL,
+  event_id INTEGER NOT NULL,
+  event_type TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(endpoint_uid) REFERENCES p21_endpoints(endpoint_uid),
+  UNIQUE(endpoint_uid, event_id)
+);
+CREATE INDEX IF NOT EXISTS idx_p21_events_endpoint ON p21_events(endpoint_uid);
+
+CREATE TABLE IF NOT EXISTS p21_response_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action_uid TEXT NOT NULL UNIQUE,
+  endpoint_uid TEXT NOT NULL,
+  finding_uid TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL,
+  target TEXT NOT NULL DEFAULT '',
+  dry_run INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'dry_run',
+  requested_by TEXT NOT NULL DEFAULT 'system',
+  requested_by_id INTEGER,
+  approvals TEXT NOT NULL DEFAULT '[]',
+  approved_by TEXT NOT NULL DEFAULT '',
+  approved_at TEXT,
+  reason TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  soar_execution_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(endpoint_uid) REFERENCES p21_endpoints(endpoint_uid)
+);
+CREATE INDEX IF NOT EXISTS idx_p21_response_status ON p21_response_actions(status);
+
+CREATE TABLE IF NOT EXISTS p21_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  approval_uid TEXT NOT NULL UNIQUE,
+  action_uid TEXT NOT NULL,
+  approver TEXT NOT NULL,
+  approver_id INTEGER NOT NULL,
+  decision TEXT NOT NULL DEFAULT 'approved',
+  reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(action_uid) REFERENCES p21_response_actions(action_uid),
+  UNIQUE(action_uid, approver_id)
+);
+
+CREATE TABLE IF NOT EXISTS p21_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+
+CREATE TABLE IF NOT EXISTS p21_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  object_uid TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p21_audit_object ON p21_audit_events(object_uid, id DESC);
+"""
+
 
 def init_db():
     with session(write=True) as con:
@@ -2819,6 +3075,8 @@ def init_db():
         con.executescript(SCHEMA18)
         con.executescript(SCHEMA19)
         con.executescript(SCHEMA20)
+        con.executescript(SCHEMA21)
+        _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
             "cooldown_minutes": "INTEGER NOT NULL DEFAULT 0",
@@ -2938,6 +3196,36 @@ def init_db():
         _seed_assets(con)
         _seed_identity(con)
         _seed_email(con)
+        _seed_web(con)
+
+
+def _seed_web(con):
+    """P21-Defaults: keine externen Abrufe, kein aktives Scannen, keine Produktiv-Response."""
+    from . import config
+    ts = now()
+    settings = (
+        ("web.spec.max_bytes", str(config.WEB_MAX_SPEC_BYTES)),
+        ("web.spec.max_paths", str(config.WEB_MAX_PATHS)),
+        ("web.endpoints.max", str(config.WEB_MAX_ENDPOINTS)),
+        ("web.params.max", str(config.WEB_MAX_PARAMS)),
+        ("web.secrets.max", str(config.WEB_MAX_SECRETS)),
+        ("web.review.max_items", str(config.WEB_MAX_REVIEW_ITEMS)),
+        ("web.risk.high", str(config.WEB_RISK_HIGH)),
+        ("web.approvals.required", str(config.WEB_REQUIRED_APPROVALS)),
+        ("web.url.fetch_enabled", "0"),
+        ("web.active.scan_enabled", "0"),
+        ("web.response.production_enabled", "0"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p21_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
+    con.execute(
+        "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,"
+        "created_by,created_at,category,threshold,window_seconds,group_by,version,status) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("p21-web-high", "P21 Web Application Risiko",
+         "Regelbasierte Auswertung lokaler Web-Analyseereignisse aus P21",
+         1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE21"}}',
+         "high", "alert", "T1595", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
 
 
 def _seed_email(con):

@@ -336,7 +336,15 @@
     'email-detection': 'email.view', 'email-events': 'email.view',
     'email-findings': 'email.view', 'email-campaigns': 'email.view',
     'email-response': 'email.view', 'email-reports': 'email.view',
-    'email-audit': 'email.view', 'email-settings': 'email.view'
+    'email-audit': 'email.view', 'email-settings': 'email.view',
+    'web-dashboard': 'web.view', 'web-specs': 'web.view',
+    'web-endpoints': 'web.view', 'web-parameters': 'web.view',
+    'web-secrets': 'web.view', 'web-auth': 'web.view',
+    'web-headers': 'web.view', 'web-cookies': 'web.view',
+    'web-cors': 'web.view', 'web-vulnerabilities': 'web.view',
+    'web-threat-intel': 'web.view', 'web-assets': 'web.view',
+    'web-events': 'web.view', 'web-findings': 'web.view',
+    'web-response': 'web.view', 'web-audit': 'web.view'
   };
 
   function applyNavPermissions() {
@@ -804,7 +812,15 @@
     'email-response': 'Response Actions',
     'email-reports': 'Email Reports',
     'email-audit': 'Email Audit',
-    'email-settings': 'Email Settings'
+    'email-settings': 'Email Settings',
+    'web-dashboard': 'Web Security Dashboard', 'web-specs': 'OpenAPI Specs',
+    'web-endpoints': 'Endpoint Inventory', 'web-parameters': 'Parameters',
+    'web-secrets': 'Redacted Secrets', 'web-auth': 'Auth Schemes',
+    'web-headers': 'Header Exposure', 'web-cookies': 'Cookie Flags',
+    'web-cors': 'CORS Policy', 'web-vulnerabilities': 'Vulnerability Links',
+    'web-threat-intel': 'Threat Intel Links', 'web-assets': 'Asset Links',
+    'web-events': 'Detection Events', 'web-findings': 'Web Findings',
+    'web-response': 'Response Approvals', 'web-audit': 'Web Audit & Settings'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -918,6 +934,14 @@
     'email-findings': 'SOC EMAIL SECURITY', 'email-campaigns': 'SOC EMAIL SECURITY',
     'email-response': 'SOC EMAIL SECURITY', 'email-reports': 'SOC EMAIL SECURITY',
     'email-audit': 'SOC EMAIL SECURITY', 'email-settings': 'SOC EMAIL SECURITY',
+    'web-dashboard': 'SOC WEB SECURITY', 'web-specs': 'SOC WEB SECURITY',
+    'web-endpoints': 'SOC WEB SECURITY', 'web-parameters': 'SOC WEB SECURITY',
+    'web-secrets': 'SOC WEB SECURITY', 'web-auth': 'SOC WEB SECURITY',
+    'web-headers': 'SOC WEB SECURITY', 'web-cookies': 'SOC WEB SECURITY',
+    'web-cors': 'SOC WEB SECURITY', 'web-vulnerabilities': 'SOC WEB SECURITY',
+    'web-threat-intel': 'SOC WEB SECURITY', 'web-assets': 'SOC WEB SECURITY',
+    'web-events': 'SOC WEB SECURITY', 'web-findings': 'SOC WEB SECURITY',
+    'web-response': 'SOC WEB SECURITY', 'web-audit': 'SOC WEB SECURITY',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -6317,6 +6341,8 @@
     if (qaTarget) { await handleQaClick(qaTarget); return; }
     const rngTarget = e.target.closest('[data-rng]');
     if (rngTarget) { await handleRngClick(rngTarget); return; }
+    const webTarget = e.target.closest('[data-web]');
+    if (webTarget) { await handleWebClick(webTarget); return; }
     const emlTarget = e.target.closest('[data-eml]');
     if (emlTarget) { await handleEmlClick(emlTarget); return; }
     const idnTarget = e.target.closest('[data-idn]');
@@ -9023,6 +9049,417 @@
       closeModal();
       S.emlSubmit = null;
       toast('E-Mail-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  // ---------- P21 – WEB SECURITY & APPLICATION PROTECTION ----------
+
+  function webHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function webKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1],
+      k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function webPill(value) {
+    const key = String(value == null || value === '' ? 'unbekannt' : value);
+    return '<span class="pill ' + esc(key) + '">' + esc(key) + '</span>';
+  }
+  function webRisk(value) {
+    const key = String(value || 'unbekannt');
+    return '<span class="pill ' + (key === 'critical' || key === 'high' ? 'mismatch' :
+      key === 'medium' ? 'missing' : 'good') + '">' + esc(key) + '</span>';
+  }
+  function webBtn(uid, title) {
+    return '<button class="btn ghost small" type="button" data-web="endpoint-detail" data-id="' +
+      esc(uid) + '">' + esc(title) + '</button>';
+  }
+  function webTable(columns, items, emptyText) {
+    return table(columns, items || [], { empty: emptyText || 'Keine Einträge' });
+  }
+  function webForm(title, fields, submitFn) {
+    S.webSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-web-field="' + esc(f.id) + '">' + (f.options || []).map(o =>
+          '<option value="' + esc(o[0]) + '"' + (value === String(o[0]) ? ' selected' : '') + '>' +
+          esc(o[1]) + '</option>').join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        input = '<textarea data-web-field="' + esc(f.id) + '" rows="6">' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type || 'text') + '" data-web-field="' + esc(f.id) +
+          '" value="' + esc(value) + '">';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2></div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="web-form" class="qa-form">' + body +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function webReason() { return { id: 'reason', label: 'Begründung', type: 'textarea', required: true }; }
+  function webRefresh() {
+    return '<button class="btn ghost small" type="button" data-web="refresh">Aktualisieren</button>';
+  }
+  async function webRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => api(p)));
+        const node = $('#web-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#web-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = webHead(title, sub, [webRefresh()].concat(actions || [])) +
+      '<div id="web-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function webEndpointDetail(uid) {
+    try {
+      const d = await api('/api/web/endpoints/' + encodeURIComponent(uid));
+      const safe = {
+        endpoint_uid: d.endpoint_uid, method: d.method, path: d.path,
+        auth_required: d.auth_required, risk_score: d.risk_score, risk_level: d.risk_level,
+        parameters: d.parameters, findings: d.findings, vulnerabilities: d.vulnerabilities,
+        iocs: d.iocs, assets: d.assets, identities: d.identities, events: d.events,
+        responses: d.responses,
+        note: 'Geheimniswerte sind redigiert; keine Ausführung von Schemaausdrücken'
+      };
+      openModal('<div class="modal-heading"><div><h2>' + esc(d.method + ' ' + d.path) + '</h2></div>' +
+        '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+        '<div class="qa-detail"><div class="json-view">' +
+        esc(JSON.stringify(safe, null, 2).slice(0, 12000)) + '</div></div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  function webDownload(path, body, filename) {
+    fetch(path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' },
+      S.token ? { Authorization: 'Bearer ' + S.token } : {}), body: JSON.stringify(body) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+        a.download = filename; a.click(); URL.revokeObjectURL(a.href); })
+      .catch(e => toast(e.message, 'err'));
+  }
+  function webEndpointOptions(items) {
+    return (items.items || []).map(e => [e.endpoint_uid,
+      (e.method + ' ' + e.path).slice(0, 90)]);
+  }
+
+  VIEWS['web-dashboard'] = async function () {
+    const actions = can('web.spec.import') ?
+      ['<button class="btn primary small" type="button" data-web="import-spec">OpenAPI importieren</button>'] : [];
+    return webRender('Web Security Dashboard',
+      'Lokale, nicht vertrauenswürdige OpenAPI-Dokumente mit Korrelation zu P4, P7, P8, P10 und P18 – kein Abruf, kein Scannen.',
+      actions, ['/api/web/overview', '/api/web/endpoints?limit=10', '/api/web/findings?limit=10',
+                '/api/web/detection'],
+      (d, endpoints, findings, detectionData) => webKpis([
+        ['Spezifikationen', d.specs], ['Endpunkte', d.endpoints], ['Hohes Risiko', d.high_risk],
+        ['Parameter', d.parameters], ['Redigierte Geheimnisse', d.secrets], ['Auth-Schemes', d.auth_schemes],
+        ['Header', d.headers], ['Cookies', d.cookies], ['CORS', d.cors],
+        ['Schwachstellen-Links', d.vuln_links], ['IOC-Treffer', d.ioc_links], ['Asset-Links', d.asset_links],
+        ['Detection-Events', d.events], ['Response-Aktionen', d.response_actions],
+        ['Freigaben offen', d.awaiting_approval]]) +
+        '<div class="grid two"><section class="panel"><h2>Risiko-Endpunkte</h2>' + webTable([
+          { t: 'Endpunkt', r: r => webBtn(r.endpoint_uid, r.method + ' ' + r.path.slice(0, 40)) },
+          { t: 'Methode', r: r => esc(r.method) }, { t: 'Pfad', r: r => esc(r.path) },
+          { t: 'Auth', r: r => r.auth_required ? '<span class="ok">ja</span>' : 'nein' },
+          { t: 'Risiko', r: r => webRisk(r.risk_level) }], endpoints.items, 'Keine Endpunkte') +
+        '</section><section class="panel"><h2>Offene Findings</h2>' + webTable([
+          { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Schwere', r: r => webRisk(r.severity) },
+          { t: 'Titel', r: r => esc(r.title) }, { t: 'Status', r: r => webPill(r.status) }],
+          findings.items, 'Keine Findings') + '</section></div>' +
+        '<div class="grid two"><section class="panel"><h2>Detection &amp; SOAR</h2>' + webTable([
+          { t: 'Regel', r: r => esc(r.name) }, { t: 'Schwere', r: r => webRisk(r.severity) },
+          { t: 'Treffer', r: r => esc(r.hit_count) }], detectionData.rules, 'Keine P21-Regel') +
+        '</section><section class="panel"><h2>Grenzen</h2><div class="notice">' +
+        esc(d.note || 'Kein externer Spec-Abruf, kein aktives Scannen, keine produktive Response') +
+        '</div><div class="cmd-note">Letzte Ansicht: ' + esc(short(d.generated_at)) + '</div></section></div>');
+  };
+
+  VIEWS['web-specs'] = async function () {
+    const actions = can('web.spec.import') ?
+      ['<button class="btn primary small" type="button" data-web="import-spec">OpenAPI importieren</button>'] : [];
+    return webRender('OpenAPI Specs', 'Importierte Dokumente als nicht vertrauenswürdige Eingabe; das Original wird nicht gespeichert.',
+      actions, ['/api/web/specs?limit=500'],
+      d => '<div class="panel"><h2>Spezifikationen (' + esc(d.items.length) + ')</h2>' + webTable([
+        { t: 'UID', r: r => esc(r.spec_uid) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Version', r: r => esc(r.version) }, { t: 'Quelle', r: r => esc(r.source) },
+        { t: 'Referenz', r: r => esc(r.source_ref || 'unbekannt') },
+        { t: 'Pfade', r: r => esc(r.paths_count) }, { t: 'Endpunkte', r: r => esc(r.endpoint_count) },
+        { t: 'Importiert', r: r => esc(short(r.created_at)) }], d.items, 'Keine Spezifikationen') +
+        '<div class="cmd-note">Externe $ref werden nicht aufgelöst; es findet kein Netzwerkzugriff statt.</div></div>');
+  };
+
+  VIEWS['web-endpoints'] = async function () {
+    return webRender('Endpoint Inventory', 'Normalisierte Methoden/Pfade mit Risiko, Auth-Status und Korrelationen.',
+      [], ['/api/web/endpoints?limit=500'],
+      d => '<div class="panel"><h2>Endpunkte (' + esc(d.total) + ')</h2>' + webTable([
+        { t: 'Endpunkt', r: r => webBtn(r.endpoint_uid, r.endpoint_uid.slice(-12)) },
+        { t: 'Methode', r: r => esc(r.method) }, { t: 'Pfad', r: r => esc(r.path) },
+        { t: 'Operation', r: r => esc(r.operation_id || 'unbekannt') },
+        { t: 'Auth', r: r => r.auth_required ? '<span class="ok">ja</span>' : 'nein' },
+        { t: 'Score', r: r => esc(r.risk_score) }, { t: 'Risiko', r: r => webRisk(r.risk_level) }],
+        d.items, 'Keine Endpunkte') + '</div>');
+  };
+
+  VIEWS['web-parameters'] = async function () {
+    return webRender('Parameters', 'Parameter aus nicht vertrauenswürdigen Schemas; Beispielwerte sind redigiert.',
+      [], ['/api/web/parameters?limit=500'],
+      d => '<div class="panel"><h2>Parameter</h2>' + webTable([
+        { t: 'UID', r: r => esc(r.param_uid) }, { t: 'Endpunkt', r: r => esc(r.endpoint_uid.slice(-12)) },
+        { t: 'Name', r: r => esc(r.name) }, { t: 'Ort', r: r => esc(r.location) },
+        { t: 'Pflicht', r: r => r.required ? 'ja' : 'nein' },
+        { t: 'Typ', r: r => esc(r.schema_type || 'unbekannt') },
+        { t: 'Beispiel', r: r => esc(r.example_redacted || '–') },
+        { t: 'Geheimnis', r: r => r.secret_like ? '<span class="pill mismatch">ja</span>' : 'nein' }],
+        d.items, 'Keine Parameter') + '</div>');
+  };
+
+  VIEWS['web-secrets'] = async function () {
+    return webRender('Redacted Secrets', 'Nur Fingerabdrücke und Erkennungsart – niemals Klartextwerte.',
+      [], ['/api/web/secrets?limit=500'],
+      d => '<div class="panel"><h2>Redigierte Geheimnisse</h2>' + webTable([
+        { t: 'UID', r: r => esc(r.secret_uid) }, { t: 'Endpunkt', r: r => esc(r.endpoint_uid.slice(-12)) },
+        { t: 'Ort', r: r => esc(r.location) }, { t: 'Art', r: r => esc(r.kind) },
+        { t: 'Wert', r: r => esc(r.redacted_value) }, { t: 'Fingerprint', r: r => '<span class="mono">' + esc(r.fingerprint) + '</span>' }],
+        d.items, 'Keine Geheimnisse erkannt') + '</div>');
+  };
+
+  VIEWS['web-auth'] = async function () {
+    return webRender('Auth Schemes', 'Dokumentierte Security Schemes; nicht verifiziert, sofern keine echte Prüfung vorliegt.',
+      [], ['/api/web/auth?limit=500'],
+      d => '<div class="panel"><h2>Authentifizierungsschemes</h2>' + webTable([
+        { t: 'UID', r: r => esc(r.scheme_uid) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Typ', r: r => esc(r.scheme_type) }, { t: 'Scheme', r: r => esc(r.scheme_name) },
+        { t: 'Ort', r: r => esc(r.location) }, { t: 'Status', r: r => webPill(r.status) }],
+        d.items, 'Keine Schemes') + '</div>');
+  };
+
+  VIEWS['web-headers'] = async function () {
+    return webRender('Header Exposure', 'Header mit geheimnisartigen Werten oder unzureichender Dokumentation.',
+      [], ['/api/web/headers?limit=500'],
+      d => '<div class="panel"><h2>Header</h2>' + webTable([
+        { t: 'UID', r: r => esc(r.header_uid) }, { t: 'Endpunkt', r: r => esc(r.endpoint_uid.slice(-12)) },
+        { t: 'Name', r: r => esc(r.name) }, { t: 'Wert', r: r => esc(r.value_redacted) },
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Status', r: r => webPill(r.status) }],
+        d.items, 'Keine auffälligen Header') + '</div>');
+  };
+
+  VIEWS['web-cookies'] = async function () {
+    return webRender('Cookie Flags', 'HttpOnly, Secure und SameSite aus der Spezifikation – ohne echten Browseraufruf.',
+      [], ['/api/web/cookies?limit=500'],
+      d => '<div class="panel"><h2>Cookies</h2>' + webTable([
+        { t: 'UID', r: r => esc(r.cookie_uid) }, { t: 'Endpunkt', r: r => esc(r.endpoint_uid.slice(-12)) },
+        { t: 'Name', r: r => esc(r.name) }, { t: 'Vorhanden', r: r => esc(JSON.parse(r.flags || '[]').join(', ') || '–') },
+        { t: 'Fehlt', r: r => esc(JSON.parse(r.missing_flags || '[]').join(', ') || '–') },
+        { t: 'Score', r: r => esc(r.risk_score) }], d.items, 'Keine Cookies dokumentiert') + '</div>');
+  };
+
+  VIEWS['web-cors'] = async function () {
+    return webRender('CORS Policy', 'Nur explizit dokumentierte x-cors-Angaben; alles andere bleibt unbekannt.',
+      [], ['/api/web/cors?limit=500'],
+      d => '<div class="panel"><h2>CORS</h2>' + webTable([
+        { t: 'UID', r: r => esc(r.cors_uid) }, { t: 'Endpunkt', r: r => esc(r.endpoint_uid.slice(-12)) },
+        { t: 'Origin', r: r => esc(r.origin) }, { t: 'Credentials', r: r => r.credentials ? 'ja' : 'nein' },
+        { t: 'Methoden', r: r => esc(r.methods || 'unbekannt') }, { t: 'Score', r: r => esc(r.risk_score) }],
+        d.items, 'Keine dokumentierten CORS-Regeln') + '</div>');
+  };
+
+  VIEWS['web-vulnerabilities'] = async function () {
+    return webRender('Vulnerability Links', 'Konservative Verknüpfung mit vorhandenen P8-Schwachstellen und P11-Risiko.',
+      [], ['/api/web/vulnerabilities?limit=500'],
+      d => '<div class="panel"><h2>Schwachstellen-Verknüpfungen</h2>' + webTable([
+        { t: 'Endpunkt', r: r => webBtn(r.endpoint_uid, r.endpoint_uid.slice(-12)) },
+        { t: 'CVE', r: r => esc(r.cve || 'unbekannt') }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Schwere', r: r => webRisk(r.severity) }, { t: 'Asset', r: r => esc(r.asset_id || 'unbekannt') },
+        { t: 'P11-Risiko', r: r => webRisk(r.risk_level) }, { t: 'Quelle', r: r => esc(r.match_source) }],
+        d.items, 'Keine Verknüpfungen') + '<div class="cmd-note">' + esc(d.note) + '</div></div>');
+  };
+
+  VIEWS['web-threat-intel'] = async function () {
+    return webRender('Threat Intel Links', 'Nur lokal vorhandene IOC-Treffer und Feeds – keine externen Abfragen.',
+      [], ['/api/web/threat-intel?limit=500'],
+      d => '<div class="grid two"><section class="panel"><h2>IOC-Treffer</h2>' + webTable([
+        { t: 'Endpunkt', r: r => esc(r.endpoint_uid.slice(-12)) }, { t: 'Typ', r: r => esc(r.ioc_type) },
+        { t: 'Wert', r: r => esc(r.value) }, { t: 'Quelle', r: r => esc(r.source || 'unbekannt') },
+        { t: 'Konfidenz', r: r => esc(r.confidence) }], d.links, 'Keine IOC-Treffer') +
+        '</section><section class="panel"><h2>Lokale Feeds</h2>' + webTable([
+          { t: 'Name', r: r => esc(r.name) }, { t: 'Typ', r: r => esc(r.type) },
+          { t: 'Status', r: r => esc(r.status) }], d.feeds, 'Keine Feeds') +
+        '<div class="cmd-note">' + esc(d.note) + '</div></section></div>');
+  };
+
+  VIEWS['web-assets'] = async function () {
+    return webRender('Asset Links', 'P18-CMDB-Treffer; unverifizierte Zuordnungen bleiben ausdrücklich markiert.',
+      [], ['/api/web/assets?limit=500'],
+      d => '<div class="panel"><h2>Asset-Verknüpfungen</h2>' + webTable([
+        { t: 'Endpunkt', r: r => esc(r.endpoint_uid.slice(-12)) }, { t: 'CI', r: r => esc(r.ci_uid) },
+        { t: 'Name', r: r => esc(r.ci_name) }, { t: 'Quelle', r: r => esc(r.match_source) },
+        { t: 'Verifiziert', r: r => r.verified ? '<span class="ok">ja</span>' : 'nein' }],
+        d.items, 'Keine Asset-Verknüpfungen') + '<div class="cmd-note">' + esc(d.note) + '</div></div>');
+  };
+
+  VIEWS['web-events'] = async function () {
+    return webRender('Detection Events', 'Aus P21 erzeugte Ereignisse in der vorhandenen P4-Engine inklusive SOAR.',
+      [], ['/api/web/events?limit=500'],
+      d => '<div class="panel"><h2>Ereignisse</h2>' + webTable([
+        { t: 'Event', r: r => esc(r.event_uid) },
+        { t: 'Endpunkt', r: r => webBtn(r.endpoint_uid, r.endpoint_uid.slice(-12)) },
+        { t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Schwere', r: r => webRisk(r.severity) },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Status', r: r => esc(r.status) }],
+        d.items, 'Keine Ereignisse') + '</div>');
+  };
+
+  VIEWS['web-findings'] = async function () {
+    return webRender('Web Findings', 'Begründete Befunde mit Statusverwaltung; jede Entscheidung wird auditiert.',
+      [], ['/api/web/findings?limit=500'],
+      d => '<div class="panel"><h2>Findings</h2>' + webTable([
+        { t: 'UID', r: r => esc(r.finding_uid) },
+        { t: 'Endpunkt', r: r => webBtn(r.endpoint_uid, r.endpoint_uid.slice(-12)) },
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Schwere', r: r => webRisk(r.severity) },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Beleg', r: r => esc(r.evidence) },
+        { t: 'Status', r: r => webPill(r.status) },
+        { t: 'Aktion', r: r => can('web.analyze') && r.status !== 'closed' ?
+          '<button class="btn small" type="button" data-web="finding-status" data-id="' +
+          esc(r.finding_uid) + '">Entscheiden</button>' : '–' }], d.items, 'Keine Findings') + '</div>');
+  };
+
+  VIEWS['web-response'] = async function () {
+    const actions = can('web.response.manage') ?
+      ['<button class="btn primary small" type="button" data-web="create-response">Dry-Run vorbereiten</button>'] : [];
+    return webRender('Response Approvals', 'Dry-Runs mit Vier-Augen-Prinzip; keine WAF-, Firewall- oder Anwendungsänderung.',
+      actions, ['/api/web/response-actions?limit=500', '/api/web/endpoints?limit=500'],
+      (responseData, endpoints) => '<div class="panel"><h2>Response-Aktionen</h2>' + webTable([
+        { t: 'UID', r: r => esc(r.action_uid) },
+        { t: 'Endpunkt', r: r => webBtn(r.endpoint_uid, r.endpoint_uid.slice(-12)) },
+        { t: 'Typ', r: r => esc(r.kind) }, { t: 'Ziel', r: r => esc(r.target || '–') },
+        { t: 'Dry-Run', r: r => r.dry_run ? '<span class="ok">ja</span>' : 'nein' },
+        { t: 'Freigaben', r: r => esc((r.approvals || []).length) + '/2' },
+        { t: 'Status', r: r => webPill(r.status) }, { t: 'Begründung', r: r => esc(r.reason) },
+        { t: 'Aktion', r: r => can('web.response.approve') && r.status === 'pending_approval' ?
+          '<button class="btn small" type="button" data-web="approve-response" data-id="' +
+          esc(r.action_uid) + '">Freigeben</button>' : esc(r.approved_by || '–') }],
+        responseData.items, 'Keine Response-Aktionen') +
+        '<div class="notice">' + esc(endpoints.items.length ?
+          'Zwei unabhängige Freigaben erforderlich; Antragsteller darf nicht selbst freigeben.' :
+          'Für Response-Aktionen ist mindestens ein Endpunkt erforderlich.') + '</div></div>');
+  };
+
+  VIEWS['web-audit'] = async function () {
+    const actions = can('web.export') ?
+      ['<button class="btn small" type="button" data-web="report">Bericht erstellen</button>'] : [];
+    if (can('web.settings.manage')) actions.push('<button class="btn primary small" type="button" data-web="save-settings">Einstellungen speichern</button>');
+    return webRender('Web Audit & Settings', 'Eigene Audit-Kette zusätzlich zum zentralen audit_log und Grenzwerte der lokalen Analyse.',
+      actions, ['/api/web/audit?limit=500', '/api/web/settings', '/api/web/endpoints?limit=500'],
+      (auditData, settingsData, endpoints) => webKpis([
+        ['URL-Fetch', settingsData.url_fetch_enabled ? 'aktiv' : 'deaktiviert'],
+        ['Aktives Scannen', settingsData.active_scan_enabled ? 'aktiv' : 'deaktiviert'],
+        ['Produktive Response', settingsData.productive_response_enabled ? 'aktiv' : 'deaktiviert'],
+        ['Freigaben erforderlich', settingsData.required_approvals]]) +
+        '<div class="grid two"><section class="panel"><h2>Web Audit</h2>' + webTable([
+          { t: 'Aktion', r: r => esc(r.action) }, { t: 'Objekt', r: r => esc(r.object_uid || 'system') },
+          { t: 'Actor', r: r => esc(r.actor) },
+          { t: 'Details', r: r => '<div class="json-view">' + esc(r.detail) + '</div>' },
+          { t: 'Zeit', r: r => esc(short(r.created_at)) }], auditData.items, 'Keine Web-Audits') +
+        '</section><section class="panel"><h2>Grenzwerte</h2>' + webTable([
+          { t: 'Schlüssel', r: r => esc(r.key) },
+          { t: 'Wert', r: r => can('web.settings.manage') &&
+            /max_bytes|max_paths|endpoints.max|params.max|secrets.max|max_items|risk.high/.test(r.key) ?
+            '<input type="number" data-web-setting="' + esc(r.key) + '" value="' + esc(r.value) + '">' :
+            esc(r.value) }], settingsData.items, 'Keine Einstellungen') +
+        '<div class="cmd-note">' + esc(settingsData.note) + '</div></section></div>' +
+        '<div class="panel"><h2>Berichtsbasis</h2>' + webTable([
+          { t: 'Endpunkt', r: r => webBtn(r.endpoint_uid, r.endpoint_uid.slice(-12)) },
+          { t: 'Methode', r: r => esc(r.method) }, { t: 'Pfad', r: r => esc(r.path) },
+          { t: 'Risiko', r: r => webRisk(r.risk_level) }], endpoints.items, 'Keine Endpunkte') + '</div>');
+  };
+
+  async function handleWebClick(el) {
+    const act = el.dataset.web;
+    const id = el.dataset.id;
+    try {
+      if (act === 'refresh') {
+        webForm('Ansicht aktualisieren', [webReason()], async p =>
+          api('/api/web/refresh', { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'endpoint-detail') {
+        return await webEndpointDetail(id);
+      } else if (act === 'import-spec') {
+        webForm('OpenAPI-Dokument importieren', [
+          { id: 'source', label: 'Quelle', value: 'manual' },
+          { id: 'source_ref', label: 'Quellreferenz / Dateiname' },
+          { id: 'document', label: 'OpenAPI JSON (nicht vertrauenswürdig)', type: 'textarea' },
+          webReason()
+        ], async p => {
+          let document;
+          try { document = JSON.parse(p.document); }
+          catch (e) { throw new Error('Ungültiges JSON'); }
+          return api('/api/web/specs', { method: 'POST', body: JSON.stringify({
+            source: p.source, source_ref: p.source_ref, document: document, reason: p.reason }) });
+        });
+      } else if (act === 'finding-status') {
+        webForm('Finding entscheiden', [
+          { id: 'status', label: 'Status', type: 'select',
+            options: [['acknowledged', 'acknowledged'], ['in_progress', 'in_progress'],
+                      ['closed', 'closed'], ['false_positive', 'false_positive']] }, webReason()
+        ], async p => api('/api/web/findings/' + encodeURIComponent(id), { method: 'PATCH',
+          body: JSON.stringify({ status: p.status, reason: p.reason }) }));
+      } else if (act === 'create-response') {
+        const items = await api('/api/web/endpoints?limit=500');
+        if (!items.items.length) throw new Error('Für Response ist kein Endpunkt vorhanden');
+        webForm('Response-Dry-Run vorbereiten', [
+          { id: 'endpoint_uid', label: 'Endpunkt', type: 'select', options: webEndpointOptions(items) },
+          { id: 'kind', label: 'Typ', type: 'select',
+            options: [['waf_rule_request', 'waf_rule_request'],
+                      ['rate_limit_request', 'rate_limit_request'],
+                      ['cookie_hardening_request', 'cookie_hardening_request'],
+                      ['credential_rotation_request', 'credential_rotation_request'],
+                      ['awareness_followup', 'awareness_followup']] },
+          { id: 'target', label: 'Ziel (optional)' }, webReason()
+        ], async p => api('/api/web/response-actions', { method: 'POST', body: JSON.stringify({
+          endpoint_uid: p.endpoint_uid, kind: p.kind, target: p.target, dry_run: true,
+          reason: p.reason }) }));
+      } else if (act === 'approve-response') {
+        webForm('Freigabe dokumentieren (Vier-Augen)', [webReason()], async p =>
+          api('/api/web/response-actions/' + encodeURIComponent(id) + '/approve', {
+            method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'report') {
+        const items = await api('/api/web/endpoints?limit=500');
+        if (!items.items.length) throw new Error('Kein Endpunkt für einen Bericht vorhanden');
+        webForm('Web-Bericht erstellen', [
+          { id: 'endpoint_uid', label: 'Endpunkt', type: 'select', options: webEndpointOptions(items) },
+          { id: 'format', label: 'Format', type: 'select', options: [['json', 'json'], ['csv', 'csv']] },
+          webReason()
+        ], async p => webDownload('/api/web/endpoints/' + encodeURIComponent(p.endpoint_uid) + '/report',
+          { format: p.format, reason: p.reason }, 'PHASE21-web.' + p.format));
+      } else if (act === 'save-settings') {
+        const updates = {};
+        $$('[data-web-setting]').forEach(input => { updates[input.dataset.webSetting] = Number(input.value); });
+        webForm('Einstellungen speichern', [webReason()], async p => api('/api/web/settings',
+          { method: 'POST', body: JSON.stringify({ updates: updates, reason: p.reason }) }));
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'web-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#web-form [data-web-field]').forEach(field => { payload[field.dataset.webField] = field.value.trim(); });
+    const fn = S.webSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.webSubmit = null;
+      toast('Web-Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { toast(err.message, 'err'); }
   });
