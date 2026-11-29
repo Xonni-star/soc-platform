@@ -6,6 +6,10 @@
 > ausschließlich den Namen, den Status `unavailable`, zwei P30-Seed-Zeilen und die Metrik
 > `supply_chain_context` ergeben. Alle Abschnitte ab 2 sind daher ausdrücklich als
 > **Entwurf / Neuspezifikation im Stil von P28/P30/P31** gekennzeichnet.
+>
+> **Nachtrag 2026-11-30:** Die Statusintegration ist erfolgt. P29 ist in
+> `integration/open-phases-completion` enthalten; die damaligen
+> `unavailable`-Aussagen in P30/P31/P32 beschreiben den Stand vor dieser Integration.
 
 ---
 

@@ -34,13 +34,13 @@ Branches gepusht, keine PRs, keine Merges.
 | P20 | `feature/p20-email-security` | `db25b50` | implementiert |
 | P21 | `feature/p21-web-security` | `cd944a2` | implementiert |
 | P22 | `feature/p22-cloud-security-infrastructure-protection` | `13d47ea` (Erweiterung zu `4f0c052`) | implementiert |
-| P23 | – | – | **nicht implementiert** |
+| P23 | `feature/p23-network-intelligence` | `974b084` (integriert `5f8728e`) | implementiert; 21 Tabellen, 57 Operationen, 12 Views |
 | P24 | `feature/p24-data-security-dlp-information-protection` | `bc893ac` | implementiert |
 | P25 | `feature/p25-business-continuity-disaster-recovery` | `79c9248` | implementiert |
 | P26 | `feature/p26-security-awareness-human-risk` | `4718762` | implementiert |
 | P27 | `feature/p27-vulnerability-remediation-patch-management` | `3b81f8f` | implementiert |
-| P28 | – | – | **nicht implementiert** |
-| P29 | – | – | **nicht implementiert** |
+| P28 | `feature/p28-original-phase-implementation` | `6612375` (integriert `025680f`) | implementierte Neuspezifikation; 43 Tabellen, 55 Pfade, 24 Views |
+| P29 | `feature/p29-original-phase-implementation` | `7465bbb` (integriert `edfdb17`) | implementierte Neuspezifikation; 43 Tabellen, 55 Pfade, 24 Views |
 | P30 | `feature/p30-soc-metrics-performance-executive-intelligence` | `b2ff1eb` | implementiert |
 | P31 | `feature/p31-global-threat-intelligence-geopolitical-risk` | `541ec9e` | implementiert |
 | P32 | `feature/p32-system-integration-production-readiness` | Basis `541ec9e` (P31); kein eigener Commit-Hash in dieser Dokumentation | in Arbeit; ausschließlich Dokumentation und Abschlussbericht |
@@ -58,10 +58,10 @@ ergeben mehr Fälle als Funktionen.
 | P4 | 7 | – |
 | P5 | 10 | – |
 | P6 | 13 | – |
-| P7 | keine eigene Testdatei | Marker `phase7` in `pytest.ini`, keine `tests/test_phase7.py` |
-| P8 | keine eigene Testdatei | Marker `phase8` in `pytest.ini`, keine `tests/test_phase8.py` |
-| P9 | keine eigene Testdatei | Marker `phase9` in `pytest.ini`; nur implizit über P4/P5 abgedeckt |
-| P10 | keine eigene Testdatei | Marker `phase10` in `pytest.ini`, keine `tests/test_phase10.py` |
+| P7 | 12 | Nachtrag: `tests/test_phase7.py` |
+| P8 | 11 | Nachtrag: `tests/test_phase8.py` |
+| P9 | 13 | Nachtrag: `tests/test_phase9.py`; zusätzlich implizit über P4/P5 abgedeckt |
+| P10 | 11 | Nachtrag: `tests/test_phase10.py` |
 | P11 | 19 | – |
 | P12 | 12 | – |
 | P13 | 10 | – |
@@ -74,24 +74,26 @@ ergeben mehr Fälle als Funktionen.
 | P20 | 14 | – |
 | P21 | 13 | – |
 | P22 | 31 | – |
-| P23 | keine Testdatei | nicht implementiert |
+| P23 | 13 | `tests/test_phase23.py` |
 | P24 | 26 | – |
 | P25 | 16 | – |
 | P26 | 22 | – |
 | P27 | 26 | Browserprüfung siehe unten |
-| P28 | keine Testdatei | nicht implementiert |
-| P29 | keine Testdatei | nicht implementiert |
+| P28 | 23 | `tests/test_phase28.py`; Neuspezifikation |
+| P29 | 24 | `tests/test_phase29.py`; Neuspezifikation |
 | P30 | 16 | Phasensuite: 18 passed, 1 skipped; Browserprüfung siehe unten |
 | P31 | 16 | Phasensuite: 19 passed; Browserprüfung siehe unten |
 | P32 | keine eigenen Tests dokumentiert | Dokumentationsbranch |
 
-Summe: **395 Testfunktionen**, daraus **443 passed, 1 skipped, 3 warnings**
-(vollständige Suite: P31-Stand 363,35 s; erneute P32-Verifikation 305,58 s,
-Exit-Code 0). Der einzige Skip ist der optionale Demo-Readonly-Benutzer in
+Summe zum P32-Erstellungsstand: **395 Testfunktionen**, daraus **443 passed,
+1 skipped, 3 warnings** (P31-Stand 363,35 s; P32-Verifikation 305,58 s,
+Exit-Code 0). **Nachtrag Integration:** 497 Testfunktionen in 34 Testdateien;
+die finale Suite wird in `SOC_OPEN_PHASES_COMPLETION_REPORT.md` dokumentiert.
+Der einzige Skip bleibt der optionale Demo-Readonly-Benutzer in
 `tests/test_phase30.py`. Zwei während P30 behobene Flakiness-Ursachen:
 P27-Schemaassert `>= 27` statt `== 27` und der Ingestion-Test, der das sichtbare
-Event statt nur `process_batch()` prüft. P32 hat keine eigenen Testfunktionen
-und keine Codeänderungen; die erneute Suite bestätigt den P31-Code-Stand.
+Event statt nur `process_batch()` prüft. P32 selbst hat keine eigenen Tests;
+die Nachträge betreffen P7–P10, P23, P28 und P29.
 
 ## Browserbefunde aus FACTS.md
 

@@ -29,26 +29,27 @@ folgenden Tabelle sind unverändert aus `FACTS.md` übernommen.
 | P20 | implementiert | Email Security/Phishing Intelligence |
 | P21 | implementiert | Web Security/Application Protection |
 | P22 | implementiert | Cloud Security/Infrastructure Protection |
-| P23 | **nicht implementiert** | kein Modul, kein Testmarker, keine API/Views |
+| P23 | implementiert | Network Intelligence, 21 Tabellen, 57 Operationen, 12 Views |
 | P24 | implementiert | Data Security, DLP, Information Protection |
 | P25 | implementiert | Business Continuity/DR/Krisenmanagement ohne Produktiv-Restore |
 | P26 | implementiert | Security Awareness/Human Risk ohne externe Kommunikation |
 | P27 | implementiert | Vulnerability Remediation/Patch Operations ohne Deployment |
-| P28 | **nicht implementiert** | kein Modul, kein Testmarker, keine API/Views |
-| P29 | **nicht implementiert** | kein Modul, kein Testmarker, keine API/Views |
+| P28 | implementiert | Security Architecture Center, dokumentierte Neuspezifikation, 43 Tabellen, 55 Pfade, 24 Views |
+| P29 | implementiert | Supply Chain Risk, dokumentierte Neuspezifikation, 43 Tabellen, 55 Pfade, 24 Views |
 | P30 | implementiert | SOC Metrics/Performance/Executive Intelligence, 43 Tabellen, 55 Pfade |
 | P31 | implementiert | Global Threat Intelligence/Geopolitical Risk, 43 Tabellen, 55 Pfade |
 | P32 | in Arbeit | ausschließlich Dokumentation und Abschlussbericht |
 
 ## Einordnung der Sonderfälle
 
-- **P7, P8, P10** sind implementiert, haben aber keinen eigenen Branch. Die
-  Marker `phase7`, `phase8`, `phase9` und `phase10` existieren in `pytest.ini`;
-  eigene Testdateien `tests/test_phase7.py` bis `test_phase10.py` gibt es nicht.
-- **P9** ist nur implizit über P4/P5 abgedeckt; der eigene Marker ohne Tests
-  rechtfertigt keinen Status „implementiert“.
-- **P23, P28, P29** sind nicht implementiert: kein Modul, kein Testmarker,
-  keine API und keine Views.
+- **P7, P8, P9, P10** sind implementiert und haben jetzt eigene Testdateien
+  `tests/test_phase7.py` bis `test_phase10.py` (12/11/13/11 Tests). P9 bleibt
+  fachlich zusätzlich über P4/P5 abgedeckt.
+- **P23** ist implementiert: `soc/netintel.py`, eigener Router, 21 `p23_*`-Tabellen,
+  12 Views und eigene Tests (`tests/test_phase23.py`).
+- **P28/P29** sind implementiert, aber ausdrücklich dokumentierte
+  Neuspezifikationen. Die historischen Inhalte sind nicht rekonstruierbar;
+  nur Namen, `unavailable`-Status und P30/P31-Metriken waren belegt.
 - **P32** ist der Dokumentationsbranch auf Basis des P31-Commits `541ec9e`.
   Er umfasst ausschließlich Dokumentation und Abschlussbericht, keine neue
   Fachfunktionalität.

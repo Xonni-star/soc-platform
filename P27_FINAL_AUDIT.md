@@ -42,8 +42,9 @@ Basis: `4718762` (P26, Schema 26)
 - Echte Ticket-Updates, echte Deployments, echte Benachrichtigungen und echte
   Asset-Inventarsynchronisation.
 - Externe KI-Provider und automatische Terminplanung.
-- P23 Network Intelligence; das Modul ist in dieser Installation nicht vorhanden
-  und wird nicht simuliert.
+- **Nachtrag:** P23 Network Intelligence ist inzwischen als lokales Modul
+  vorhanden. P27 führt weiterhin keine echten Deployments oder Ticketaktionen
+  aus; P23-Beobachtungen sind read-only referenziert.
 - Kopien von CVE-, Schwachstellen- oder Asset-Stammdaten; diese verbleiben bei
   P8 beziehungsweise P18.
 

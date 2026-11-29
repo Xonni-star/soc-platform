@@ -5,6 +5,10 @@
 > **keine** Rekonstruktion einer historischen Planung. Eine ursprüngliche
 > P28-Planung existiert nachweislich nicht; die folgenden Abschnitte 2–11 sind
 > ein ausdrücklich begründeter, neuer Vorschlag im Stil von P30/P31.
+>
+> **Nachtrag 2026-11-30:** Die Statusintegration ist erfolgt. P28 ist in
+> `integration/open-phases-completion` enthalten; die damaligen
+> `unavailable`-Aussagen in P30/P31/P32 beschreiben den Stand vor dieser Integration.
 
 ---
 

@@ -277,10 +277,15 @@ def test_missing_data_never_positive_and_unavailable_modules(client, admin_heade
     assert p23["value_kind"] in {"measured", "missing"}
     assert "nicht implementiert" not in " ".join(p23.get("limitations") or [])
     risks = client.get(BASE + "/risks", headers=admin_headers).json()
-    for uid, module in (("architecture_context", "P28"), ("supply_chain_context", "P29")):
+    for uid, module, table in (("architecture_context", "P28", "p28_posture_scores"),
+                               ("supply_chain_context", "P29", "p29_posture_scores")):
         item = _metric(risks, uid)
-        assert item["value"] is None
+        # P28/P29 sind lokal implementiert; ohne lokale Posture-Daten bleibt der Wert
+        # missing, darf aber nicht mehr als "nicht implementiert" ausgegeben werden.
+        assert item["value_kind"] in {"measured", "missing"}
         assert item["sources"][0]["module"] == module
+        assert item["sources"][0]["table"] == table
+        assert "nicht implementiert" not in " ".join(item.get("limitations") or [])
     executive = client.get(BASE + "/executive", headers=admin_headers).json()
     external = _metric(executive, "external_threat_context")
     assert external["value"] is None and external["sources"][0]["module"] == "P31"

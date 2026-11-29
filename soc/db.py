@@ -8359,9 +8359,10 @@ def _seed_supply(con):
         "INSERT OR IGNORE INTO p29_sources(source_uid,title,status,source_module,source_type,"
         "source_ref,value,value_kind,data_available,data_quality,limitations,reason,"
         "created_by,created_at,updated_at) VALUES('SUPPLY-SRC-P29','P29 Supply Chain Risk',"
-        "'unavailable','P29','phase','p29-supply-chain',NULL,'missing',0,'unavailable',?,"
-        "'Historisch nicht implementiert; Neuspezifikation auf eigenem Branch.','system',?,?)",
-        (json.dumps(["P29 Supply Chain Risk ist nicht implementiert"], ensure_ascii=False), ts, ts))
+        "'available','P29','phase','p29_posture_scores',NULL,'missing',0,'unavailable',?,"
+        "'Lokale Neuspezifikation auf eigenem Branch; keine externen Verifikationen.','system',?,?)",
+        (json.dumps(["P29 ist lokal implementiert; ohne lokale Posture-Daten bleibt der Wert missing"],
+                    ensure_ascii=False), ts, ts))
     flags = (
         ("SUPPLY_EXTERNAL_FEED_ENABLED", "Externe Feeds"),
         ("SUPPLY_SIGNATURE_VERIFICATION_ENABLED", "Signaturprüfung"),
@@ -8377,7 +8378,7 @@ def _seed_supply(con):
             "VALUES(?,?,'enforced',?,1,'False','missing',0,'Hart deaktiviert','system',?,?)",
             ("SUPPLY-FLAG-" + flag, title, flag, ts, ts))
     metrics = (
-        ("supply_chain_context", "P29 Supply Chain Risk ist nicht implementiert"),
+        ("supply_chain_context", "P29 ist lokal implementiert; ohne lokale Posture-Daten bleibt der Wert missing"),
         ("suppliers_documented", "Keine Lieferanten dokumentiert"),
         ("products_documented", "Keine Produkte dokumentiert"),
         ("components_documented", "Keine Komponenten dokumentiert"),
@@ -9240,9 +9241,9 @@ def _seed_secmetrics(con):
         ("p18-assets", "P18", "p18_ci", "p18_ci,p18_exposures", "available"),
         ("p19-identity", "P19", "p19_identities", "p19_identities,p19_reviews", "available"),
         ("p27-remediation", "P27", "p27_findings", "p27_findings,p27_tasks", "available"),
-        ("p23-network", "P23", "unavailable", "nicht implementiert", "unavailable"),
-        ("p28-architecture", "P28", "unavailable", "nicht implementiert", "unavailable"),
-        ("p29-supply-chain", "P29", "unavailable", "nicht implementiert", "unavailable"),
+        ("p23-network", "P23", "p23_detections", "p23_detections,p23_assets,p23_cases", "available"),
+        ("p28-architecture", "P28", "p28_posture_scores", "p28_posture_scores,p28_components,p28_risks", "available"),
+        ("p29-supply-chain", "P29", "p29_posture_scores", "p29_posture_scores,p29_suppliers,p29_risks", "available"),
         ("external-cost-feed", "external", "unavailable", "kein Kosten-Feed konfiguriert", "unavailable"),
         ("hr-feed", "external", "unavailable", "kein HR-Feed; personenbezogene Bewertung ausgeschlossen", "unavailable"),
     )
@@ -9453,7 +9454,7 @@ def _seed_archsec(con):
         ("p11-risks", "P11", "risk_assessments", "available"),
         ("p12-controls", "P12", "control_assessments", "available"),
         ("p8-vulnerabilities", "P8", "vulnerabilities", "available"),
-        ("p28-architecture", "P28", "unavailable", "unavailable"),
+        ("p28-architecture", "P28", "p28_posture_scores", "available"),
         ("external-feeds", "external", "unavailable", "unavailable"),
         ("external-ai", "external", "unavailable", "unavailable"),
         ("live-discovery", "external", "unavailable", "unavailable"),

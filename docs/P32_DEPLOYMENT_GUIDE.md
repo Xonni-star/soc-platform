@@ -59,7 +59,7 @@ Erreichbar danach:
 
 Beim Start (Lifespan) laufen `db.init_db()`, Bereitstellung von JWT/Fernet/Ingest-Token, Bindung der WebSocket-Brücke und Start des zentralen Workers. Beim Stopp wird der Worker beendet. Die Datenbank `data/soc.sqlite3` hat aktuell den Modus `0644`; für lokalen Betrieb ist `chmod 600 data/soc.sqlite3` empfohlen (vom Dokument nicht automatisch ausgeführt). Die Secrets `admin-bootstrap.txt`, `emergency-recovery.txt`, `fernet.key`, `ingest-token.txt` und `jwt.secret` haben bereits Modus `0600`.
 
-`SCHEMA_VERSION = 29`; 528 Tabellen ohne SQLite-interne Tabellen. SCHEMA28 und SCHEMA29 sind additiv, frühere Schemata bleiben unverändert. Es existieren keine externen Backups; Wiederherstellung ist nur lokal möglich. Ein früherer P30-Zwischenfall und die fehlende Wiederherstellbarkeit des ursprünglichen DB-Hashes sind in `P32_KNOWN_ISSUES.md` und `P32_DATABASE_AUDIT.md` dokumentiert.
+`SCHEMA_VERSION = 29`. Zum P32-Erstellungsstand: 528 Tabellen ohne SQLite-interne Tabellen. **Nachtrag Integration:** 635 Tabellen, davon 21 `p23_*`, 43 `p28_*` und 43 `p29_*`; SCHEMA28/29 und die neuen additiven Schemata bleiben versionsneutral und überschreiben keine Bestandsdaten. Es existieren keine externen Backups; Wiederherstellung ist nur lokal möglich. Ein früherer P30-Zwischenfall und die fehlende Wiederherstellbarkeit des ursprünglichen DB-Hashes sind in `P32_KNOWN_ISSUES.md` und `P32_DATABASE_AUDIT.md` dokumentiert.
 
 Der lokale Start benötigt keine DNS-Auflösung und keine externen Netzwerkziele. P30/P31 enthalten keine Netzwerk-Clients; Connectoren bleiben `prepared_unverified`. Es wurden keine Live-Feeds oder echten Zielsysteme verifiziert.
 

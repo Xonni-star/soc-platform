@@ -864,10 +864,12 @@ def risks(con) -> dict:
         _metric("risk_cases_open", cases, "P11", "risk_cases", "status", "current"),
         _metric("posture_score", round(float(posture), 2) if posture is not None else None,
                 "P11", "posture_assessments", "score", "30d"),
-        _metric("architecture_context", None, "P28", "unavailable", "nicht implementiert",
-                "current", limitations=["P28 Security Architecture ist nicht implementiert"]),
-        _metric("supply_chain_context", None, "P29", "unavailable", "nicht implementiert",
-                "current", limitations=["P29 Supply Chain Risk ist nicht implementiert"]),
+        _metric("architecture_context", _count(con, "p28_posture_scores"), "P28",
+                "p28_posture_scores", "score,created_at", "current",
+                limitations=["Lokale P28-Architekturposture; keine externen Feeds oder Live-Discovery"]),
+        _metric("supply_chain_context", _count(con, "p29_posture_scores"), "P29",
+                "p29_posture_scores", "score,created_at", "current",
+                limitations=["Lokale P29-Lieferkettenposture; keine externen Feeds oder Verifikation"]),
     ]
     return _bundle("Security Posture & Risk", items)
 
