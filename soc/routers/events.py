@@ -1,10 +1,15 @@
-"""Security Events: Suche, Filter, Details, Status und Ingestion."""
+"""Security Events: Suche, Filter, Details, Status und gehärtete Ingestion."""
 from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, Request, status as http_status
 from pydantic import BaseModel
 
-from .. import config, db, security, worker
+from .. import config, db, normalization, security, worker
 from ..api_helpers import actor, client_ip, fail, integer
 
 router = APIRouter(tags=["events"])
@@ -40,6 +45,53 @@ def _filters(kwargs: dict) -> tuple[str, list]:
     elif kwargs.get("demo") != "all":
         clauses.append("is_demo=0")
     return (" WHERE " + " AND ".join(clauses) if clauses else ""), args
+
+
+def _token_hash(token: str) -> str:
+    return hmac.new(config.jwt_secret().encode(), token.encode(), hashlib.sha256).hexdigest()
+
+
+def _validated_token(token: str) -> tuple[str, str]:
+    """Gibt (source_id, endpoint_id) zurück oder lehnt den Token ab."""
+    digest = _token_hash(token)
+    with db.session(write=True) as con:
+        row = db.one(con, "SELECT source_id FROM ingest_tokens WHERE token_hash=? AND revoked=0 "
+                          "AND (expires_at IS NULL OR expires_at>?) LIMIT 1", (digest, db.now()))
+        if row:
+            con.execute("UPDATE ingest_tokens SET last_used_at=? WHERE token_hash=?", (db.now(), digest))
+            return row["source_id"], "rest-api"
+    expected = config.ingest_token()
+    if expected and hmac.compare_digest(token, expected):
+        return "", "rest-api"
+    fail(http_status.HTTP_401_UNAUTHORIZED, "Ingestion-Token ungültig")
+
+
+def _ingest(payload: str | dict, source: str, fmt: str, source_type: str,
+            endpoint_id: str = "", source_ip: str = "", audit_user: dict | None = None,
+            request: Request | None = None) -> dict:
+    text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+    ok, reason = normalization.validate_payload(text)
+    if not ok:
+        try:
+            rid = worker.enqueue_invalid(text[:config.MAX_PAYLOAD_BYTES], source[:120], reason,
+                                         fmt[:20], endpoint_id, source_ip)
+            return {"ok": False, "status": "invalid", "raw_id": rid, "reason": reason}
+        except Exception:
+            fail(http_status.HTTP_400_BAD_REQUEST, reason)
+    try:
+        rid = worker.enqueue(text, source[:120], fmt[:20], source_type, endpoint_id=endpoint_id,
+                             source_ip=source_ip)
+    except worker.RateLimitError as exc:
+        fail(http_status.HTTP_429_TOO_MANY_REQUESTS, str(exc))
+    except worker.QueueFullError as exc:
+        fail(http_status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+    except worker.IngestError as exc:
+        fail(http_status.HTTP_400_BAD_REQUEST, str(exc))
+    if audit_user and request:
+        with db.session(write=True) as con:
+            db.audit(con, audit_user["usr"], "event_ingested", "raw_events", rid,
+                     f"Quelle {source}", audit_user["user_id"], client_ip(request))
+    return {"ok": True, "raw_id": rid, "status": "queued"}
 
 
 @router.get("/api/events")
@@ -87,23 +139,16 @@ def ack_event(event_id: int, request: Request, user: dict = Depends(security.req
 @router.post("/api/ingest")
 def ingest(data: IngestPayload, request: Request,
            user: dict = Depends(security.require("events.ingest"))):
-    payload = data.payload if isinstance(data.payload, str) else __import__("json").dumps(data.payload)
-    rid = worker.enqueue(payload[:25000], data.source[:120], data.format[:20], "api")
-    with db.session(write=True) as con:
-        db.audit(con, user["usr"], "event_ingested", "raw_events", rid,
-                 f"Quelle {data.source}", user["user_id"], client_ip(request))
-    return {"ok": True, "raw_id": rid, "status": "queued"}
+    return _ingest(data.payload, data.source, data.format, "api", endpoint_id="rest-api",
+                   source_ip=client_ip(request), audit_user=user, request=request)
 
 
 @router.post("/api/ingest/token")
 def ingest_with_token(data: IngestPayload, request: Request,
                       x_ingest_token: str = Header(default="")):
-    expected = config.ingest_token()
-    if not expected:
-        fail(http_status.HTTP_503_SERVICE_UNAVAILABLE, "Kein Ingestion-Token konfiguriert")
-    import hmac
-    if not hmac.compare_digest(x_ingest_token, expected):
-        fail(http_status.HTTP_401_UNAUTHORIZED, "Ingestion-Token ungültig")
-    payload = data.payload if isinstance(data.payload, str) else __import__("json").dumps(data.payload)
-    rid = worker.enqueue(payload[:25000], data.source[:120], data.format[:20], "agent")
-    return {"ok": True, "raw_id": rid, "status": "queued"}
+    if not x_ingest_token or len(x_ingest_token) > 256:
+        fail(http_status.HTTP_401_UNAUTHORIZED, "Ingestion-Token fehlt")
+    source_id, endpoint_id = _validated_token(x_ingest_token)
+    source = source_id or data.source
+    return _ingest(data.payload, source, data.format, "agent", endpoint_id=endpoint_id,
+                   source_ip=client_ip(request))

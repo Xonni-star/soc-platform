@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -100,6 +100,61 @@ CREATE TABLE IF NOT EXISTS data_sources (
   enabled INTEGER NOT NULL DEFAULT 1,
   description TEXT NOT NULL DEFAULT ''
 );
+-- Phase 4: Verwaltung der Ingestion-Endpunkte und Zugangsdaten
+CREATE TABLE IF NOT EXISTS ingest_endpoints (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  bind_host TEXT NOT NULL DEFAULT '127.0.0.1',
+  bind_port INTEGER NOT NULL DEFAULT 0,
+  source_id TEXT NOT NULL DEFAULT '',
+  format TEXT NOT NULL DEFAULT 'auto',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  auth_mode TEXT NOT NULL DEFAULT 'token',
+  max_payload_bytes INTEGER NOT NULL DEFAULT 65536,
+  rate_limit_per_minute INTEGER NOT NULL DEFAULT 600,
+  config TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'not_configured',
+  last_success TEXT,
+  last_error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS ingest_tokens (
+  id TEXT PRIMARY KEY,
+  source_id TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  last_used_at TEXT,
+  revoked INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ingest_tokens_source ON ingest_tokens(source_id);
+CREATE TABLE IF NOT EXISTS source_credentials (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_id TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  username TEXT NOT NULL DEFAULT '',
+  secret_encrypted TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  revoked INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_source_credentials_source ON source_credentials(source_id);
+CREATE TABLE IF NOT EXISTS worker_state (
+  worker_id TEXT PRIMARY KEY,
+  started_at TEXT NOT NULL,
+  last_seen TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'starting',
+  processed_total INTEGER NOT NULL DEFAULT 0,
+  error_total INTEGER NOT NULL DEFAULT 0,
+  last_batch_at TEXT,
+  last_batch_seconds REAL NOT NULL DEFAULT 0,
+  queue_depth INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS integrations (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -121,9 +176,22 @@ CREATE TABLE IF NOT EXISTS raw_events (
   payload TEXT NOT NULL,
   status TEXT NOT NULL,
   error TEXT NOT NULL DEFAULT '',
-  received_at TEXT NOT NULL
+  received_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at TEXT,
+  last_error_at TEXT,
+  processed_at TEXT,
+  dedup_key TEXT NOT NULL DEFAULT '',
+  duplicate_count INTEGER NOT NULL DEFAULT 0,
+  ingest_endpoint_id TEXT NOT NULL DEFAULT '',
+  source_ip TEXT NOT NULL DEFAULT '',
+  priority INTEGER NOT NULL DEFAULT 0,
+  payload_size INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_raw_status ON raw_events(status);
+CREATE INDEX IF NOT EXISTS idx_raw_pending ON raw_events(status, next_attempt_at, id);
+CREATE INDEX IF NOT EXISTS idx_raw_received ON raw_events(received_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_raw_dedup ON raw_events(dedup_key) WHERE dedup_key != '';
 
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -144,12 +212,71 @@ CREATE TABLE IF NOT EXISTS events (
   status TEXT NOT NULL DEFAULT 'new',
   mitre TEXT NOT NULL DEFAULT '',
   asset_id TEXT NOT NULL DEFAULT '',
-  is_demo INTEGER NOT NULL DEFAULT 0
+  is_demo INTEGER NOT NULL DEFAULT 0,
+  normalized_json TEXT NOT NULL DEFAULT '',
+  user_name TEXT NOT NULL DEFAULT '',
+  host_name TEXT NOT NULL DEFAULT '',
+  source_id TEXT NOT NULL DEFAULT '',
+  ingest_endpoint_id TEXT NOT NULL DEFAULT '',
+  latency_ms REAL NOT NULL DEFAULT 0,
+  enrichment_status TEXT NOT NULL DEFAULT 'pending'
 );
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
 CREATE INDEX IF NOT EXISTS idx_events_severity ON events(severity);
 CREATE INDEX IF NOT EXISTS idx_events_src ON events(src_ip);
 CREATE INDEX IF NOT EXISTS idx_events_type ON events(event_type);
+CREATE INDEX IF NOT EXISTS idx_events_user ON events(user_name);
+CREATE INDEX IF NOT EXISTS idx_events_host ON events(host_name);
+CREATE INDEX IF NOT EXISTS idx_events_source_id ON events(source_id);
+CREATE INDEX IF NOT EXISTS idx_events_received ON events(received_at);
+
+-- Phase 4: getrennte Anreicherungsdaten (Original und Normalisierung bleiben unberührt)
+CREATE TABLE IF NOT EXISTS event_enrichments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id INTEGER NOT NULL,
+  enrichment_type TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT '',
+  value TEXT NOT NULL DEFAULT '{}',
+  confidence INTEGER NOT NULL DEFAULT 0,
+  trusted INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(event_id) REFERENCES events(id)
+);
+CREATE INDEX IF NOT EXISTS idx_enrich_event ON event_enrichments(event_id);
+CREATE INDEX IF NOT EXISTS idx_enrich_type ON event_enrichments(enrichment_type);
+
+-- Phase 4: persistierte Korrelationsergebnisse
+CREATE TABLE IF NOT EXISTS correlation_results (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  corr_uid TEXT NOT NULL UNIQUE,
+  scenario TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  rule_id TEXT NOT NULL DEFAULT '',
+  event_ids TEXT NOT NULL DEFAULT '[]',
+  event_count INTEGER NOT NULL DEFAULT 0,
+  src_ip TEXT NOT NULL DEFAULT '',
+  dst_ip TEXT NOT NULL DEFAULT '',
+  mitre TEXT NOT NULL DEFAULT '',
+  dedup_key TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  is_demo INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_corr_scenario ON correlation_results(scenario, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_corr_dedup ON correlation_results(dedup_key) WHERE dedup_key != '';
+
+-- Phase 4: Nachvollziehbare Regelausführung
+CREATE TABLE IF NOT EXISTS rule_executions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  rule_id TEXT NOT NULL,
+  event_id INTEGER,
+  matched INTEGER NOT NULL DEFAULT 0,
+  detail TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_rule_exec_ts ON rule_executions(ts);
+CREATE INDEX IF NOT EXISTS idx_rule_exec_rule ON rule_executions(rule_id);
 
 CREATE TABLE IF NOT EXISTS iocs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -203,9 +330,25 @@ CREATE TABLE IF NOT EXISTS alerts (
   description TEXT NOT NULL DEFAULT '',
   mitre TEXT NOT NULL DEFAULT '',
   is_demo INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL DEFAULT '',
+  src_ip TEXT NOT NULL DEFAULT '',
+  dst_ip TEXT NOT NULL DEFAULT '',
+  systems TEXT NOT NULL DEFAULT '',
+  event_ids TEXT NOT NULL DEFAULT '[]',
+  dedup_key TEXT NOT NULL DEFAULT '',
+  group_key TEXT NOT NULL DEFAULT '',
+  false_positive INTEGER NOT NULL DEFAULT 0,
+  suppressed_until TEXT,
+  escalated_at TEXT,
+  occurrences INTEGER NOT NULL DEFAULT 1,
+  last_seen_at TEXT,
+  priority INTEGER NOT NULL DEFAULT 0,
+  correlation_id TEXT NOT NULL DEFAULT '',
   FOREIGN KEY(event_id) REFERENCES events(id)
 );
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status);
+CREATE INDEX IF NOT EXISTS idx_alerts_dedup ON alerts(dedup_key);
+CREATE INDEX IF NOT EXISTS idx_alerts_group ON alerts(group_key);
 
 CREATE TABLE IF NOT EXISTS incidents (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -339,8 +482,31 @@ CREATE TABLE IF NOT EXISTS detection_rules (
   action TEXT NOT NULL DEFAULT 'alert',
   mitre TEXT NOT NULL DEFAULT '',
   created_by TEXT NOT NULL DEFAULT 'system',
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'general',
+  version INTEGER NOT NULL DEFAULT 1,
+  threshold INTEGER NOT NULL DEFAULT 0,
+  window_seconds INTEGER NOT NULL DEFAULT 300,
+  group_by TEXT NOT NULL DEFAULT 'src_ip',
+  exceptions TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'active',
+  updated_at TEXT,
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  sigma TEXT NOT NULL DEFAULT '',
+  eval_count INTEGER NOT NULL DEFAULT 0,
+  hit_count INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS detection_rule_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  action TEXT NOT NULL,
+  changed_by TEXT NOT NULL DEFAULT 'system',
+  changed_at TEXT NOT NULL,
+  snapshot TEXT NOT NULL DEFAULT '{}',
+  detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_rule_history_rule ON detection_rule_history(rule_id, version);
 CREATE TABLE IF NOT EXISTS soar_rules (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -550,7 +716,32 @@ def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
         _ensure_columns(con, "raw_events", {
-            "source_type": "TEXT NOT NULL DEFAULT ''", "is_demo": "INTEGER NOT NULL DEFAULT 0"})
+            "source_type": "TEXT NOT NULL DEFAULT ''", "is_demo": "INTEGER NOT NULL DEFAULT 0",
+            "attempts": "INTEGER NOT NULL DEFAULT 0", "next_attempt_at": "TEXT",
+            "last_error_at": "TEXT", "processed_at": "TEXT",
+            "dedup_key": "TEXT NOT NULL DEFAULT ''", "duplicate_count": "INTEGER NOT NULL DEFAULT 0",
+            "ingest_endpoint_id": "TEXT NOT NULL DEFAULT ''", "source_ip": "TEXT NOT NULL DEFAULT ''",
+            "priority": "INTEGER NOT NULL DEFAULT 0", "payload_size": "INTEGER NOT NULL DEFAULT 0"})
+        _ensure_columns(con, "events", {
+            "normalized_json": "TEXT NOT NULL DEFAULT ''", "user_name": "TEXT NOT NULL DEFAULT ''",
+            "host_name": "TEXT NOT NULL DEFAULT ''", "source_id": "TEXT NOT NULL DEFAULT ''",
+            "ingest_endpoint_id": "TEXT NOT NULL DEFAULT ''", "latency_ms": "REAL NOT NULL DEFAULT 0",
+            "enrichment_status": "TEXT NOT NULL DEFAULT 'pending'"})
+        _ensure_columns(con, "alerts", {
+            "reason": "TEXT NOT NULL DEFAULT ''", "src_ip": "TEXT NOT NULL DEFAULT ''",
+            "dst_ip": "TEXT NOT NULL DEFAULT ''", "systems": "TEXT NOT NULL DEFAULT ''",
+            "event_ids": "TEXT NOT NULL DEFAULT '[]'", "dedup_key": "TEXT NOT NULL DEFAULT ''",
+            "group_key": "TEXT NOT NULL DEFAULT ''", "false_positive": "INTEGER NOT NULL DEFAULT 0",
+            "suppressed_until": "TEXT", "escalated_at": "TEXT",
+            "occurrences": "INTEGER NOT NULL DEFAULT 1", "last_seen_at": "TEXT",
+            "priority": "INTEGER NOT NULL DEFAULT 0", "correlation_id": "TEXT NOT NULL DEFAULT ''"})
+        _ensure_columns(con, "detection_rules", {
+            "category": "TEXT NOT NULL DEFAULT 'general'", "version": "INTEGER NOT NULL DEFAULT 1",
+            "threshold": "INTEGER NOT NULL DEFAULT 0", "window_seconds": "INTEGER NOT NULL DEFAULT 300",
+            "group_by": "TEXT NOT NULL DEFAULT 'src_ip'", "exceptions": "TEXT NOT NULL DEFAULT '[]'",
+            "status": "TEXT NOT NULL DEFAULT 'active'", "updated_at": "TEXT",
+            "updated_by": "TEXT NOT NULL DEFAULT 'system'", "sigma": "TEXT NOT NULL DEFAULT ''",
+            "eval_count": "INTEGER NOT NULL DEFAULT 0", "hit_count": "INTEGER NOT NULL DEFAULT 0"})
         _ensure_columns(con, "notifications", {"priority": "TEXT NOT NULL DEFAULT 'info'"})
         _ensure_columns(con, "users", {
             "salt": "TEXT NOT NULL DEFAULT ''", "role": "TEXT NOT NULL DEFAULT 'read_only'",
@@ -631,10 +822,19 @@ def _seed_static(con):
     ]
     for rid, name, cond, sev, action, mitre in rules:
         con.execute(
-            "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,created_by,created_at) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,"
+            "created_by,created_at,category,threshold,window_seconds,group_by,version,status) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (rid, name, "Regelbasierte Korrelation aus normalisierten Ereignissen", 1,
-             json.dumps(cond), sev, action, mitre, "system", now()))
+             json.dumps(cond), sev, action, mitre, "system", now(),
+             "authentication" if "auth" in rid else "network" if "scan" in rid else "malware",
+             int(cond.get("count", cond.get("min_count", 0)) or 0),
+             int(cond.get("window_seconds", 300)),
+             str(cond.get("group_by", "src_ip")), 1, "active"))
+    con.execute(
+        "INSERT OR IGNORE INTO detection_rule_history(rule_id,version,action,changed_by,changed_at,snapshot,detail) "
+        "SELECT id,version,'created',created_by,created_at,conditions,'Systemregel bei Initialisierung' "
+        "FROM detection_rules WHERE id LIKE 'auth-%' OR id IN ('port-scan','ioc-hit','malware','exploit')")
     soar = [
         ("auto-priority-critical", "Kritische Alarme priorisieren",
          "Setzt kritische Vorfälle sofort auf Priorität critical und benachrichtigt das SOC-Management.",
@@ -727,6 +927,19 @@ def _seed_sources(con):
         "INSERT OR IGNORE INTO data_sources(id,name,type,status,config,enabled,description) "
         "VALUES('syslog','Syslog Listener','syslog','not_configured','{}',0,?)",
         ("RFC3164/RFC5424 Syslog; aktivierbar über SOC_SYSLOG_ENABLED",))
+    endpoints = [
+        ("rest-api", "HTTPS REST Ingest", "rest", "api", "json"),
+        ("syslog-udp", "Syslog UDP", "syslog-udp", "syslog", "syslog"),
+        ("syslog-tcp", "Syslog TCP", "syslog-tcp", "syslog", "syslog"),
+        ("syslog-tls", "Syslog TLS", "syslog-tls", "syslog", "syslog"),
+    ]
+    for eid, name, etype, source_id, fmt in endpoints:
+        con.execute(
+            "INSERT OR IGNORE INTO ingest_endpoints(id,name,type,bind_host,bind_port,source_id,format,enabled,"
+            "auth_mode,max_payload_bytes,rate_limit_per_minute,config,status,created_at,created_by) "
+            "VALUES(?,?,?,'127.0.0.1',0,?,?,1,'token',?,?,?,?,?, 'system')",
+            (eid, name, etype, source_id, fmt, 65536, 600, '{}',
+             'not_configured' if etype != 'rest' else 'connected', now()))
     for iid, name, typ, desc in INTEGRATION_DEFS:
         con.execute(
             "INSERT OR IGNORE INTO integrations(id,name,type,status,config,description) VALUES(?,?,?,?,?,?)",

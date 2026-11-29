@@ -1,85 +1,223 @@
-"""Hintergrundverarbeitung: Event-Pipeline, Korrelation, SOAR, Syslog und Pflege."""
+"""Hintergrundverarbeitung der SIEM-Pipeline.
+
+Empfang -> Validierung -> sichere Rohspeicherung -> Normalisierung ->
+Anreicherung -> Erkennung -> Korrelation -> SOAR -> Suche/Websocket.
+
+Die SQLite-Queue aus Phase 1/2 wird beibehalten: für das einzelne, lokal
+installierte SOC ist sie ausreichend, solange Batches, Indizes, Retry und
+Rückstauüberwachung konsequent genutzt werden. Ein externer Broker würde
+zusätzliche Infrastruktur und Treats ohne hier erkennbaren Nutzen erfordern.
+Die Grenzen dieser Entscheidung sind im SIEM-Audit dokumentiert.
+"""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import socket
+import socketserver
+import ssl
 import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import bridge, config, db, detection, normalization, notifications, soar
+from . import bridge, config, db, detection, enrichment, normalization, notifications, soar
 
 log = logging.getLogger("soc.worker")
 _stop = threading.Event()
 _thread: threading.Thread | None = None
-_syslog_thread: threading.Thread | None = None
+_syslog_threads: list[threading.Thread] = []
+_servers: list[socketserver.BaseServer] = []
 _started_at: float | None = None
+_processed_total = 0
+_error_total = 0
+_worker_id = "soc-worker-1"
+_lock = threading.Lock()
+
+
+class IngestError(Exception):
+    """Nicht akzeptierte Nachricht (Größe, Rate, Rückstau, Validierung)."""
+
+
+class RateLimitError(IngestError):
+    pass
+
+
+class QueueFullError(IngestError):
+    pass
+
+
+def _dedup_key(source: str, payload: str) -> str:
+    return "RAW-" + hashlib.sha256(f"{source}|{payload}".encode("utf-8", "replace")).hexdigest()[:40]
+
+
+def _rate_allowed(con, source: str, limit: int) -> bool:
+    if limit <= 0:
+        return True
+    since = (datetime.now(timezone.utc) - timedelta(seconds=60)).isoformat(timespec="seconds")
+    row = db.one(con, "SELECT COUNT(*) AS n FROM raw_events WHERE source_id=? AND received_at>=?",
+                 (source[:120], since))
+    return not row or row["n"] < limit
 
 
 def enqueue(payload: str, source: str, fmt: str = "auto", source_type: str = "",
-            is_demo: bool = False) -> int:
+            is_demo: bool = False, endpoint_id: str = "", source_ip: str = "",
+            priority: int = 0, rate_limit: int | None = None, dedup: bool = True) -> int:
+    """Nimmt eine Nachricht schnell und validiert in die SQLite-Queue auf."""
+    ok, reason = normalization.validate_payload(payload)
+    if not ok:
+        raise IngestError(reason)
+    key = _dedup_key(source, payload) if dedup else ""
+    limit = config.RATE_LIMIT_PER_MINUTE if rate_limit is None else int(rate_limit)
+    with db.session(write=True) as con:
+        depth = db.one(con, "SELECT COUNT(*) AS n FROM raw_events WHERE status IN ('new','retry','processing')")
+        if depth and depth["n"] >= config.MAX_QUEUE_DEPTH:
+            raise QueueFullError(f"Queue-Rückstau: {depth['n']} ausstehende Nachrichten")
+        if not _rate_allowed(con, source, limit):
+            raise RateLimitError(f"Ratenlimit für Quelle {source} erreicht")
+        cur = con.execute(
+            "INSERT OR IGNORE INTO raw_events(ts,source_id,format,source_type,is_demo,payload,status,"
+            "received_at,dedup_key,ingest_endpoint_id,source_ip,priority,payload_size) "
+            "VALUES(?,?,?,?,?,?,'new',?,?,?,?,?,?)",
+            (normalization.utc_now(), source[:120], fmt[:20], source_type[:40], int(bool(is_demo)),
+             payload, db.now(), key, endpoint_id[:64], source_ip[:64], int(priority),
+             len(payload.encode("utf-8", "replace"))))
+        if cur.rowcount == 0 and key:
+            existing = db.one(con, "SELECT id FROM raw_events WHERE dedup_key=?", (key,))
+            if existing:
+                con.execute("UPDATE raw_events SET duplicate_count=duplicate_count+1 WHERE id=?",
+                            (existing["id"],))
+                return int(existing["id"])
+        return int(cur.lastrowid)
+
+
+def enqueue_invalid(payload: str, source: str, reason: str, fmt: str = "syslog",
+                    endpoint_id: str = "", source_ip: str = "") -> int:
+    """Isoliert ungültige Nachrichten, ohne sie in die Event-Pipeline zu geben."""
     with db.session(write=True) as con:
         cur = con.execute(
-            "INSERT INTO raw_events(ts,source_id,format,source_type,is_demo,payload,status,received_at) "
-            "VALUES(?,?,?,?,?,?,?,?)",
-            (normalization.utc_now(), source[:120], fmt, source_type[:40], int(bool(is_demo)),
-             payload[:25000], "new", db.now()))
-        return cur.lastrowid
+            "INSERT INTO raw_events(ts,source_id,format,source_type,payload,status,error,received_at,"
+            "ingest_endpoint_id,source_ip,payload_size) VALUES(?,?,?,?,?,'invalid',?,?,?,?,?)",
+            (normalization.utc_now(), source[:120], fmt[:20], "untrusted", payload[:config.MAX_PAYLOAD_BYTES],
+             reason[:500], db.now(), endpoint_id[:64], source_ip[:64], len(payload)))
+        con.execute("UPDATE ingest_endpoints SET status='error', last_error=? WHERE id=?",
+                    (reason[:300], endpoint_id[:64]))
+        return int(cur.lastrowid)
+
+
+def _heartbeat_state(con, processed: int, errors: int, batch_seconds: float = 0.0):
+    depth = db.one(con, "SELECT COUNT(*) AS n FROM raw_events WHERE status IN ('new','retry','processing')")
+    con.execute(
+        "INSERT INTO worker_state(worker_id,started_at,last_seen,status,processed_total,error_total,"
+        "last_batch_at,last_batch_seconds,queue_depth) VALUES(?,?,?,'running',?,?,?,?,?) "
+        "ON CONFLICT(worker_id) DO UPDATE SET last_seen=excluded.last_seen,status='running',"
+        "processed_total=worker_state.processed_total+excluded.processed_total,"
+        "error_total=worker_state.error_total+excluded.error_total,"
+        "last_batch_at=excluded.last_batch_at,last_batch_seconds=excluded.last_batch_seconds,"
+        "queue_depth=excluded.queue_depth",
+        (_worker_id, datetime.fromtimestamp(_started_at or time.time(), timezone.utc).isoformat(
+            timespec="seconds"), db.now(), processed, errors, db.now(), batch_seconds,
+         depth["n"] if depth else 0))
 
 
 def process_batch() -> int:
-    processed = 0
+    """Verarbeitet einen begrenzten Batch; Fehler führen zu Retry oder DLQ."""
+    started = time.monotonic()
+    processed = errors = 0
+    now = db.now()
     with db.session(write=True) as con:
-        pending = db.rows(con, "SELECT * FROM raw_events WHERE status='new' ORDER BY id LIMIT 100")
+        pending = db.rows(con,
+            "SELECT * FROM raw_events WHERE status='new' OR (status='retry' AND "
+            "(next_attempt_at IS NULL OR next_attempt_at<=?)) "
+            "ORDER BY priority DESC, id ASC LIMIT ?", (now, config.MAX_BATCH_SIZE))
         for raw in pending:
+            con.execute("UPDATE raw_events SET status='processing' WHERE id=?", (raw["id"],))
             try:
                 source = raw["source_id"]
                 source_type = raw["source_type"] or raw["format"]
-                event = normalization.normalize(raw["payload"], source,
-                                                None if raw["format"] == "auto" else raw["format"],
-                                                source_type)
+                event = normalization.normalize(
+                    raw["payload"], source, None if raw["format"] == "auto" else raw["format"], source_type)
+                event_uid = "EV-" + hashlib.sha256(
+                    f"{raw['id']}|{source}|{raw['payload']}".encode("utf-8", "replace")).hexdigest()[:24]
+                event["event_uid"] = event_uid
+                event["source_id"] = source
+                event["ingest_endpoint_id"] = raw["ingest_endpoint_id"]
                 demo_source = (source.upper() == "DEMO-FEED" or source_type == "demo"
                                or bool(raw["is_demo"]))
                 event["is_demo"] = int(bool(event.get("is_demo")) or demo_source)
-                cur = con.execute(
-                    "INSERT INTO events(event_uid,ts,received_at,source,source_type,target,src_ip,dst_ip,"
-                    "dst_port,event_type,severity,title,description,raw,status,mitre,asset_id,is_demo) "
-                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (event["event_uid"], event["ts"], db.now(), event["source"], event["source_type"],
-                     event["target"], event["src_ip"], event["dst_ip"], event["dst_port"],
-                     event["event_type"], event["severity"], event["title"], event["description"],
-                     event["raw"], "new", event["mitre"], "", event["is_demo"]))
-                event["id"] = cur.lastrowid
-                con.execute("UPDATE raw_events SET status='processed' WHERE id=?", (raw["id"],))
+                received = _parse_db_ts(raw["received_at"])
+                latency = max(0.0, (datetime.now(timezone.utc) - received).total_seconds() * 1000)
+                if not db.one(con, "SELECT 1 FROM events WHERE event_uid=?", (event_uid,)):
+                    con.execute(
+                        "INSERT INTO events(event_uid,ts,received_at,source,source_type,target,src_ip,dst_ip,"
+                        "dst_port,event_type,severity,title,description,raw,status,mitre,asset_id,is_demo,"
+                        "normalized_json,user_name,host_name,source_id,ingest_endpoint_id,latency_ms) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (event_uid, event["ts"], db.now(), event["source"], event["source_type"],
+                         event["target"], event["src_ip"], event["dst_ip"], event["dst_port"],
+                         event["event_type"], event["severity"], event["title"], event["description"],
+                         event["raw"], "new", event["mitre"], "", event["is_demo"],
+                         json.dumps(event["ecs"], ensure_ascii=False)[:20000], event["user_name"],
+                         event["host_name"], source, raw["ingest_endpoint_id"], round(latency, 2)))
+                    event["id"] = con.execute("SELECT last_insert_rowid()").fetchone()[0]
+                    items = enrichment.enrich(con, event)
+                    enrichment.store(con, event["id"], items)
+                    event["enrichment"] = items
+                    alerts, incident_id = detection.evaluate_event(con, event)
+                    alert_rows = db.rows(con, "SELECT id,severity FROM alerts WHERE id IN (" +
+                                         ",".join("?" for _ in alerts) + ")", tuple(alerts)) if alerts else []
+                    soar.evaluate(con, event, alert_rows, incident_id)
+                    bridge.publish_sync({
+                        "kind": "event", "id": event["id"], "ts": event["ts"],
+                        "severity": event["severity"], "title": event["title"],
+                        "source": event["source"], "src_ip": event["src_ip"],
+                        "event_type": event["event_type"], "alerts": len(alerts),
+                        "incident": incident_id, "is_demo": event["is_demo"],
+                    })
+                con.execute("UPDATE raw_events SET status='processed', error='', processed_at=?, "
+                            "next_attempt_at=NULL WHERE id=?", (db.now(), raw["id"]))
                 source_ids = {source}
-                if source_type in ("api", "agent"):
+                if source_type in ("api", "agent", "rest"):
                     source_ids.add("ingest-api")
                 for source_id in source_ids:
                     con.execute("UPDATE data_sources SET event_count=event_count+1, status='connected', "
                                 "last_success=?, last_error='' WHERE id=?", (db.now(), source_id))
-                alerts, incident_id = detection.evaluate_event(con, event)
-                alert_rows = db.rows(con, "SELECT id,severity FROM alerts WHERE id IN (" +
-                                     ",".join("?" for _ in alerts) + ")", tuple(alerts)) if alerts else []
-                soar.evaluate(con, event, alert_rows, incident_id)
-                bridge.publish_sync({
-                    "kind": "event", "id": event["id"], "ts": event["ts"],
-                    "severity": event["severity"], "title": event["title"],
-                    "source": event["source"], "src_ip": event["src_ip"],
-                    "event_type": event["event_type"], "alerts": len(alerts),
-                    "incident": incident_id, "is_demo": event["is_demo"],
-                })
+                if raw["ingest_endpoint_id"]:
+                    con.execute("UPDATE ingest_endpoints SET status='connected', last_success=?, "
+                                "last_error='' WHERE id=?", (db.now(), raw["ingest_endpoint_id"]))
                 processed += 1
             except Exception as exc:
+                errors += 1
                 log.exception("Ereignis %s konnte nicht verarbeitet werden", raw["id"])
-                con.execute("UPDATE raw_events SET status='error', error=? WHERE id=?",
-                            (str(exc)[:500], raw["id"]))
-                notifications.create(
-                    con, "Systemproblem: Ereignisverarbeitung",
-                    f"Rohereignis {raw['id']} konnte nicht normalisiert werden: {str(exc)[:240]}",
-                    priority="high", ref_type="system", ref_id=raw["id"])
+                attempts = int(raw["attempts"] or 0) + 1
+                error = str(exc)[:500]
+                if attempts >= config.MAX_ATTEMPTS:
+                    con.execute("UPDATE raw_events SET status='dead', attempts=?, error=?, last_error_at=? "
+                                "WHERE id=?", (attempts, "DLQ: " + error, db.now(), raw["id"]))
+                    notifications.create(
+                        con, "Dead Letter Queue: Ereignis verworfen",
+                        f"Rohereignis {raw['id']} nach {attempts} Versuchen in DLQ: {error[:200]}",
+                        priority="high", ref_type="raw_event", ref_id=raw["id"])
+                else:
+                    delay = config.RETRY_DELAY_SECONDS * attempts
+                    next_at = (datetime.now(timezone.utc) + timedelta(seconds=delay)).isoformat(
+                        timespec="seconds")
+                    con.execute("UPDATE raw_events SET status='retry', attempts=?, error=?, "
+                                "last_error_at=?, next_attempt_at=? WHERE id=?",
+                                (attempts, error, db.now(), next_at, raw["id"]))
+    global _processed_total, _error_total
+    with _lock:
+        _processed_total += processed
+        _error_total += errors
+    elapsed = time.monotonic() - started
+    with db.session(write=True) as con:
+        _heartbeat_state(con, processed, errors, elapsed)
     return processed
+
+
+def _parse_db_ts(value: str) -> datetime:
+    return detection._parse_ts(value)
 
 
 def heartbeat():
@@ -88,15 +226,20 @@ def heartbeat():
         "event_type": "heartbeat", "severity": "info", "source": "soc-internal",
         "message": "SOC event pipeline healthy",
     })
-    enqueue(payload, "soc-internal", "json", "self")
+    enqueue(payload, "soc-internal", "json", "self", dedup=False)
 
 
 def cleanup():
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=config.RETENTION_DAYS)).isoformat(timespec="seconds")
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=config.RETENTION_DAYS)).isoformat(
+        timespec="seconds")
     with db.session(write=True) as con:
         con.execute("DELETE FROM incident_events WHERE event_id IN (SELECT id FROM events WHERE ts<?)",
                     (cutoff,))
         con.execute("DELETE FROM alerts WHERE event_id IN (SELECT id FROM events WHERE ts<?)", (cutoff,))
+        con.execute("DELETE FROM event_enrichments WHERE event_id IN (SELECT id FROM events WHERE ts<?)",
+                    (cutoff,))
+        con.execute("DELETE FROM correlation_results WHERE created_at<?", (cutoff,))
+        con.execute("DELETE FROM rule_executions WHERE ts<?", (cutoff,))
         con.execute("DELETE FROM events WHERE ts<?", (cutoff,))
         con.execute("DELETE FROM raw_events WHERE ts<?", (cutoff,))
         con.execute("DELETE FROM sessions WHERE expires_at<?", (db.now(),))
@@ -104,50 +247,148 @@ def cleanup():
         iam.prune_auth_logs(con, int(iam.get_policy(con, "audit_retention_days")))
 
 
-def _syslog_loop():
+def _set_source_status(source_id: str, status: str, error: str = "") -> None:
+    with db.session(write=True) as con:
+        con.execute("UPDATE data_sources SET status=?, last_error=? WHERE id=?",
+                    (status, error[:300], source_id))
+
+
+def _handle_syslog(data: bytes, endpoint_id: str, source_ip: str = "") -> None:
+    """Syslog-Nachricht validieren und als vertrauenswürdig markiert einreihen."""
+    if len(data) > config.MAX_PAYLOAD_BYTES:
+        enqueue_invalid(data[:200].decode("utf-8", "replace"), "syslog",
+                        f"Nachricht zu groß ({len(data)} Bytes)", "syslog", endpoint_id, source_ip)
+        return
+    try:
+        text = data.decode("utf-8", "strict").strip()
+    except UnicodeDecodeError:
+        enqueue_invalid(data[:200].decode("utf-8", "replace"), "syslog", "Ungültige UTF-8-Kodierung",
+                        "syslog", endpoint_id, source_ip)
+        return
+    ok, reason = normalization.validate_payload(text)
+    if not ok or not (text.startswith("<") or " " in text):
+        enqueue_invalid(text[:200], "syslog", reason or "Keine gültige Syslog-Nachricht",
+                        "syslog", endpoint_id, source_ip)
+        return
+    try:
+        enqueue(text, "syslog", "syslog", "syslog", endpoint_id=endpoint_id, source_ip=source_ip)
+    except IngestError as exc:
+        enqueue_invalid(text[:200], "syslog", str(exc), "syslog", endpoint_id, source_ip)
+
+
+def _syslog_udp_loop():
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.settimeout(1.0)
     try:
         sock.bind((config.SYSLOG_HOST, config.SYSLOG_PORT))
     except OSError as exc:
+        _set_source_status("syslog", "error", str(exc))
         with db.session(write=True) as con:
-            con.execute("UPDATE data_sources SET status='error', last_error=? WHERE id='syslog'",
-                        (str(exc)[:300],))
             notifications.create(
-                con, "Datenquelle nicht erreichbar: Syslog",
+                con, "Datenquelle nicht erreichbar: Syslog UDP",
                 f"Listener auf {config.SYSLOG_HOST}:{config.SYSLOG_PORT} konnte nicht starten: {exc}",
                 priority="high", ref_type="source", ref_id="syslog")
-        log.error("Syslog-Listener konnte nicht starten: %s", exc)
+        log.error("Syslog-UDP-Listener konnte nicht starten: %s", exc)
         return
-    with db.session(write=True) as con:
-        con.execute("UPDATE data_sources SET status='connected', enabled=1, last_success=?, last_error='' "
-                    "WHERE id='syslog'", (db.now(),))
-    log.info("Syslog-Listener auf %s:%s", config.SYSLOG_HOST, config.SYSLOG_PORT)
-    while not _stop.is_set():
-        try:
-            data, _addr = sock.recvfrom(65535)
-            if data:
-                enqueue(data.decode("utf-8", "replace"), "syslog", "syslog", "syslog")
-                with db.session(write=True) as con:
-                    con.execute("UPDATE data_sources SET last_success=? WHERE id='syslog'", (db.now(),))
-        except socket.timeout:
-            continue
-        except Exception as exc:
-            log.warning("Syslog-Fehler: %s", exc)
-    sock.close()
+    _set_source_status("syslog", "connected")
+    log.info("Syslog-UDP-Listener auf %s:%s", config.SYSLOG_HOST, config.SYSLOG_PORT)
+    try:
+        while not _stop.is_set():
+            try:
+                data, addr = sock.recvfrom(config.MAX_PAYLOAD_BYTES + 1)
+                if data:
+                    _handle_syslog(data, "syslog-udp", addr[0] if addr else "")
+            except socket.timeout:
+                continue
+            except Exception as exc:
+                log.warning("Syslog-UDP-Fehler: %s", exc)
+    finally:
+        sock.close()
+
+
+class _SyslogTCPHandler(socketserver.BaseRequestHandler):
+    endpoint = "syslog-tcp"
+
+    def handle(self):
+        self.request.settimeout(2.0)
+        source_ip = self.client_address[0] if self.client_address else ""
+        buffer = b""
+        while not _stop.is_set():
+            try:
+                chunk = self.request.recv(8192)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            if not chunk:
+                break
+            buffer += chunk
+            if len(buffer) > config.MAX_PAYLOAD_BYTES:
+                _handle_syslog(buffer[:config.MAX_PAYLOAD_BYTES], self.endpoint, source_ip)
+                buffer = b""
+                continue
+            while b"\n" in buffer:
+                line, buffer = buffer.split(b"\n", 1)
+                if line.strip():
+                    _handle_syslog(line.rstrip(b"\r"), self.endpoint, source_ip)
+
+
+class _SyslogTCPServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def _syslog_stream_loop(port: int, tls: bool = False):
+    handler = type("Handler", (_SyslogTCPHandler,), {"endpoint": "syslog-tls" if tls else "syslog-tcp"})
+    try:
+        server = _SyslogTCPServer((config.SYSLOG_HOST, port), handler)
+        if tls:
+            if not config.SYSLOG_TLS_CERT or not config.SYSLOG_TLS_KEY:
+                raise OSError("TLS-Zertifikat und -Key müssen konfiguriert sein")
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(config.SYSLOG_TLS_CERT, config.SYSLOG_TLS_KEY)
+            server.socket = context.wrap_socket(server.socket, server_side=True)
+        _servers.append(server)
+        with db.session(write=True) as con:
+            con.execute("UPDATE ingest_endpoints SET status='connected', last_error='' WHERE id=?",
+                        ("syslog-tls" if tls else "syslog-tcp",))
+        log.info("Syslog-%s-Listener auf %s:%s", "TLS" if tls else "TCP", config.SYSLOG_HOST, port)
+        server.serve_forever(poll_interval=0.5)
+    except Exception as exc:
+        endpoint = "syslog-tls" if tls else "syslog-tcp"
+        _set_source_status("syslog", "error", str(exc))
+        with db.session(write=True) as con:
+            con.execute("UPDATE ingest_endpoints SET status='error', last_error=? WHERE id=?",
+                        (str(exc)[:300], endpoint))
+            notifications.create(
+                con, "Syslog-Listener nicht verfügbar", f"{endpoint}: {exc}",
+                priority="high", ref_type="source", ref_id=endpoint)
+        log.error("Syslog-%s-Listener konnte nicht starten: %s", endpoint, exc)
 
 
 def _run():
     next_hb = time.time() + 30
     next_cleanup = time.time() + 3600
+    next_correlation = time.time() + config.CORRELATION_INTERVAL_SECONDS
     while not _stop.is_set():
         try:
-            process_batch()
+            processed = process_batch()
+            if processed:
+                log.debug("%s Events verarbeitet", processed)
         except Exception:
             log.exception("Worker-Zyklus fehlgeschlagen")
         if time.time() >= next_hb:
             heartbeat()
             next_hb = time.time() + 60
+        if time.time() >= next_correlation:
+            try:
+                with db.session(write=True) as con:
+                    hits = detection.run_correlation(con, 200)
+                if hits:
+                    log.info("%s Korrelationstreffer erzeugt", len(hits))
+            except Exception:
+                log.exception("Korrelationslauf fehlgeschlagen")
+            next_correlation = time.time() + max(30, config.CORRELATION_INTERVAL_SECONDS)
         if time.time() >= next_cleanup:
             cleanup()
             next_cleanup = time.time() + 3600
@@ -155,20 +396,39 @@ def _run():
 
 
 def start():
-    global _thread, _syslog_thread, _started_at
+    global _thread, _started_at
     if _thread and _thread.is_alive():
         return
     _stop.clear()
     _started_at = time.time()
     _thread = threading.Thread(target=_run, name="soc-worker", daemon=True)
     _thread.start()
-    if config.SYSLOG_ENABLED and (not _syslog_thread or not _syslog_thread.is_alive()):
-        _syslog_thread = threading.Thread(target=_syslog_loop, name="soc-syslog", daemon=True)
-        _syslog_thread.start()
+    if config.SYSLOG_ENABLED and not any(t.name == "soc-syslog-udp" and t.is_alive()
+                                         for t in _syslog_threads):
+        thread = threading.Thread(target=_syslog_udp_loop, name="soc-syslog-udp", daemon=True)
+        _syslog_threads.append(thread)
+        thread.start()
+    if config.SYSLOG_TCP_ENABLED and not any(t.name == "soc-syslog-tcp" and t.is_alive()
+                                             for t in _syslog_threads):
+        thread = threading.Thread(target=_syslog_stream_loop, args=(config.SYSLOG_TCP_PORT, False),
+                                  name="soc-syslog-tcp", daemon=True)
+        _syslog_threads.append(thread)
+        thread.start()
+    if config.SYSLOG_TLS_ENABLED and not any(t.name == "soc-syslog-tls" and t.is_alive()
+                                             for t in _syslog_threads):
+        thread = threading.Thread(target=_syslog_stream_loop, args=(config.SYSLOG_TLS_PORT, True),
+                                  name="soc-syslog-tls", daemon=True)
+        _syslog_threads.append(thread)
+        thread.start()
 
 
 def stop():
     _stop.set()
+    for server in list(_servers):
+        try:
+            server.shutdown()
+        except Exception:
+            pass
 
 
 def is_alive() -> bool:
@@ -177,3 +437,28 @@ def is_alive() -> bool:
 
 def uptime_seconds() -> int:
     return int(time.time() - _started_at) if _started_at else 0
+
+
+def status() -> dict:
+    """Echte Queue- und Worker-Kennzahlen für Monitoring und Dashboard."""
+    with db.session() as con:
+        counts = {row["status"]: row["n"] for row in db.rows(
+            con, "SELECT status, COUNT(*) AS n FROM raw_events GROUP BY status")}
+        state = db.one(con, "SELECT * FROM worker_state WHERE worker_id=?", (_worker_id,))
+    pending = counts.get("new", 0) + counts.get("retry", 0) + counts.get("processing", 0)
+    return {
+        "worker_alive": is_alive(),
+        "uptime_seconds": uptime_seconds(),
+        "queue": {"pending": pending, "new": counts.get("new", 0),
+                  "retry": counts.get("retry", 0), "processing": counts.get("processing", 0),
+                  "dead_letter": counts.get("dead", 0), "invalid": counts.get("invalid", 0),
+                  "processed": counts.get("processed", 0), "max_depth": config.MAX_QUEUE_DEPTH},
+        "processed_total": (state or {}).get("processed_total", _processed_total),
+        "error_total": (state or {}).get("error_total", _error_total),
+        "last_seen": (state or {}).get("last_seen"),
+        "last_batch_seconds": (state or {}).get("last_batch_seconds", 0),
+        "backpressure": pending >= config.MAX_QUEUE_DEPTH,
+        "max_attempts": config.MAX_ATTEMPTS,
+        "retry_delay_seconds": config.RETRY_DELAY_SECONDS,
+        "batch_size": config.MAX_BATCH_SIZE,
+    }

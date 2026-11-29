@@ -6,11 +6,13 @@ Ein eigenständiges Security Operations Center mit SIEM-/SOAR-Grundfunktionen, I
 
 ## 1. Funktionsumfang
 
-- Echte Event-Pipeline: HTTP-Ingest, optionaler Syslog-UDP-Listener, interner Heartbeat, Normalisierung, regelbasierte Erkennung, Korrelation und SOAR-Auswertung.
+- Echte SIEM-Pipeline: REST-Ingest, Syslog UDP/TCP/TLS, Validierung, unveränderte Rohspeicherung, Normalisierung auf ECS/OCSF, getrennte Anreicherung, Kategorisierung, Detection Rules, fünf Korrelationsszenarien, Alerts mit Dedup/Suppression/Eskalation und SOAR-Auswertung.
+- SIEM Event Explorer mit Volltext, Filtern, Cursor-Pagination und getrennten Ansichten für Original, Normalisierung und Anreicherung; echte Kennzahlen inklusive fehlender Quellen.
+- SQLite-Queue mit Retry, Dead Letter Queue, Idempotenz, Rückstauüberwachung und dokumentierten Zustellgrenzen.
 - SQLite/WAL als lokale Datenbank; keine externe Datenbank erforderlich.
 - Incident-Lebenszyklus mit Status, Zuweisung, Kommentaren, Beweisen, Aktionen, Eskalation und Abschlussbericht.
 - SOAR mit Freigabepflicht für `block_ip`, `isolate_endpoint` und `change_firewall`. Freigaben werden auditiert; die Plattform führt keine destruktiven Aktionen aus.
-- Rollbasiertes Zugriffsmodell mit sieben Rollen, MFA/TOTP, PBKDF2-Passwort-Hashes, JWT-Sessions, Audit-Log und verschlüsselten Secrets.
+- Rollbasiertes Zugriffsmodell mit sieben Rollen, MFA/TOTP, Argon2id-Passwort-Hashes (Legacy-PBKDF2 verifizierbar), JWT-Sessions, Audit-Log und verschlüsselten Secrets.
 - Live-WebSocket `/ws/live` für Ereignisströmung und Benachrichtigungen.
 - Echte Exporte: Lagebericht als PDF und CSV-Exporte für Events, Alerts, Incidents, IoCs, Assets, Vulnerabilities und Audit.
 - Vanilla-JS-SPA ohne externe CDN-Abhängigkeiten; responsives Dark Theme.
@@ -63,16 +65,18 @@ curl -sS -X POST http://127.0.0.1:8443/api/admin/demo/clear \
 ## 4. Architektur und Datenflüsse
 
 ```text
-HTTP-Ingest / Token-Ingest / Syslog-UDP / interner Heartbeat
+REST-Ingest / Token-Ingest / Syslog UDP/TCP/TLS / interne Quellen
+                    |
+              Validierung + Ratenlimit + unveränderte Rohspeicherung
+                    v
+              raw_events (SQLite, WAL, Retry/DLQ)
                     |
                     v
-              raw_events (SQLite, WAL)
+ zentraler Worker: Normalisierung (ECS/OCSF) -> event_enrichments -> events
+                    -> Detection Rules -> alerts -> Korrelation -> correlation_results
+                    -> Incidents -> SOAR -> WebSocket-Bridge -> /ws/live -> SPA
                     |
-                    v
- zentraler Worker-Thread: Normalisierung -> events -> Erkennung -> Incidents -> SOAR
-                    |
-                    +--> WebSocket-Bridge -> /ws/live -> SPA
-                    +--> Audit-Log, Benachrichtigungen, Metriken, Exporte
+                    +--> Explorer, Metriken, Health, Audit, Exporte
 ```
 
 Zentrale Module:
@@ -83,8 +87,13 @@ Zentrale Module:
 | `soc/db.py` | Schema, Migrationen, Seeds, Audit, Admin-Bootstrap |
 | `soc/security.py` | RBAC, JWT, PBKDF2, TOTP, Fernet-Helfer |
 | `soc/worker.py` | Event-Pipeline, Syslog, Cleanup, Quellenstatus |
-| `soc/normalization.py` | Normalisierung unterschiedlicher Payload-Formate in einheitliche Events |
-| `soc/detection.py` | Regeln, IoC/CIDR-Matches, Korrelation, Incident-Erzeugung |
+| `soc/normalization.py` | JSON, CEF, LEEF, RFC 5424/3164, Windows Event Log → ECS/OCSF |
+| `soc/enrichment.py` | lokale und optional externe, zeitbegrenzte Anreicherung (getrennt gespeichert) |
+| `soc/rules.py` | validierte Detection Rules und SIGMA-Teilmenge ohne Codeausführung |
+| `soc/detection.py` | Rules-Auswertung, IoC/CIDR-Matches, Korrelation, Alert-Dedup, MITRE |
+| `soc/siem_metrics.py` | echte SIEM-Kennzahlen inklusive fehlender Quellen |
+| `soc/routers/siem.py` | Explorer, Korrelation, Queue/DLQ/Retry, Metriken, Ingestion-Admin |
+| `soc/routers/rules.py` | Rule-CRUD, SIGMA Import/Export, Dry-Run, Historie |
 | `soc/soar.py` | Regeln, Freigabepflicht, Benachrichtigungen |
 | `soc/integrations.py` | Threat-Intel-Tests und Feed-Sync mit SSRF-Schutz |
 | `soc/analytics.py` | Kennzahlen, Trends, benutzerbezogene Lesestatus |
@@ -105,7 +114,12 @@ Alle Endpunkte außer `/api/health`, `/api/auth/login` und `/api/ingest/token` e
 | --- | --- |
 | Auth | `/api/auth/login`, `/me`, `/logout`, `/mfa/setup`, `/mfa/enable`, `/password`, `/permissions` |
 | Events | `/api/events`, `/api/events/{id}`, `/api/events/{id}/ack`, `/api/ingest`, `/api/ingest/token` |
-| Alerts | `/api/alerts`, `/api/alerts/{id}`, `/ack`, `/assign`, `/resolve` |
+| Alerts | `/api/alerts`, `/api/alerts/{id}`, `/groups`, `/ack`, `/assign`, `/resolve`, `/suppress`, `/escalate`, `/false-positive` |
+| SIEM Explorer | `/api/explorer/events`, `/api/explorer/events/{id}`, `/views` |
+| Korrelation | `/api/correlation/results`, `/api/correlation/run` |
+| Detection Rules | `/api/rules`, `/api/rules/sigma/import`, `/api/rules/{id}/sigma`, `/test`, `/status`, `/history` |
+| Queue/Metriken | `/api/system/queue`, `/queue/dead-letter`, `/queue/{id}/retry`, `/queue/retry-all`, `/api/system/siem-metrics` |
+| Ingestion-Admin | `/api/admin/ingest/endpoints`, `/ingest/tokens`, `/sources/{id}/credentials` |
 | Incidents | `/api/incidents`, Detail, Status, Zuweisung, Kommentare, Beweise, Aktionen, Eskalation, Report |
 | Intel | IoCs, Feeds, Sync, Akteure, MITRE-Mapping, Reputation, Statistik |
 | Network | Geräte, Verbindungen, Topologie, Firewall-Regeln und Freigaben |
@@ -127,7 +141,7 @@ curl -sS -X POST http://127.0.0.1:8443/api/ingest/token \
   -d '{"payload":"2026-11-28T12:00:00Z host=firewall src=203.0.113.10 dst=192.168.0.10 action=deny","source":"field-firewall","format":"auto"}'
 ```
 
-Der Aufruf quittiert nur `queued`; die Verarbeitung erfolgt asynchron im Worker und ist danach in `/api/events` sichtbar.
+Der Aufruf quittiert nur `queued`; die Verarbeitung erfolgt asynchron im Worker und ist danach in `/api/events` und im SIEM Explorer sichtbar. Für eigene Quellen wird ein Token über `POST /api/admin/ingest/tokens` erzeugt (Klartext nur einmal in der Antwort, gespeichert wird ein HMAC-Hash). Unterstützt werden `json`, `cef`, `leef`, `syslog`, `windows-event` und `text` bzw. `auto`. Payload-Größe, Rate pro Quelle und Queue-Tiefe sind begrenzt; eine vollständige Anleitung steht in `docs/SIEM-PHASE4-AUDIT.md` Abschnitt 17.
 
 ### WebSocket
 
@@ -149,7 +163,7 @@ Nach `hello` werden Ereignisse und `ping`-Keepalives gesendet.
 | `auditor` | Lesender Zugriff inkl. Audit und Exporte |
 | `read_only` | Reiner Lesezugriff auf Fachansichten |
 
-Passwörter werden mit PBKDF2-HMAC-SHA256 (260.000 Iterationen) gehasht. TOTP-Secrets sind verschlüsselt. Nach Passwortwechsel werden alte Sessions widerrufen. Fehlgeschlagene Logins werden gezählt und temporal gesperrt. Audit-IPs stammen ausschließlich aus der direkten Verbindung; `X-Forwarded-For` wird nicht vertraut.
+Passwörter werden mit Argon2id gehasht (bestehende PBKDF2-Hashes bleiben verifizierbar). TOTP-Secrets sind verschlüsselt. Nach Passwortwechsel werden alte Sessions widerrufen. Fehlgeschlagene Logins werden gezählt und temporal gesperrt. Audit-IPs stammen ausschließlich aus der direkten Verbindung; `X-Forwarded-For` wird nicht vertraut.
 
 Kritische Aktionen bleiben in `pending_approval`, erzeugen eine Benachrichtigung an alle zuständigen Rollen und werden erst nach expliziter Freigabe als `approved_manual` dokumentiert. Es erfolgt keine automatische IPsperre, Endpoint-Isolierung oder Firewalländerung.
 
@@ -167,7 +181,7 @@ PY
 .venv/bin/pytest -q
 ```
 
-Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand: **30 Tests bestanden** (Python-Syntax, JS-Syntax, API-/Pipeline-/RBAC-/Regressions- und Phase-2-Prüfungen). Die echte Browserprüfung der Shell ist in `docs/PHASE2-BROWSER-TESTS.md` dokumentiert.
+Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand: **56 Tests bestanden**, 1 Starlette/httpx-Deprecation-Warning (API, Pipeline, RBAC, Regressions, Phase 2, Phase 3 und Phase 4 inklusive Ingestion, Normalisierung, Explorer, Korrelation, Rules/SIGMA, Alerts, Queue und Lastmessung). Browserprüfungen sind in `docs/PHASE2-BROWSER-TESTS.md` und `docs/SIEM-PHASE4-AUDIT.md` dokumentiert; gemessene Lastwerte ebendort in Abschnitt 14.
 
 ## 8. Docker / Compose
 
@@ -184,14 +198,17 @@ Compose veröffentlicht nur `127.0.0.1:8443`. Im Container läuft Uvicorn auf `0
 
 - Backups: `data/soc.sqlite3` im konsistenten Zustand sichern (WAL-Modus beachten), zusätzlich `jwt.secret`, `fernet.key` und `ingest-token.txt` separat schützen.
 - Aufbewahrung: `SOC_RETENTION_DAYS` steuert die automatische Bereinigung; Sessions werden nach Ablauf entfernt.
-- Syslog: `SOC_SYSLOG_ENABLED=1` aktiviert UDP `SOC_SYSLOG_HOST:SOC_SYSLOG_PORT` (Standard 127.0.0.1:5514). Bei Bindefehlern wird die Quelle als `error` markiert.
+- Syslog: `SOC_SYSLOG_ENABLED=1` aktiviert UDP `SOC_SYSLOG_HOST:SOC_SYSLOG_PORT` (Standard 127.0.0.1:5514). Optional TCP über `SOC_SYSLOG_TCP_ENABLED=1` (5515) und TLS über `SOC_SYSLOG_TLS_ENABLED=1` (6514, `SOC_SYSLOG_TLS_CERT`/`SOC_SYSLOG_TLS_KEY`). Bei Bindefehlern wird die Quelle als `error` markiert.
+- Anreicherung: extern standardmäßig aus (`SOC_ENRICH_EXTERNAL=0`); bei Aktivierung nur HTTPS mit `SOC_ENRICH_HOSTS`-Allowlist, `SOC_ENRICH_TIMEOUT` und `SOC_ENRICH_MAX_BYTES`.
+- Pipeline-Grenzen: `SOC_MAX_PAYLOAD_BYTES`, `SOC_BATCH_SIZE`, `SOC_MAX_QUEUE_DEPTH`, `SOC_MAX_ATTEMPTS`, `SOC_RETRY_DELAY_SECONDS`, `SOC_RATE_LIMIT_PER_MINUTE`, `SOC_CORRELATION_INTERVAL`.
 - Integrationen: Externe Dienste werden erst nach erfolgreichem Test als `connected` markiert. Private Ziele benötigen explizit `SOC_INTEGRATION_ALLOW_PRIVATE=1`.
 - Exporte: PDF und CSV enthalten eine DEMO-Kennzeichnung, sofern demodatenhaltige Zeilen vorhanden sind.
 - Update: Dienst stoppen, Code aktualisieren, Tests ausführen, Dienst starten. Die Datenbank wird beim Start migriert.
 
 ## 10. Bekannte Grenzen
 
-- Die Anwendung ist keine vollständige Enterprise-SIEM-Plattform; Erkennung und Korrelation sind regelbasiert und lokal.
+- Die Anwendung ist keine vollständige Enterprise-SIEM-Plattform; Erkennung und Korrelation sind regelbasiert und lokal. SIGMA wird als validierte Teilmenge unterstützt, nicht als beliebiger Query-Prozessor.
+- SQLite erlaubt nur einen zentralen Writer; Queue-Tiefe, Batchgröße und Ratenlimit sind die dokumentierten Zustellgrenzen. Nach drei Fehlversuchen bleibt ein Ereignis in der Dead Letter Queue und wird nicht automatisch erneut zugestellt.
 - Kein integrierter TLS-Terminierungsdienst: Die App hört auf Loopback; TLS muss bei Bedarf durch einen vorgeschalteten Reverse Proxy erfolgen.
 - Externe Threat-Intel-Integrationen benötigen gültige Zugangsdaten und Netzwerkzugriff; ohne Test bleiben sie `not_configured`.
 - SOAR-Freigaben dokumentieren die manuelle Umsetzung; die Plattform greift nicht in Firewalls, IPs oder Endpoints ein.
@@ -203,8 +220,8 @@ Compose veröffentlicht nur `127.0.0.1:8443`. Im Container läuft Uvicorn auf `0
 soc-platform/
 ├── soc/                 # FastAPI-App, Pipeline, Sicherheit, Router, Berichte
 ├── static/              # SPA, CSS, Charts
-├── tests/               # Backend-, API-, Pipeline-, Regressions- und Phase-2-Prüfungen
-├── docs/                # ADRs, Abschlussbericht und Browser-Testprotokoll
+├── tests/               # Backend-, API-, Pipeline-, RBAC-, Phasen-2/3/4-Prüfungen
+├── docs/                # ADRs, Abschlussbericht, IAM- und SIEM-Prüfberichte
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .env.example

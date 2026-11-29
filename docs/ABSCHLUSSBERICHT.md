@@ -1,8 +1,8 @@
 # Abschlussbericht – SecurityOps SOC Command Center
 
-Datum: 2026-11-28
-Version: 1.1.0 (Phase 2)
-Review-Branch: `feature/soc-phase2-frontend` (Phase 1: `feature/soc-platform`)
+Datum: 2026-11-29
+Version: 1.4.0 (Phase 4)
+Review-Branches: `feature/soc-platform`, `feature/soc-phase2-frontend`, `feature/soc-phase3-iam`, `feature/soc-phase4-siem` (letzter Branch lokal, kein Push)
 
 ## 1. Ziel und Scope
 
@@ -154,17 +154,45 @@ Die echte Browserprüfung ist in `docs/PHASE2-BROWSER-TESTS.md` dokumentiert. Ge
 - Die mobile Prüfung nutzte die echten CSS-Media-Regeln im Browser, aber keine echte Touch-/Viewport-Emulation durch das Browser-Tool.
 - Externe Threat-Intel- und Syslog-Quellen bleiben ohne Konfiguration bzw. erreichbaren Dienst ausdrücklich nicht verbunden.
 
-## 11. Fazit und nächste Schritte
+## 11. Phase 3 – IAM, RBAC und gehärtete Sessions
 
-Die Plattform erfüllt den Kernauftrag: eigenständiges SOC mit echten Datenflüssen, nachvollziehbaren Ereignissen und Incidents, sicherer Rollen-/MFA-Trennung, auditierten Freigaben, funktionierender Live-UI und automatisierten Tests. Phase 2 ergänzt die vollständige Command-Center-Shell mit Designsystem, globaler Suche, Benachrichtigungszentrale und regelbasiertem Health-Status. Der Dienst läuft auf `127.0.0.1:8443`, ohne bestehende Dienste zu beeinflussen.
+Phase 3 wurde als `feat(phase3): add IAM, RBAC, MFA and hardened session management` auf `feature/soc-phase3-iam` committet (`75d8e29`), basierend auf `0c6845b`. Details stehen in `docs/IAM-AUDIT.md`.
+
+- Zentraler Berechtigungskatalog, rollenbasierte Policies und adminverwaltete Rollen/User/Policies.
+- Argon2id-Passwort-Hashes (Legacy-PBKDF2 weiter verifizierbar), TOTP-MFA, Recovery-Codes und Notfallzugang.
+- Sessionverwaltung mit `jti`, CSRF-Schutz, Audit-Ereignissen, HSTS/CSP/COOP/CORP und Widerruf bei Passwortwechsel.
+- Admin-APIs für Benutzer, Rollen, Berechtigungen, Policies, Sitzungen, Anmeldehistorie und Sicherheitsprotokoll.
+- Verifikation: `py_compile` erfolgreich, `pytest -q` → 49 bestanden; Live-Smoke-Test mit isoliertem Datenverzeichnis (Login, Profil, Berechtigungen, Sessions, IAM-Listen, Events, Analytics, Health, Suche) ohne Konsolenfehler.
+- Bootstrap-Zugang und Notfall-Recovery liegen mit Modus `0600` im Laufzeitverzeichnis; keine Demo-Authentifizierung.
+
+## 12. Phase 4 – Echtes SIEM-Core
+
+Phase 4 baut auf derselben SQLite-Architektur auf und ist lokal uncommitted auf dem Review-Branch `feature/soc-phase4-siem` vorbereitet. Der vollständige Implementierungs- und Prüfbericht steht in `docs/SIEM-PHASE4-AUDIT.md`.
+
+- Ingestion: REST/Token, Syslog UDP/TCP/TLS, JSON, CEF, LEEF, RFC 5424/3164 und Windows Event Log (JSON/XML); Token-Hashes, Raten-/Größenlimits, Fehlerisolierung und eigene Empfangszeit je Rohereignis.
+- Normalisierung: ECS/OCSF mit `event.*`, `observer.*`, `host.*`, `source.*`, `destination.*`, `user.*`, `process.*`, `network.protocol`, `rule.id` und `related.ip`; Original bleibt unverändert in `raw`/`event.original`.
+- Enrichment getrennt gespeichert, extern standardmäßig deaktiviert und nur mit HTTPS, Allowlist, Timeout und ohne Codeausführung.
+- Schema v4 mit Rohereignissen, Enrichment, Korrelation, Detection-Rule-Historie, Ingestion-Tokens/-Endpunkten und verschlüsselten Quell-Credentials; Zeit- und Dedup-Indizes, Retention und definierte Zustellgrenzen.
+- Explorer mit Volltext, Filtern, Cursor-Pagination und getrennten Ansichten für Rohdaten, Normalisierung und Anreicherung; echte Metriken inklusive fehlender Quellen.
+- Korrelation für Brute Force, Suspicious Login, Port Scanning, Lateral Movement und Malware Activity mit Zeitfenstern, Schwellenwerten, Ausnahmen, MITRE und Dedup.
+- Detection Rules als validierte Daten mit ID, Bedingungen, Schwellenwert, Fenster, Ausnahmen, Status, Version, Historie und SIGMA-Teilmenge – ohne `eval`/`exec`.
+- Alerts mit Dedup, Gruppierung, Priorisierung, Suppression, False Positive, Eskalation und Zuweisung.
+- Queue mit Retry, DLQ, Idempotenz, Rückstau und Worker-Heartbeat; nach drei Fehlversuchen keine automatische Zustellung.
+- Verifikation: `py_compile` und `esprima.parseScript()` erfolgreich, `pytest -q` → **56 bestanden**, 1 Deprecation-Warning. Browser-Smoke im isolierten Verzeichnis: Explorer-Filter, Event-Details, Korrelationstreffer, Alarm-Suppression (verifiziert), Rule-Dry-Run (12 Events/6 Treffer, keine Alarme) und Queue ohne App-Konsolenfehler.
+- Echte Lastmessung (isoliertes Verzeichnis, Loopback): 300 REST-Requests → 68,1/s ohne Fehler; 2000 Ereignisse direkt eingereiht → 137,1/s, verarbeitet → 988,3/s; Rohstatus 2300 `processed`; Ø Latenz 7449,98 ms inkl. Queue-Wartezeit; CPU +10,67 s; RSS-Spitze 119600 KiB. Rohwerte in `/tmp/opencode/phase4-load.txt`, Auswertung in Abschnitt 14 des SIEM-Berichts.
+
+## 13. Fazit und nächste Schritte
+
+Die Plattform erfüllt den Kernauftrag: eigenständiges SOC mit echten Datenflüssen, nachvollziehbaren Ereignissen und Incidents, sicherer Rollen-/MFA-Trennung, auditierten Freigaben, funktionierender Live-UI und automatisierten Tests. Phase 2 ergänzt die Command-Center-Shell, Phase 3 IAM/RBAC/MFA und gehärtete Sessions, Phase 4 das SIEM-Core von Ingestion bis Alarm. Der Dienst läuft auf `127.0.0.1:8443`, ohne bestehende Dienste zu beeinflussen.
 
 Nächste Schritte nach Review:
 
-1. `feature/soc-platform` und anschließend `feature/soc-phase2-frontend` reviewed und bewusst mergen.
+1. Die vier Review-Branches in Reihenfolge reviewed und bewusst mergen; Phase 4 liegt lokal uncommitted vor.
 2. Produktions-Secrets über einen Secrets-Manager setzen und Bootstrap-Passwort rotieren.
-3. Optional Syslog-Listener und echte Threat-Intel-Zugangsdaten konfigurieren.
+3. Syslog-TCP/TLS, externe Anreicherung und echte Threat-Intel-Zugangsdaten erst nach Bewertung der Netzwerkfreigaben aktivieren.
 4. Reverse Proxy mit TLS vor die Loopback-Anwendung schalten, falls externer Zugriff gewünscht ist.
-5. Regeln, IoCs und Retention an die operative Umgebung anpassen.
-6. Eine echte Touch-/Viewport-Emulation der Phase-2-Mobilansicht nachholen.
+5. Detection Rules, Korrelationsausnahmen, IoCs und Retention an die operative Umgebung anpassen; erste Datenquelle nach `docs/SIEM-PHASE4-AUDIT.md` Abschnitt 17 anlegen.
+6. Eine echte Touch-/Viewport-Emulation der Mobilansicht und einen Dauerlasttest unter Produktionsbedingungen nachholen.
+7. Docker-Image-Build nach Verfügbarkeit des Docker-Sockets erneut prüfen.
 
 Ein GitHub-PR konnte nicht angelegt werden, da in dieser Umgebung kein Remote und kein `gh`-CLI verfügbar sind. Die PR-Vorlage liegt unter `docs/PR-Beschreibung.md`; es erfolgen kein Push und kein Merge ohne Review.

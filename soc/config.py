@@ -23,6 +23,27 @@ SYSLOG_PORT = int(os.getenv("SOC_SYSLOG_PORT", "5514"))
 WORKER_INTERVAL = float(os.getenv("SOC_WORKER_INTERVAL", "1.0"))
 DEMO_ALLOWED = os.getenv("SOC_DEMO_ALLOWED", "1") == "1"
 
+# Phase 4: SIEM-Pipeline-Grenzen. Alle Werte sind bewusst konfigurierbar,
+# damit Ingestion und Worker bei Last nicht unbegrenzt Ressourcen verbrauchen.
+MAX_PAYLOAD_BYTES = int(os.getenv("SOC_MAX_PAYLOAD_BYTES", "65536"))
+MAX_BATCH_SIZE = int(os.getenv("SOC_BATCH_SIZE", "200"))
+MAX_QUEUE_DEPTH = int(os.getenv("SOC_MAX_QUEUE_DEPTH", "20000"))
+MAX_ATTEMPTS = int(os.getenv("SOC_MAX_ATTEMPTS", "3"))
+RETRY_DELAY_SECONDS = int(os.getenv("SOC_RETRY_DELAY_SECONDS", "30"))
+RATE_LIMIT_PER_MINUTE = int(os.getenv("SOC_RATE_LIMIT_PER_MINUTE", "600"))
+SYSLOG_TCP_ENABLED = os.getenv("SOC_SYSLOG_TCP_ENABLED", "0") == "1"
+SYSLOG_TCP_PORT = int(os.getenv("SOC_SYSLOG_TCP_PORT", "5515"))
+SYSLOG_TLS_ENABLED = os.getenv("SOC_SYSLOG_TLS_ENABLED", "0") == "1"
+SYSLOG_TLS_PORT = int(os.getenv("SOC_SYSLOG_TLS_PORT", "6514"))
+SYSLOG_TLS_CERT = os.getenv("SOC_SYSLOG_TLS_CERT", "")
+SYSLOG_TLS_KEY = os.getenv("SOC_SYSLOG_TLS_KEY", "")
+ENRICHMENT_EXTERNAL_ENABLED = os.getenv("SOC_ENRICH_EXTERNAL", "0") == "1"
+ENRICHMENT_TIMEOUT_SECONDS = float(os.getenv("SOC_ENRICH_TIMEOUT", "2.0"))
+ENRICHMENT_ALLOWED_HOSTS = tuple(
+    host.strip().lower() for host in os.getenv("SOC_ENRICH_HOSTS", "").split(",") if host.strip())
+ENRICHMENT_MAX_BYTES = int(os.getenv("SOC_ENRICH_MAX_BYTES", "16384"))
+CORRELATION_INTERVAL_SECONDS = int(os.getenv("SOC_CORRELATION_INTERVAL", "60"))
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

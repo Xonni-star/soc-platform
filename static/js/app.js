@@ -132,7 +132,11 @@
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
-    if (!res.ok) throw new Error((data && data.detail) || ('HTTP ' + res.status));
+    if (!res.ok) {
+      const detail = data && data.detail;
+      const message = typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : 'HTTP ' + res.status;
+      throw new Error(message);
+    }
     return data;
   }
 
@@ -208,7 +212,8 @@
     users: 'users.view', roles: 'roles.view', permissions: 'permissions.view',
     policies: 'policies.view', sessions: 'sessions.view', login_history: 'security_log.view',
     security_log: 'security_log.view', sources: 'sources.view',
-    integrations: 'integrations.manage', config: 'system.configure'
+    integrations: 'integrations.manage', config: 'system.configure',
+    correlation: 'rules.view', queue: 'system.view'
   };
 
   function applyNavPermissions() {
@@ -501,7 +506,8 @@
 
   const TITLES = {
     dashboard: 'SOC Dashboard', live: 'Live Monitoring', alarms: 'Alarmzentrale',
-    incidents: 'Incident Management', siem: 'SIEM Event Explorer', intel: 'Threat Intelligence',
+    incidents: 'Incident Management', siem: 'SIEM Event Explorer', correlation: 'Korrelation',
+    queue: 'Event-Queue', intel: 'Threat Intelligence',
     network: 'Network Security', endpoints: 'Endpoint Security', vulnerabilities: 'Vulnerability Mgmt',
     soar: 'SOAR', rules: 'Automatisierungsregeln', playbooks: 'Playbooks',
     explorer: 'Event Explorer', analytics: 'Security Analytics', reports: 'Reports',
@@ -513,7 +519,8 @@
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
-    incidents: 'SECURITY OPERATIONS', siem: 'SECURITY OPERATIONS', intel: 'SECURITY OPERATIONS',
+    incidents: 'SECURITY OPERATIONS', siem: 'SECURITY OPERATIONS', correlation: 'SECURITY OPERATIONS',
+    queue: 'SECURITY OPERATIONS', intel: 'SECURITY OPERATIONS',
     network: 'SECURITY OPERATIONS', endpoints: 'SECURITY OPERATIONS', vulnerabilities: 'SECURITY OPERATIONS',
     soar: 'AUTOMATION', rules: 'AUTOMATION', playbooks: 'AUTOMATION',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
@@ -774,24 +781,38 @@
 
   VIEWS.alarms = async function () {
     S.filters = Object.assign({ status: 'new' }, S.filters);
-    const d = await api('/api/alerts?' + query(['severity', 'status', 'q']));
+    const [d, groups] = await Promise.all([
+      api('/api/alerts?' + query(['severity', 'status', 'q'])),
+      api('/api/alerts/groups').catch(() => ({ items: [] }))
+    ]);
     $('#main').innerHTML = '<div class="view-head"><div><h1>Alarmzentrale</h1><div class="sub">' +
-      d.total + ' Alarme aus regelbasierter Erkennung. Alarme entstehen ausschließlich aus korrelierten Ereignissen.</div></div></div>' +
+      d.total + ' Alarme aus Detection Rules und Korrelationen. Dedup, Suppression, False Positive und Eskalation werden pro Alarm protokolliert.</div></div></div>' +
       toolbar([
         { key: 'q', label: 'Suche', placeholder: 'Alarm suchen …' },
         { key: 'status', label: 'Status', type: 'select', options: [['', 'Alle Status'], ['new', 'Neu'], ['acknowledged', 'Bestätigt'], ['in_progress', 'In Bearbeitung'], ['resolved', 'Gelöst']] },
         { key: 'severity', label: 'Schwere', type: 'select', options: [['', 'Alle Schweregrade'], ['critical', 'Kritisch'], ['high', 'Hoch'], ['medium', 'Mittel'], ['low', 'Niedrig']] }
       ]) +
-      panel('Security Alerts', table([
+      '<div style="margin-top:12px">' + panel('Gruppierte Alarme (echte Dedup-Schlüssel)', table([
+        { t: 'Regel', r: r => esc(r.rule_id || '–') }, { t: 'Schwere', r: r => sev(r.severity) },
+        { t: 'Gruppe', r: r => '<span class="mono dim">' + esc(r.group_key || r.dedup_key || '–') + '</span>' },
+        { t: 'Alarme', r: r => num(r.count) }, { t: 'Vorfälle', r: r => num(r.occurrences) },
+        { t: 'Priorität', r: r => num(r.max_priority) }
+      ], groups.items, { empty: 'Keine Alarmgruppen' })) + '</div>' +
+      '<div style="margin-top:14px">' + panel('Security Alerts', table([
         { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'ID', r: r => esc(r.alert_uid) },
         { t: 'Schwere', r: r => sev(r.severity) }, { t: 'Titel', r: r => esc(r.title) },
         { t: 'Regel', r: r => esc(r.rule_id) }, { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Priorität', r: r => num(r.priority) }, { t: 'Vorfälle', r: r => num(r.occurrences) },
+        { t: 'False Positive', r: r => r.false_positive ? '<span class="badge">ja</span>' : 'nein' },
         { t: 'Zugewiesen', r: r => esc(r.assignee || '–') },
         { t: 'Aktion', r: r => can('alerts.manage') ?
           '<div class="row-actions"><button class="btn small" data-alert-ack="' + r.id + '">Bestätigen</button>' +
           '<button class="btn small" data-alert-assign="' + r.id + '">Zuweisen</button>' +
-          '<button class="btn small good" data-alert-resolve="' + r.id + '">Lösen</button></div>' : '–' }
-      ], d.items, { empty: 'Keine Alarme – keine Erkennung ausgelöst' }));
+          '<button class="btn small good" data-alert-resolve="' + r.id + '">Lösen</button>' +
+          '<button class="btn small" data-alert-action="suppress" data-id="' + r.id + '">Stummschalten</button>' +
+          '<button class="btn small" data-alert-action="escalate" data-id="' + r.id + '">Eskalieren</button>' +
+          '<button class="btn small" data-alert-action="false-positive" data-id="' + r.id + '">False Positive</button></div>' : '–' }
+      ], d.items, { empty: 'Keine Alarme – keine Erkennung ausgelöst' })) + '</div>';
   };
 
   VIEWS.incidents = async function () {
@@ -906,32 +927,137 @@
     }
   }
 
+  const EXPLORER_FILTERS = ['q', 'severity', 'event_type', 'ip', 'user', 'host', 'source',
+    'date_from', 'date_to', 'sort', 'order', 'demo'];
+
+  async function siemMetricsPanel() {
+    if (!can('analytics.view')) return panel('Pipeline-Kennzahlen',
+      empty('Keine Berechtigung für Kennzahlen'));
+    try {
+      const m = await api('/api/system/siem-metrics');
+      const q = m.queue || {};
+      const missing = (m.missing_sources || []).map(s =>
+        '<span class="badge">' + esc(s.name || s.id) + ': ' + esc(s.reason) + '</span>').join(' ');
+      const dist = Object.entries(m.events_by_severity || {}).map(([k, v]) =>
+        '<span class="badge">' + esc(k) + ' ' + esc(v) + '</span>').join(' ');
+      return panel('Echte Pipeline-Kennzahlen',
+        '<div class="grid kpi">' +
+        card('Events/s', num(m.events_per_second), esc(m.events_per_second_basis || ''), '#35d8ff') +
+        card('Events heute', num(m.events_today), num(m.events_24h) + ' / 24 h', '#4b8dff') +
+        card('Latenz', m.processing_latency_ms == null ? 'keine Daten' : num(m.processing_latency_ms) + ' ms',
+          'Rohereignis → normalisiert', '#a98bff') +
+        card('Queue-Auslastung', num(m.queue_utilization_percent) + ' %',
+          num(q.pending) + ' ausstehend · ' + num(q.dead_letter) + ' DLQ', '#ff9f43') +
+        '</div><div class="tagline" style="margin-top:10px">' +
+        '<span class="dim">Schwereverteilung 24 h:</span> ' + (dist || '<span class="dim">keine Events</span>') +
+        '</div><div class="tagline"><span class="dim">Fehlgeschlagen:</span> ' +
+        esc(JSON.stringify(m.failed_events || {})) +
+        '<span class="dim" style="margin-left:12px">Fehlende Quellen:</span> ' +
+        (missing || '<span class="dim">keine</span>') + '</div>',
+        '<span class="panel-sub">Berechnet aus Datenbank und Worker; ohne Daten keine erfundenen Werte.</span>');
+    } catch (e) { return panel('Pipeline-Kennzahlen', errorState(e.message)); }
+  }
+
   VIEWS.siem = async function () {
-    const [d, det, ov] = await Promise.all([
-      api('/api/events?limit=100&' + query(['q', 'severity', 'event_type', 'ip', 'demo'])),
-      api('/api/analytics/detail'), api('/api/analytics/overview')
+    const signature = JSON.stringify(EXPLORER_FILTERS.map(k => S.filters[k] || ''));
+    if (S.explorerSignature !== signature || !Array.isArray(S.explorerPages)) {
+      S.explorerSignature = signature;
+      S.explorerPages = [''];
+    }
+    const params = new URLSearchParams(query(EXPLORER_FILTERS));
+    params.set('limit', '50');
+    const cursor = S.explorerPages[S.explorerPages.length - 1];
+    if (cursor) params.set('cursor', cursor);
+    const [d, metrics] = await Promise.all([
+      api('/api/explorer/events?' + params.toString()), siemMetricsPanel()
     ]);
+    S.explorerLastCursor = d.next_cursor || '';
     $('#main').innerHTML = '<div class="view-head"><div><h1>SIEM Event Explorer</h1>' +
-      '<div class="sub">Normalisierte Ereignisse, Erkennungsregeln und Korrelation aus einer Pipeline.</div></div></div>' +
-      '<div class="grid two">' +
-      panel('Ereignisvolumen / 14 Tage', C.line ? C.line([{ label: 'Events', color: '#4b8dff', points: ov.event_trend.map(x => ({ label: x.day, value: x.count })) }]) : empty('Keine Daten')) +
-      panel('Treffer der Erkennungsregeln', C.bars ? C.bars(det.detection_rules.map(x => ({ label: x.name, value: x.hits, color: '#35d8ff' }))) : empty('Keine Daten')) + '</div>' +
-      '<div style="margin-top:14px">' + panel('Ereignisexplorer', toolbar([
-        { key: 'q', label: 'Suche', placeholder: 'Volltextsuche …' },
-        { key: 'severity', label: 'Schwere', type: 'select', options: [['', 'Alle'], ['critical', 'Kritisch'], ['high', 'Hoch'], ['medium', 'Mittel'], ['low', 'Niedrig']] },
-        { key: 'event_type', label: 'Ereignistyp', placeholder: 'z. B. brute_force' },
-        { key: 'ip', label: 'IP-Adresse', placeholder: '1.2.3.4' },
-        { key: 'demo', label: 'Daten', type: 'select', options: [['all', 'Alle'], ['only', 'Nur DEMO'], ['live', 'Nur Live']] }
+      '<div class="sub">Volltextsuche, Filter und Cursor-Seiten über normalisierte Ereignisse; Rohdaten, ' +
+      'Normalisierung und Anreicherung bleiben getrennt sichtbar.</div></div><div class="spacer"></div>' +
+      '<button class="btn" data-nav="correlation">Korrelation</button>' +
+      '<button class="btn" data-nav="queue">Queue</button></div>' +
+      '<div style="margin-bottom:14px">' + metrics + '</div>' +
+      panel('Ereignisexplorer', toolbar([
+        { key: 'q', label: 'Volltext', placeholder: 'Nachricht, IP, User, Host …' },
+        { key: 'severity', label: 'Schwere', type: 'select', options: [['', 'Alle'], ['critical', 'Kritisch'], ['high', 'Hoch'], ['medium', 'Mittel'], ['low', 'Niedrig'], ['info', 'Info']] },
+        { key: 'event_type', label: 'Typ', placeholder: 'z. B. auth_failed' },
+        { key: 'ip', label: 'IP', placeholder: '198.51.100.77' },
+        { key: 'user', label: 'Benutzer', placeholder: 'Benutzername' },
+        { key: 'host', label: 'Host', placeholder: 'Hostname' },
+        { key: 'source', label: 'Quelle', placeholder: 'Quell-ID' },
+        { key: 'date_from', label: 'Von', placeholder: '2026-01-01T00:00:00' },
+        { key: 'date_to', label: 'Bis', placeholder: '2026-01-02T00:00:00' },
+        { key: 'sort', label: 'Sortierung', type: 'select', options: [['ts', 'Zeit'], ['severity', 'Schwere'], ['id', 'ID']] },
+        { key: 'order', label: 'Reihenfolge', type: 'select', options: [['desc', 'Absteigend'], ['asc', 'Aufsteigend']] },
+        { key: 'demo', label: 'Daten', type: 'select', options: [['', 'Live'], ['all', 'Alle'], ['only', 'Nur DEMO']] }
       ]) + table([
         { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Schwere', r: r => sev(r.severity) },
         { t: 'Typ', r: r => esc(r.event_type) }, { t: 'Quelle', r: r => esc(r.source) },
         { t: 'Src', r: r => esc(r.src_ip || '–') }, { t: 'Ziel', r: r => esc(r.dst_ip || '–') },
+        { t: 'Benutzer', r: r => esc(r.user_name || '–') },
         { t: 'Beschreibung', r: r => esc(r.title) },
-        { t: 'Kennzeichnung', r: r => r.is_demo ? '<span class="badge new">DEMODATEN</span>' : '<span class="badge low">live</span>' },
-        { t: 'Rohdaten', r: r => '<button class="btn small" data-event="' + r.id + '">Ansehen</button>' }
-      ], d.items, { empty: 'Keine Ereignisse für die gewählten Filter' })) + '</div>';
+        { t: 'Anreicherung', r: r => esc(r.enrichment_status || '–') },
+        { t: 'Details', r: r => '<button class="btn small" data-event="' + r.id + '">Ansichten</button>' }
+      ], d.items, { empty: 'Keine Ereignisse für die gewählten Filter' }) +
+      '<div class="row-actions" style="margin-top:10px"><span class="dim">' + num(d.total) +
+      ' Treffer · Seite ' + num(S.explorerPages.length) + '</span>' +
+      '<button class="btn small" data-siem-action="prev"' + (S.explorerPages.length < 2 ? ' disabled' : '') +
+      '>Zurück</button><button class="btn small" data-siem-action="next"' +
+      (d.next_cursor ? '' : ' disabled') + '>Weiter</button></div>');
   };
   VIEWS.explorer = VIEWS.siem;
+
+  VIEWS.correlation = async function () {
+    const [d, cfg] = await Promise.all([
+      api('/api/correlation/results?limit=100'),
+      can('rules.view') ? api('/api/rules/correlations/config').catch(() => ({ scenarios: {} })) : Promise.resolve({ scenarios: {} })
+    ]);
+    const scenarios = Object.entries(cfg.scenarios || {}).map(([name, value]) =>
+      '<div class="tagline"><span class="badge">' + esc(name) + '</span> ' +
+      esc(value.window_seconds) + ' s · Schwelle ' + esc(value.threshold) + ' · ' +
+      esc(value.severity) + ' · Ausnahmen: ' + esc((value.exceptions || []).join(', ') || 'keine') + '</div>').join('');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Korrelation</h1>' +
+      '<div class="sub">Zeitfenster, Schwellenwerte und Ausnahmen aus der lokalen Konfiguration; Treffer aus echten Ereignissen.</div></div>' +
+      '<div class="spacer"></div>' + (can('rules.manage') ?
+        '<button class="btn primary" data-siem-action="corr-run">Korrelation jetzt ausführen</button>' : '') + '</div>' +
+      panel('Szenarien', scenarios || empty('Keine Korrelationskonfiguration verfügbar')) +
+      '<div style="margin-top:14px">' + panel('Korrelationsergebnisse', table([
+        { t: 'Zeit', ts: true, r: r => short(r.created_at) },
+        { t: 'Szenario', r: r => esc(r.scenario) }, { t: 'Schwere', r: r => sev(r.severity) },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Beschreibung', r: r => esc(r.description || '–') },
+        { t: 'Events', r: r => esc((r.event_ids || []).join(', ')) }
+      ], d.items, { empty: 'Keine Korrelationstreffer – keine Muster erkannt' })) + '</div>';
+  };
+
+  VIEWS.queue = async function () {
+    const [q, dl] = await Promise.all([
+      api('/api/system/queue'), api('/api/system/queue/dead-letter?limit=50')
+    ]);
+    const s = q.queue || q;
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Event-Queue</h1>' +
+      '<div class="sub">Zustellgrenzen, Retry und Dead Letter Queue der lokalen SQLite-Pipeline.</div></div>' +
+      '<div class="spacer"></div>' + (can('system.configure') ?
+        '<button class="btn" data-siem-action="dlq-retry-all">Fehlgeschlagene erneut einreihen</button>' : '') + '</div>' +
+      panel('Worker-Status', '<div class="grid kpi">' +
+        card('Ausstehend', num(s.pending), 'neue Ereignisse', '#35d8ff') +
+        card('Retry', num(s.retry), 'nächster Versuch', '#ff9f43') +
+        card('Dead Letter', num(s.dead_letter), 'isoliert gespeichert', '#ff4d6a') +
+        card('Verarbeitet', num(s.processed), 'max. Tiefe ' + num(s.max_depth), '#2ecc71') +
+        '</div><div class="tagline">Worker ' + (q.worker_alive ? '<span class="ok">aktiv</span>' : '<span class="badge">inaktiv</span>') +
+        ' · Letzter Heartbeat ' + esc(short(q.last_seen || '')) +
+        ' · Rückstau ' + (q.backpressure ? '<span class="badge">erkannt</span>' : 'nein') +
+        ' · max. ' + num(q.max_attempts) + ' Versuche</div>') +
+      '<div style="margin-top:14px">' + panel('Dead Letter Queue', table([
+        { t: 'Zeit', ts: true, r: r => short(r.received_at) },
+        { t: 'Quelle', r: r => esc(r.source_id || '–') },
+        { t: 'Format', r: r => esc(r.format || '–') },
+        { t: 'Fehler', r: r => esc(r.error || r.last_error || '–') },
+        { t: 'Versuche', r: r => num(r.attempts) },
+        { t: 'Aktion', r: r => can('system.configure') ?
+          '<button class="btn small" data-dlq-retry="' + r.id + '">Retry</button>' : '–' }
+      ], dl.items, { empty: 'Keine fehlgeschlagenen Ereignisse' })) + '</div>';
+  };
 
   VIEWS.intel = async function () {
     const [iocs, feeds, actors, mitre, ints] = await Promise.all([
@@ -1118,11 +1244,16 @@
   };
 
   VIEWS.rules = async function () {
-    const [soarRules, det] = await Promise.all([api('/api/soar/rules'), api('/api/analytics/detail')]);
-    $('#main').innerHTML = '<div class="view-head"><div><h1>Automatisierungsregeln</h1>' +
-      '<div class="sub">SOAR-Trigger und Aktionen als JSON-Konfiguration; Erkennungsregeln der Pipeline.</div></div>' +
+    const [soarRules, detectionRules] = await Promise.all([
+      api('/api/soar/rules'),
+      can('rules.view') ? api('/api/rules?limit=100').catch(() => ({ items: [] })) : Promise.resolve({ items: [] })
+    ]);
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Regeln & Erkennung</h1>' +
+      '<div class="sub">SOAR-Trigger als JSON-Konfiguration; Detection Rules als validierte Daten ohne Codeausführung.</div></div>' +
       '<div class="spacer"></div>' +
-      (can('soar.write') ? '<button class="btn primary" data-act="new-rule">Neue Regel</button>' : '') + '</div>' +
+      (can('rules.manage') ? '<button class="btn" data-act="import-sigma">SIGMA importieren</button>' +
+        '<button class="btn primary" data-act="new-detection-rule">Neue Detection Rule</button>' : '') +
+      (can('soar.write') ? '<button class="btn" data-act="new-rule">Neue SOAR-Regel</button>' : '') + '</div>' +
       '<div class="grid two">' + panel('SOAR-Regeln', table([
         { t: 'ID', r: r => esc(r.id) }, { t: 'Name', r: r => esc(r.name) },
         { t: 'Aktiv', r: r => r.enabled ? '<span class="ok">ja</span>' : 'nein' },
@@ -1130,10 +1261,16 @@
           '<button class="btn small" data-rule-toggle="' + esc(r.id) + '" data-enabled="' + r.enabled + '">' +
           (r.enabled ? 'Deaktivieren' : 'Aktivieren') + '</button>' : '–' }
       ], soarRules.items, { empty: 'Keine SOAR-Regeln' })) +
-      panel('Erkennungsregeln', table([
-        { t: 'Regel', r: r => esc(r.name) }, { t: 'Treffer', r: r => num(r.hits) },
-        { t: 'Beschreibung', r: r => esc(r.description || '–') }
-      ], det.detection_rules, { empty: 'Keine Erkennungsregeln' })) + '</div>';
+      panel('Detection Rules', table([
+        { t: 'ID', r: r => esc(r.id) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Schwere', r: r => sev(r.severity) }, { t: 'Status', r: r => esc(r.status) },
+        { t: 'Version', r: r => num(r.version) }, { t: 'Treffer', r: r => num(r.hit_count) },
+        { t: 'Aktion', r: r => '<button class="btn small" data-det-test="' + esc(r.id) + '">Test</button>' +
+          (can('rules.manage') ? '<button class="btn small" data-det-status="' + esc(r.id) +
+            '" data-enabled="' + (r.status === 'active' ? '1' : '0') + '">' +
+            (r.status === 'active' ? 'Aus' : 'An') + '</button>' : '') +
+          '<button class="btn small" data-det-history="' + esc(r.id) + '">Historie</button>' }
+      ], detectionRules.items, { empty: 'Keine Detection Rules angelegt' })) + '</div>';
   };
 
   VIEWS.playbooks = async function () {
@@ -1877,6 +2014,26 @@
       '<div><label>Beschreibung</label><textarea id="ni-desc"></textarea></div></div>' +
       '<div style="margin-top:12px"><button class="btn primary" data-mact="ni-save">Incident anlegen</button></div>');
     if (act === 'new-user') { await iamCatalog(); return openUserModal(null); }
+    if (act === 'new-detection-rule') return openModal(modalHead('Neue Detection Rule',
+      'Bedingungen sind Daten; keine Ausführung von Code oder SQL') +
+      '<div class="form-grid"><div><label>ID</label><input id="dr-id" placeholder="z. B. custom-auth-failed"></div>' +
+      '<div><label>Name</label><input id="dr-name"></div>' +
+      '<div><label>Kategorie</label><select id="dr-category"><option>authentication</option><option>malware</option>' +
+      '<option>network</option><option>endpoint</option><option>general</option></select></div>' +
+      '<div><label>Schwere</label><select id="dr-sev"><option>low</option><option selected>medium</option>' +
+      '<option>high</option><option>critical</option></select></div>' +
+      '<div><label>Bedingungen (JSON)</label><textarea id="dr-conditions">{"event_type":["auth_failed"]}</textarea></div>' +
+      '<div><label>Schwelle</label><input id="dr-threshold" type="number" value="0"></div>' +
+      '<div><label>Fenster (Sekunden)</label><input id="dr-window" type="number" value="300"></div>' +
+      '<div><label>Gruppierung</label><select id="dr-group"><option>src_ip</option><option>user_name</option>' +
+      '<option>host_name</option><option>dst_ip</option><option>event_type</option></select></div>' +
+      '<div><label>MITRE (kommagetrennt)</label><input id="dr-mitre" placeholder="T1110"></div></div>' +
+      '<div style="margin-top:12px"><button class="btn primary" data-mact="dr-save">Regel anlegen</button></div>');
+    if (act === 'import-sigma') return openModal(modalHead('SIGMA-Regel importieren',
+      'Unterstützt wird eine begrenzte, validierte SIGMA-Teilmenge; keine Codeausführung') +
+      '<div class="form-grid"><div><label>YAML</label><textarea id="sigma-yaml" style="min-height:200px" ' +
+      'placeholder="title: …&#10;detection:&#10;  selection:&#10;    event.category: authentication&#10;  condition: selection"></textarea></div></div>' +
+      '<div style="margin-top:12px"><button class="btn primary" data-mact="sigma-save">Importieren</button></div>');
     if (act === 'new-rule') return openModal(modalHead('Neue SOAR-Regel') +
       '<div class="form-grid"><div><label>ID</label><input id="nr-id" placeholder="rule-id"></div>' +
       '<div><label>Name</label><input id="nr-name"></div>' +
@@ -1989,6 +2146,21 @@
         const s = prompt('Neuer Patch-Status (open/in_progress/patched/closed):', 'in_progress');
         if (s) { await api('/api/vulnerabilities/' + encodeURIComponent(btn.dataset.id), { method: 'PUT', body: JSON.stringify({ patch_status: s }) }); toast('Status aktualisiert', 'ok'); }
         return;
+      } else if (act === 'dr-save') {
+        let conditions;
+        try { conditions = JSON.parse(val('dr-conditions')); }
+        catch (_) { toast('Bedingungen sind kein gültiges JSON', 'err'); return; }
+        await api('/api/rules', { method: 'POST', body: JSON.stringify({
+          id: val('dr-id'), name: val('dr-name'), description: '', category: val('dr-category'),
+          severity: val('dr-sev'), action: 'alert', conditions: conditions,
+          threshold: Number(val('dr-threshold') || 0), window_seconds: Number(val('dr-window') || 300),
+          group_by: val('dr-group'), exceptions: [], mitre: val('dr-mitre').split(',').map(s => s.trim()).filter(Boolean)
+        }) });
+        toast('Detection Rule angelegt', 'ok'); closeModal(); route(); return;
+      } else if (act === 'sigma-save') {
+        const r = await api('/api/rules/sigma/import', { method: 'POST', body: JSON.stringify({ yaml: val('sigma-yaml') }) });
+        toast('SIGMA-Regel ' + (r.rule && r.rule.id || '') + ' importiert', 'ok');
+        closeModal(); route(); return;
       } else if (act === 'cfg-save') {
         await api('/api/admin/config/' + encodeURIComponent(val('cfg-key')), { method: 'PUT', body: JSON.stringify({ value: val('cfg-value') }) });
         toast('Einstellung gespeichert', 'ok');
@@ -2221,15 +2393,37 @@
 
   async function showEventDetail(eventId) {
     try {
-      const d = await api('/api/events/' + eventId);
+      const [d, views, x] = await Promise.all([
+        api('/api/events/' + eventId),
+        api('/api/explorer/events/' + eventId + '/views').catch(() => null),
+        api('/api/explorer/events/' + eventId).catch(() => null)
+      ]);
+      const pre = v => '<pre class="mono" style="white-space:pre-wrap;background:#0b141c;padding:10px;border-radius:6px">' +
+        esc(typeof v === 'string' ? v : JSON.stringify(v == null ? {} : v, null, 2)) + '</pre>';
       openModal(modalHead('Ereignis ' + d.event_uid, d.is_demo ? 'DEMODATEN · Quelle DEMO-FEED' : 'Live-Ereignis') +
         '<div class="detail-grid">' + [
-          ['Zeit', short(d.ts)], ['Schwere', d.severity], ['Typ', d.event_type], ['Quelle', d.source],
+          ['Zeit', short(d.ts)], ['Empfangen', short(d.received_at || x && x.received_at)],
+          ['Schwere', d.severity], ['Typ', d.event_type],
+          ['Aktion', x && x.normalized && x.normalized.event && x.normalized.event.action || '–'],
+          ['Ergebnis', x && x.normalized && x.normalized.event && x.normalized.event.outcome || '–'],
+          ['Quelle', d.source],
           ['Src-IP', d.src_ip || '–'], ['Ziel-IP', d.dst_ip || '–'], ['Port', d.dst_port || '–'],
+          ['Benutzer', d.user_name || '–'], ['Host', d.host_name || '–'],
           ['MITRE', d.mitre || '–'], ['Status', d.status], ['DEMO', d.is_demo ? 'JA' : 'nein']
-        ].map(([k, v]) => '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' +
+        ].map(([k, v]) => '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(v || '–') + '</b></div>').join('') + '</div>' +
         '<h3 style="margin-top:12px">' + esc(d.title) + '</h3><p class="muted">' + esc(d.description) + '</p>' +
-        '<pre class="mono" style="white-space:pre-wrap;background:#0b141c;padding:10px;border-radius:6px">' + esc(d.raw) + '</pre>' +
+        '<h3>Original (unverändert)</h3>' + pre(views ? views.raw : d.raw) +
+        '<h3>Normalisiert (ECS/OCSF)</h3>' + pre(views ? views.normalized : {}) +
+        '<h3>Enrichment (getrennt gespeichert)</h3>' + pre(views ? views.enrichment : []) +
+        (x && x.related_events && x.related_events.length ? '<h3>Verwandte Ereignisse</h3>' + table([
+          { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Typ', r: r => esc(r.event_type) },
+          { t: 'Schwere', r: r => sev(r.severity) }, { t: 'IP', r: r => esc(r.src_ip || r.dst_ip || '–') },
+          { t: 'Detail', r: r => '<button class="btn small" data-event="' + r.id + '">Öffnen</button>' }
+        ], x.related_events, { empty: 'Keine verwandten Ereignisse' }) : '') +
+        (x && x.correlations && x.correlations.length ? '<h3>Korrelationen</h3>' + table([
+          { t: 'Szenario', r: r => esc(r.scenario) }, { t: 'Schwere', r: r => sev(r.severity) },
+          { t: 'Titel', r: r => esc(r.title) }
+        ], x.correlations, { empty: 'Keine Korrelationen' }) : '') +
         (d.alerts && d.alerts.length ? '<h3 style="margin-top:12px">Alarme</h3>' + table([
           { t: 'ID', r: r => esc(r.alert_uid) }, { t: 'Schwere', r: r => sev(r.severity) },
           { t: 'Titel', r: r => esc(r.title) }, { t: 'Status', r: r => statusBadge(r.status) }
@@ -2264,6 +2458,32 @@
       navigate(nav.dataset.nav, Object.keys(filters).length ? filters : {});
       return;
     }
+    const siemAction = e.target.closest('[data-siem-action]');
+    if (siemAction) {
+      const action = siemAction.dataset.siemAction;
+      if (action === 'next' || action === 'prev') {
+        if (!Array.isArray(S.explorerPages)) S.explorerPages = [''];
+        if (action === 'next' && S.explorerLastCursor) S.explorerPages.push(S.explorerLastCursor);
+        else if (action === 'prev' && S.explorerPages.length > 1) S.explorerPages.pop();
+        await route();
+        return;
+      }
+      if (action === 'corr-run') {
+        const r = await api('/api/correlation/run?limit=200', { method: 'POST', body: '{}' });
+        toast(r.evaluated + ' Events ausgewertet, ' + r.results.length + ' Treffer', 'ok');
+        await route(); return;
+      }
+      if (action === 'dlq-retry-all') {
+        const r = await api('/api/system/queue/retry-all', { method: 'POST' });
+        toast(r.retried + ' Einträge erneut eingereiht', 'warn');
+        await route(); return;
+      }
+    }
+    const dlqRetry = e.target.closest('[data-dlq-retry]');
+    if (dlqRetry) {
+      await api('/api/system/queue/' + dlqRetry.dataset.dlqRetry + '/retry', { method: 'POST' });
+      toast('Eintrag erneut eingereiht', 'ok'); await route(); return;
+    }
     const chart = e.target.closest('[data-filter-key]');
     if (chart && chart.dataset.filterKey) {
       navigate('explorer', { [chart.dataset.filterKey]: chart.dataset.filterValue });
@@ -2295,6 +2515,27 @@
       await api('/api/events/' + ackE.dataset.ackEvent + '/ack', { method: 'POST' });
       closeModal(); toast('Ereignis bestätigt', 'ok'); route(); refreshChrome();
       return;
+    }
+    const alertAction = e.target.closest('[data-alert-action]');
+    if (alertAction) {
+      const action = alertAction.dataset.alertAction;
+      const id = alertAction.dataset.id;
+      if (action === 'suppress') {
+        const minutes = Number(prompt('Stummschaltung für wie viele Minuten?', '60') || 0);
+        if (!Number.isInteger(minutes) || minutes <= 0 || minutes > 10080) {
+          toast('Bitte eine ganze Zahl zwischen 1 und 10080 Minuten angeben', 'warn');
+          return;
+        }
+        await api('/api/alerts/' + id + '/suppress',
+          { method: 'POST', body: JSON.stringify({ minutes: minutes, reason: 'Stummschaltung über SOC-UI' }) });
+        toast('Alarm stummgeschaltet', 'warn');
+      } else {
+        const reason = prompt('Begründung:', '') || 'Über SOC-UI';
+        await api('/api/alerts/' + id + '/' + action,
+          { method: 'POST', body: JSON.stringify({ reason: reason }) });
+        toast(action === 'escalate' ? 'Alarm eskaliert' : 'Als False Positive markiert', 'ok');
+      }
+      route(); refreshChrome(); return;
     }
     const aAck = e.target.closest('[data-alert-ack]');
     if (aAck) { await api('/api/alerts/' + aAck.dataset.alertAck + '/ack', { method: 'POST' }); toast('Alarm bestätigt', 'ok'); route(); refreshChrome(); return; }
@@ -2357,6 +2598,34 @@
       const d = await api('/api/admin/users');
       const u = d.items.find(x => String(x.id) === uE.dataset.userEdit);
       if (u) { S.iam.users = d.items; S.iam.roles = d.roles || {}; openUserModal(u); }
+      return;
+    }
+    const detStatus = e.target.closest('[data-det-status]');
+    if (detStatus) {
+      const status = detStatus.dataset.enabled === '1' ? 'inactive' : 'active';
+      await api('/api/rules/' + encodeURIComponent(detStatus.dataset.detStatus) + '/status',
+        { method: 'POST', body: JSON.stringify({ status: status }) });
+      toast('Regelstatus: ' + status, 'ok'); route(); return;
+    }
+    const detTest = e.target.closest('[data-det-test]');
+    if (detTest) {
+      const r = await api('/api/rules/' + encodeURIComponent(detTest.dataset.detTest) + '/test',
+        { method: 'POST', body: JSON.stringify({ limit: 200 }) });
+      openModal(modalHead('Trockenlauf ' + r.rule_id, 'Keine Alarme, keine Statusänderung') +
+        '<div class="detail-grid">' + [['Geprüfte Events', r.evaluated], ['Treffer', r.matches]].map(([k, v]) =>
+          '<div class="detail-item"><span>' + esc(k) + '</span><b>' + num(v) + '</b></div>').join('') + '</div>' +
+        table([{ t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Event', r: r => esc(r.event_uid) },
+          { t: 'Grund', r: r => esc(r.reason) }], r.samples, { empty: 'Keine Treffer im geprüften Zeitraum' }));
+      return;
+    }
+    const detHistory = e.target.closest('[data-det-history]');
+    if (detHistory) {
+      const r = await api('/api/rules/' + encodeURIComponent(detHistory.dataset.detHistory) + '/history');
+      openModal(modalHead('Regelhistorie', num(r.total) + ' Änderungen') + table([
+        { t: 'Version', r: r => num(r.version) }, { t: 'Aktion', r: r => esc(r.action) },
+        { t: 'Benutzer', r: r => esc(r.changed_by) }, { t: 'Zeit', ts: true, r: r => short(r.changed_at) },
+        { t: 'Detail', r: r => esc(r.detail || '–') }
+      ], r.items, { empty: 'Keine Historie' }));
       return;
     }
     const rT = e.target.closest('[data-rule-toggle]');

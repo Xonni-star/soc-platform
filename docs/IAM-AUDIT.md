@@ -27,7 +27,7 @@ Leitprinzipien:
 | `soc/routers/auth.py` | Login, MFA, Recovery, Notfallzugang, Passwortwechsel/-reset, Profil, Sitzungen, Historie, Sicherheitslog |
 | `soc/routers/admin.py` | Benutzer-, Rollen-, Berechtigungs-, Policy-, Session-, Login-Historien- und Sicherheitslog-Verwaltung |
 | `soc/app.py` | Security Header, WebSocket-Auth ohne Token in der URL |
-| `soc/worker.py` |周期性 Bereinigung abgelaufener Sitzungen und alter Auth-Logs |
+| `soc/worker.py` | Periodische Bereinigung abgelaufener Sitzungen und alter Auth-Logs |
 
 ## 3. Rollen
 
