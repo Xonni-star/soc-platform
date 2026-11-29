@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 
 SCHEMA = r"""
@@ -2263,6 +2263,151 @@ CREATE INDEX IF NOT EXISTS idx_p17_audit_case ON p17_audit_events(case_uid, id D
 """
 
 
+SCHEMA18 = r"""
+CREATE TABLE IF NOT EXISTS p18_ci (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ci_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  ci_type TEXT NOT NULL,
+  asset_id TEXT,
+  ip TEXT NOT NULL DEFAULT '',
+  environment TEXT NOT NULL DEFAULT 'unknown',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  criticality TEXT NOT NULL DEFAULT 'unknown',
+  status TEXT NOT NULL DEFAULT 'unknown',
+  source TEXT NOT NULL DEFAULT 'manual',
+  source_ref TEXT NOT NULL DEFAULT '',
+  verified INTEGER NOT NULL DEFAULT 0,
+  attributes TEXT NOT NULL DEFAULT '{}',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(asset_id) REFERENCES assets(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p18_ci_type ON p18_ci(ci_type, status);
+CREATE INDEX IF NOT EXISTS idx_p18_ci_ip ON p18_ci(ip);
+CREATE TABLE IF NOT EXISTS p18_relations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  relation_uid TEXT NOT NULL UNIQUE,
+  from_ci INTEGER NOT NULL,
+  to_ci INTEGER NOT NULL,
+  relation_type TEXT NOT NULL,
+  criticality TEXT NOT NULL DEFAULT 'unknown',
+  description TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(from_ci) REFERENCES p18_ci(id) ON DELETE CASCADE,
+  FOREIGN KEY(to_ci) REFERENCES p18_ci(id) ON DELETE CASCADE,
+  UNIQUE(from_ci,to_ci,relation_type)
+);
+CREATE INDEX IF NOT EXISTS idx_p18_rel_from ON p18_relations(from_ci);
+CREATE TABLE IF NOT EXISTS p18_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ci_id INTEGER,
+  change_uid TEXT NOT NULL UNIQUE,
+  action TEXT NOT NULL,
+  field TEXT NOT NULL DEFAULT '',
+  old_value TEXT NOT NULL DEFAULT '',
+  new_value TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(ci_id) REFERENCES p18_ci(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p18_changes_ci ON p18_changes(ci_id, id DESC);
+CREATE TABLE IF NOT EXISTS p18_attribute_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ci_id INTEGER NOT NULL,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(ci_id) REFERENCES p18_ci(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS p18_sources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  endpoint TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 0,
+  verified INTEGER NOT NULL DEFAULT 0,
+  last_import_at TEXT,
+  last_error TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p18_discovered (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  discovery_uid TEXT NOT NULL UNIQUE,
+  source_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  ip TEXT NOT NULL DEFAULT '',
+  ci_type TEXT NOT NULL DEFAULT 'unknown',
+  os TEXT NOT NULL DEFAULT 'unbekannt',
+  ports TEXT NOT NULL DEFAULT '[]',
+  evidence TEXT NOT NULL DEFAULT '',
+  observed_at TEXT NOT NULL,
+  verified INTEGER NOT NULL DEFAULT 0,
+  raw TEXT NOT NULL DEFAULT '{}',
+  FOREIGN KEY(source_id) REFERENCES p18_sources(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p18_discovered_ip ON p18_discovered(ip);
+CREATE TABLE IF NOT EXISTS p18_exposures (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  exposure_uid TEXT NOT NULL UNIQUE,
+  ci_id INTEGER,
+  discovered_id INTEGER,
+  kind TEXT NOT NULL,
+  value TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'unknown',
+  evidence TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'unbekannt',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(ci_id) REFERENCES p18_ci(id) ON DELETE SET NULL,
+  FOREIGN KEY(discovered_id) REFERENCES p18_discovered(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p18_exposures_kind ON p18_exposures(kind);
+CREATE TABLE IF NOT EXISTS p18_reconciliation (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ci_id INTEGER,
+  discovered_id INTEGER,
+  outcome TEXT NOT NULL,
+  match_key TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(ci_id) REFERENCES p18_ci(id) ON DELETE CASCADE,
+  FOREIGN KEY(discovered_id) REFERENCES p18_discovered(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS p18_scans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  scan_uid TEXT NOT NULL UNIQUE,
+  source_id INTEGER,
+  kind TEXT NOT NULL,
+  input TEXT NOT NULL DEFAULT '{}',
+  result TEXT NOT NULL DEFAULT '{}',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(source_id) REFERENCES p18_sources(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS p18_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS p18_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ci_uid TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p18_audit_ci ON p18_audit_events(ci_uid, id DESC);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -2274,6 +2419,7 @@ def init_db():
         con.executescript(SCHEMA15)
         con.executescript(SCHEMA16)
         con.executescript(SCHEMA17)
+        con.executescript(SCHEMA18)
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
             "cooldown_minutes": "INTEGER NOT NULL DEFAULT 0",
@@ -2390,6 +2536,19 @@ def init_db():
         _seed_quality(con)
         _seed_range(con)
         _seed_forensics(con)
+        _seed_assets(con)
+
+
+def _seed_assets(con):
+    ts = now()
+    settings = (
+        ("assets.max_ci", "10000"),
+        ("assets.max_import_records", "500"),
+        ("assets.retention_days", "365"),
+        ("assets.allow_outbound", "0"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p18_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
 
 
 def _seed_forensics(con):

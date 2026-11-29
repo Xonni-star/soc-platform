@@ -419,3 +419,11 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .pill.mismatch,.pill.high,.pill.critical{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
 .pill.missing,.pill.unverified,.pill.open{color:#ffb454;border-color:rgba(255,180,84,.45)}
 [data-frn-setting]{max-width:210px}
+
+/* P18 – Asset Intelligence */
+.pill.active,.pill.green{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+.pill.inactive,.pill.retired{color:var(--muted)}
+.pill.low{color:#5fe0a8;border-color:rgba(95,224,168,.35)}
+.pill.medium{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.verified_discovery{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+.qa-form input,.qa-form select,.qa-form textarea{width:100%;color:var(--text);background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:8px 9px;font-size:12px}

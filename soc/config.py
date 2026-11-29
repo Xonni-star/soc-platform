@@ -202,3 +202,8 @@ FORENSICS_MAX_EVIDENCE_PER_CASE = int(os.getenv("SOC_FORENSICS_MAX_EVIDENCE", "5
 FORENSICS_HASH_ALGORITHM = "sha-256"
 FORENSICS_ALLOWED_EXTENSIONS = (".txt", ".log", ".json", ".csv", ".xml", ".eml", ".pdf",
                                ".png", ".jpg", ".jpeg", ".zip", ".bin")
+
+# Phase 18: Asset Intelligence / CMDB / EASM – keine ausgehenden Scans.
+ASSET_OUTBOUND_ALLOWED = False
+ASSET_MAX_IMPORT_RECORDS = int(os.getenv("SOC_ASSET_MAX_IMPORT", "500"))
+ASSET_MAX_CI = int(os.getenv("SOC_ASSET_MAX_CI", "10000"))

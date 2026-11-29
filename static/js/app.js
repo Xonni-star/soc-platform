@@ -285,7 +285,27 @@
     'forensics-reports': 'forensics.view',
     'forensics-exports': 'forensics.view',
     'forensics-audit': 'forensics.view',
-    'forensics-settings': 'forensics.view'
+    'forensics-settings': 'forensics.view',
+    'assets-dashboard': 'assets.view',
+    'assets-cmdb': 'assets.view',
+    'assets-sync': 'assets.view',
+    'assets-relations': 'assets.view',
+    'assets-service-map': 'assets.view',
+    'assets-changes': 'assets.view',
+    'assets-sources': 'assets.view',
+    'assets-discovered': 'assets.view',
+    'assets-imports': 'assets.view',
+    'assets-exposures': 'assets.view',
+    'assets-vulnerabilities': 'assets.view',
+    'assets-network': 'assets.view',
+    'assets-risk': 'assets.view',
+    'assets-reconciliation': 'assets.view',
+    'assets-gaps': 'assets.view',
+    'assets-scans': 'assets.view',
+    'assets-adoption': 'assets.view',
+    'assets-reports': 'assets.view',
+    'assets-settings': 'assets.view',
+    'assets-audit': 'assets.view'
   };
 
   function applyNavPermissions() {
@@ -691,7 +711,27 @@
     'forensics-reports': 'Case Reports',
     'forensics-exports': 'Forensic Exports',
     'forensics-audit': 'Forensics Audit',
-    'forensics-settings': 'Settings'
+    'forensics-settings': 'Settings',
+    'assets-dashboard': 'Asset Intelligence Dashboard',
+    'assets-cmdb': 'Configuration Items',
+    'assets-sync': 'Asset Sync',
+    'assets-relations': 'CI Dependencies',
+    'assets-service-map': 'Service Map',
+    'assets-changes': 'Change History',
+    'assets-sources': 'Discovery Sources',
+    'assets-discovered': 'Discovered Assets',
+    'assets-imports': 'Untrusted Imports',
+    'assets-exposures': 'EASM Exposures',
+    'assets-vulnerabilities': 'Vulnerability Correlation',
+    'assets-network': 'Network Dependencies',
+    'assets-risk': 'Risk Correlation',
+    'assets-reconciliation': 'CMDB Reconciliation',
+    'assets-gaps': 'Coverage Gaps',
+    'assets-scans': 'Import Runs',
+    'assets-adoption': 'Discovery Adoption',
+    'assets-reports': 'Asset Reports',
+    'assets-settings': 'Asset Settings',
+    'assets-audit': 'Asset Audit'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -754,6 +794,26 @@
     'forensics-exports': 'SOC DIGITAL FORENSICS',
     'forensics-audit': 'SOC DIGITAL FORENSICS',
     'forensics-settings': 'SOC DIGITAL FORENSICS',
+    'assets-dashboard': 'SOC ASSET INTELLIGENCE',
+    'assets-cmdb': 'SOC ASSET INTELLIGENCE',
+    'assets-sync': 'SOC ASSET INTELLIGENCE',
+    'assets-relations': 'SOC ASSET INTELLIGENCE',
+    'assets-service-map': 'SOC ASSET INTELLIGENCE',
+    'assets-changes': 'SOC ASSET INTELLIGENCE',
+    'assets-sources': 'SOC ASSET INTELLIGENCE',
+    'assets-discovered': 'SOC ASSET INTELLIGENCE',
+    'assets-imports': 'SOC ASSET INTELLIGENCE',
+    'assets-exposures': 'SOC ASSET INTELLIGENCE',
+    'assets-vulnerabilities': 'SOC ASSET INTELLIGENCE',
+    'assets-network': 'SOC ASSET INTELLIGENCE',
+    'assets-risk': 'SOC ASSET INTELLIGENCE',
+    'assets-reconciliation': 'SOC ASSET INTELLIGENCE',
+    'assets-gaps': 'SOC ASSET INTELLIGENCE',
+    'assets-scans': 'SOC ASSET INTELLIGENCE',
+    'assets-adoption': 'SOC ASSET INTELLIGENCE',
+    'assets-reports': 'SOC ASSET INTELLIGENCE',
+    'assets-settings': 'SOC ASSET INTELLIGENCE',
+    'assets-audit': 'SOC ASSET INTELLIGENCE',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -6153,6 +6213,8 @@
     if (qaTarget) { await handleQaClick(qaTarget); return; }
     const rngTarget = e.target.closest('[data-rng]');
     if (rngTarget) { await handleRngClick(rngTarget); return; }
+    const assTarget = e.target.closest('[data-ass]');
+    if (assTarget) { await handleAssClick(assTarget); return; }
     const frnTarget = e.target.closest('[data-frn]');
     if (frnTarget) { await handleFrnClick(frnTarget); return; }
     const cmdTarget = e.target.closest('[data-cmd]');
@@ -7438,6 +7500,449 @@
       closeModal();
       S.frnSubmit = null;
       toast('Forensische Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  // ---------- P18 – ASSET INTELLIGENCE / CMDB / EASM ----------
+
+  function assHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function assRefresh() { return '<button class="btn ghost small" type="button" data-act="refresh">Aktualisieren</button>'; }
+  function assKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1], k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function assBtn(uid, title) {
+    return '<button class="btn ghost small" type="button" data-ass="item-detail" data-id="' +
+      esc(uid) + '">' + esc(title || uid) + '</button>';
+  }
+  function assForm(title, fields, submitFn) {
+    S.assSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-ass-field="' + esc(f.id) + '">' + (f.options || []).map(o =>
+          '<option value="' + esc(o[0]) + '"' + (value === String(o[0]) ? ' selected' : '') + '>' +
+          esc(o[1]) + '</option>').join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        input = '<textarea data-ass-field="' + esc(f.id) + '" rows="3">' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type || 'text') + '" data-ass-field="' + esc(f.id) +
+          '" value="' + esc(value) + '">';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2></div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="ass-form" class="qa-form">' + body +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function assReason() { return { id: 'reason', label: 'Begründung', type: 'textarea', required: true }; }
+  async function assRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => api(p)));
+        const node = $('#ass-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#ass-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = assHead(title, sub, [assRefresh()].concat(actions || [])) +
+      '<div id="ass-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function assItemDetail(uid) {
+    try {
+      const item = await api('/api/assets/items/' + encodeURIComponent(uid));
+      openModal('<div class="modal-heading"><div><h2>' + esc(uid) + '</h2></div>' +
+        '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+        '<div class="qa-detail"><h3>CI</h3><div class="json-view">' +
+        esc(JSON.stringify({ item: item, vulnerabilities: item.vulnerabilities, risk: item.risk }, null, 2).slice(0, 6000)) +
+        '</div></div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  function assStatus(v) {
+    return '<span class="pill ' + esc(v == null ? 'unknown' : v) + '">' +
+      esc(v == null ? 'unbekannt' : v) + '</span>';
+  }
+  function assDownload(path, body, filename) {
+    fetch(path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' },
+      S.token ? { Authorization: 'Bearer ' + S.token } : {}), body: JSON.stringify(body) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+        a.download = filename; a.click(); URL.revokeObjectURL(a.href); })
+      .catch(e => toast(e.message, 'err'));
+  }
+
+  VIEWS['assets-dashboard'] = async function () {
+    return assRender('Asset Intelligence Dashboard',
+      'CMDB und EASM aus echten SOC-Tabellen; Discovery nur über lokale Daten oder explizite Importe.',
+      can('assets.ci.manage') ? ['<button class="btn primary small" type="button" data-ass="sync-assets">Assets synchronisieren</button>'] : [],
+      ['/api/assets/overview', '/api/assets/items?limit=10', '/api/assets/gaps?limit=10'],
+      (d, items, gaps) => assKpis([
+        ['Configuration Items', d.ci_total, 'verifiziert: ' + d.ci_verified],
+        ['unverifizierte CIs', d.ci_unverified, 'explizit gekennzeichnet'],
+        ['Abhängigkeiten', d.relations], ['Discovery-Quellen', d.sources, 'verifiziert: ' + d.sources_verified],
+        ['Discovery-Funde', d.discovered], ['Exposures', d.exposures, 'verifiziert: ' + d.exposures_verified],
+        ['lokale Assets', d.local_assets], ['Schwachstellen', d.local_vulnerabilities],
+        ['Netzwerkverbindungen', d.local_network_connections], ['Lücken', d.gaps]]) +
+        '<div class="grid two"><section class="panel"><h2>CMDB Auszug</h2>' +
+        table([{ t: 'CI', r: r => assBtn(r.ci_uid) }, { t: 'Typ', r: r => esc(r.ci_type) },
+               { t: 'IP', r: r => esc(r.ip || 'unbekannt') }, { t: 'Status', r: r => assStatus(r.status) }],
+          items.items, { empty: 'Keine CIs – Assets synchronisieren' }) + '</section>' +
+        '<section class="panel"><h2>Lücken</h2>' +
+        table([{ t: 'CI', r: r => esc(r.ci_uid) }, { t: 'Fehlt', r: r => esc(r.missing.join(', ')) }],
+          gaps.items, { empty: 'Keine Lücken ausgewiesen' }) + '</section></div>');
+  };
+
+  VIEWS['assets-cmdb'] = async function () {
+    const actions = [];
+    if (can('assets.ci.manage')) actions.push('<button class="btn primary small" type="button" data-ass="create-ci">CI anlegen</button>');
+    return assRender('Configuration Items', 'CMDB mit Herkunft, Verifikationsstatus, Attributen und echten Verknüpfungen.',
+      actions, ['/api/assets/items?limit=200'],
+      d => '<div class="panel"><h2>CMDB (' + esc(d.total) + ')</h2>' +
+        table([{ t: 'CI', r: r => assBtn(r.ci_uid, r.ci_uid) }, { t: 'Name', r: r => esc(r.name) },
+               { t: 'Typ', r: r => esc(r.ci_type) }, { t: 'IP', r: r => esc(r.ip || 'unbekannt') },
+               { t: 'Owner', r: r => esc(r.owner) }, { t: 'Kritikalität', r: r => assStatus(r.criticality) },
+               { t: 'Quelle', r: r => esc(r.source) },
+               { t: 'verifiziert', r: r => assStatus(r.verified ? 'verified' : 'unverified') },
+               { t: 'Aktionen', r: r => can('assets.ci.manage') ?
+                 '<button class="btn ghost small" type="button" data-ass="update-ci" data-id="' + esc(r.ci_uid) + '">Bearbeiten</button>' : '–' }],
+          d.items, { empty: 'Keine Configuration Items' }) + '</div>');
+  };
+
+  VIEWS['assets-sync'] = async function () {
+    return assRender('Asset Sync', 'Übernimmt vorhandene Assets aus assets in die CMDB – ohne Netzwerkzugriff und ohne Erfindung.',
+      can('assets.ci.manage') ? ['<button class="btn primary small" type="button" data-ass="sync-assets">Jetzt synchronisieren</button>'] : [],
+      ['/api/assets/overview', '/api/assets/changes?limit=20'],
+      (d, changes) => assKpis([['assets', d.local_assets], ['CIs', d.ci_total],
+        ['verifiziert', d.ci_verified], ['Änderungen', changes.items.length]]) +
+        '<div class="panel"><h2>Letzte Änderungen</h2>' +
+        table([{ t: 'CI', r: r => esc(r.ci_uid) }, { t: 'Aktion', r: r => esc(r.action) },
+               { t: 'Feld', r: r => esc(r.field) }, { t: 'alt', r: r => esc(r.old_value) },
+               { t: 'neu', r: r => esc(r.new_value) }, { t: 'Grund', r: r => esc(r.reason) }],
+          changes.items, { empty: 'Keine Änderungen' }) + '</div>');
+  };
+
+  VIEWS['assets-relations'] = async function () {
+    const actions = [];
+    if (can('assets.relation.manage')) actions.push('<button class="btn primary small" type="button" data-ass="add-relation">Abhängigkeit hinzufügen</button>');
+    return assRender('CI Dependencies', 'Abhängigkeiten mit Typ, Kritikalität und Zyklusprüfung.',
+      actions, ['/api/assets/relations?limit=200'],
+      d => '<div class="panel"><h2>Abhängigkeiten</h2>' +
+        table([{ t: 'Von', r: r => assBtn(r.from_uid) }, { t: 'Nach', r: r => assBtn(r.to_uid) },
+               { t: 'Typ', r: r => esc(r.relation_type) }, { t: 'Kritikalität', r: r => assStatus(r.criticality) },
+               { t: 'Beschreibung', r: r => esc(r.description) },
+               { t: 'Aktion', r: r => can('assets.relation.manage') ?
+                 '<button class="btn ghost small danger" type="button" data-ass="del-relation" data-id="' + esc(r.relation_uid) + '">Löschen</button>' : '–' }],
+          d.items, { empty: 'Keine Abhängigkeiten gepflegt' }) + '</div>');
+  };
+
+  VIEWS['assets-service-map'] = async function () {
+    return assRender('Service Map', 'Knoten und Kanten ausschließlich aus gepflegten CMDB-Daten.',
+      [], ['/api/assets/service-map'],
+      d => '<div class="grid two"><section class="panel"><h2>Knoten (' + esc(d.nodes.length) + ')</h2>' +
+        table([{ t: 'CI', r: r => assBtn(r.ci_uid) }, { t: 'Name', r: r => esc(r.name) },
+               { t: 'Typ', r: r => esc(r.ci_type) }, { t: 'Kritikalität', r: r => assStatus(r.criticality) }],
+          d.nodes, { empty: 'Keine Knoten' }) + '</section><section class="panel"><h2>Kanten (' + esc(d.edges.length) + ')</h2>' +
+        table([{ t: 'Von', r: r => esc(r.from_uid) }, { t: 'Nach', r: r => esc(r.to_uid) },
+               { t: 'Typ', r: r => esc(r.relation_type) }], d.edges, { empty: 'Keine Kanten' }) +
+        '</section></div><div class="cmd-note">' + esc(d.note) + '</div>');
+  };
+
+  VIEWS['assets-changes'] = async function () {
+    return assRender('Change History', 'Jede CMDB-Änderung mit altem und neuem Wert, Actor, Zeit und Begründung.',
+      [], ['/api/assets/changes?limit=200'],
+      d => '<div class="panel"><h2>Änderungen</h2>' +
+        table([{ t: 'CI', r: r => esc(r.ci_uid) }, { t: 'Aktion', r: r => esc(r.action) },
+               { t: 'Feld', r: r => esc(r.field) }, { t: 'alt', r: r => esc(r.old_value) },
+               { t: 'neu', r: r => esc(r.new_value) }, { t: 'Actor', r: r => esc(r.actor) },
+               { t: 'Zeit', r: r => esc(short(r.created_at)) }, { t: 'Grund', r: r => esc(r.reason) }],
+          d.items, { empty: 'Keine Änderungen' }) + '</div>');
+  };
+
+  VIEWS['assets-sources'] = async function () {
+    const actions = [];
+    if (can('assets.discovery.manage')) actions.push('<button class="btn primary small" type="button" data-ass="create-source">Quelle anlegen</button>');
+    return assRender('Discovery Sources', 'Quellen sind vorbereitet, standardmäßig deaktiviert und nicht verifiziert. Keine Outbound-Verbindungen.',
+      actions, ['/api/assets/sources'],
+      d => '<div class="panel"><h2>Quellen</h2>' +
+        table([{ t: 'Quelle', r: r => esc(r.source_uid) }, { t: 'Name', r: r => esc(r.name) },
+               { t: 'Typ', r: r => esc(r.kind) }, { t: 'Endpoint', r: r => esc(r.endpoint || 'kein aktiver Zugriff') },
+               { t: 'Status', r: r => assStatus(r.status) }, { t: 'Funde', r: r => esc(r.discovered) },
+               { t: 'letzter Import', r: r => esc(short(r.last_import_at)) },
+               { t: 'Hinweis', r: r => esc(r.note) }], d.items, { empty: 'Keine Quelle vorbereitet' }) + '</div>');
+  };
+
+  VIEWS['assets-discovered'] = async function () {
+    return assRender('Discovered Assets', 'Importierte Funde aus nicht vertrauenswürdigen Daten; ohne externe Verifikation immer unverifiziert.',
+      [], ['/api/assets/discovered?limit=200'],
+      d => '<div class="panel"><h2>Funde (' + esc(d.total) + ')</h2>' +
+        table([{ t: 'Fund', r: r => esc(r.discovery_uid) }, { t: 'Name', r: r => esc(r.name) },
+               { t: 'IP', r: r => esc(r.ip || 'unbekannt') }, { t: 'Typ', r: r => esc(r.ci_type) },
+               { t: 'OS', r: r => esc(r.os) }, { t: 'Ports', r: r => esc((r.ports || []).join(', ') || 'unbekannt') },
+               { t: 'Quelle', r: r => esc(r.source_uid) }, { t: 'Beleg', r: r => esc(r.evidence || 'keiner') }],
+          d.items, { empty: 'Keine Funde importiert' }) + '</div>');
+  };
+
+  VIEWS['assets-imports'] = async function () {
+    const actions = [];
+    if (can('assets.discovery.manage')) actions.push('<button class="btn primary small" type="button" data-ass="import-records">Import durchführen</button>');
+    return assRender('Untrusted Imports', 'JSON-Import wird validiert, nie ausgeführt und nie als verifiziert markiert.',
+      actions, ['/api/assets/scans?limit=100', '/api/assets/sources'],
+      (scans, sources) => '<div class="panel"><h2>Importläufe</h2>' +
+        table([{ t: 'Scan', r: r => esc(r.scan_uid) }, { t: 'Quelle', r: r => esc(r.source_uid || 'lokal') },
+               { t: 'Art', r: r => esc(r.kind) }, { t: 'Ergebnis', r: r => '<div class="json-view">' + esc(r.result) + '</div>' },
+               { t: 'Actor', r: r => esc(r.actor) }, { t: 'Zeit', r: r => esc(short(r.created_at)) }],
+          scans.items, { empty: 'Keine Importläufe' }) + '</div><div class="cmd-note">' +
+          esc(sources.items.length + ' vorbereitete Quellen; keine ausgehenden Scans') + '</div>');
+  };
+
+  VIEWS['assets-exposures'] = async function () {
+    const actions = [];
+    if (can('assets.reconcile')) actions.push('<button class="btn primary small" type="button" data-ass="refresh-exposures">Exposures ableiten</button>');
+    return assRender('EASM Exposures', 'Abgeleitet aus echten Schwachstellen, Netzwerkverbindungen und Events; Importfunde bleiben unverifiziert.',
+      actions, ['/api/assets/exposures?limit=200'],
+      d => '<div class="panel"><h2>Exposures</h2>' +
+        table([{ t: 'Exposition', r: r => esc(r.kind) }, { t: 'Wert', r: r => esc(r.value) },
+               { t: 'CI', r: r => esc(r.ci_uid || 'nicht zugeordnet') }, { t: 'Schwere', r: r => assStatus(r.severity) },
+               { t: 'Quelle', r: r => esc(r.source) }, { t: 'Beleg', r: r => esc(r.evidence) },
+               { t: 'verifiziert', r: r => assStatus(r.verified ? 'verified' : 'unverified') }],
+          d.items, { empty: 'Keine Exposures abgeleitet' }) + '</div>');
+  };
+
+  VIEWS['assets-vulnerabilities'] = async function () {
+    return assRender('Vulnerability Correlation', 'Schwachstellen aus P8, verknüpft mit CMDB und Assets.',
+      [], ['/api/assets/vulnerabilities?limit=200'],
+      d => '<div class="panel"><h2>Schwachstellen</h2>' +
+        table([{ t: 'CVE', r: r => esc(r.cve) }, { t: 'Titel', r: r => esc(r.title) },
+               { t: 'CVSS', r: r => esc(r.cvss) }, { t: 'Asset', r: r => esc(r.asset_name || r.asset_id) },
+               { t: 'CI', r: r => esc(r.ci_uid || 'nicht zugeordnet') }, { t: 'Status', r: r => assStatus(r.patch_status) }],
+          d.items, { empty: 'Keine Schwachstellen vorhanden' }) + '</div>');
+  };
+
+  VIEWS['assets-network'] = async function () {
+    return assRender('Network Dependencies', 'Echte Netzwerkverbindungen aus network_connections mit CMDB-Zuordnung.',
+      [], ['/api/assets/network?limit=200'],
+      d => '<div class="panel"><h2>Verbindungen</h2>' +
+        table([{ t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Quelle', r: r => esc(r.src_ip) },
+               { t: 'Ziel', r: r => esc(r.dst_ip) }, { t: 'Port', r: r => esc(r.dst_port || 'unbekannt') },
+               { t: 'Asset', r: r => esc(r.asset_name || r.asset_id || 'unbekannt') },
+               { t: 'verdächtig', r: r => assStatus(r.suspicious ? 'high' : 'info') }],
+          d.items, { empty: 'Keine Netzwerkverbindungen' }) + '</div>');
+  };
+
+  VIEWS['assets-risk'] = async function () {
+    return assRender('Risk Correlation', 'Risikoprofile aus P11, nach Asset und Configuration Item korreliert.',
+      [], ['/api/assets/risk?limit=200'],
+      d => '<div class="panel"><h2>Risikoprofile</h2>' +
+        table([{ t: 'Asset', r: r => esc(r.asset_name || r.asset_id) }, { t: 'CI', r: r => esc(r.ci_uid || 'nicht zugeordnet') },
+               { t: 'Score', r: r => esc(r.risk_score) }, { t: 'Level', r: r => assStatus(r.risk_level) },
+               { t: 'Datenqualität', r: r => esc(r.data_quality) }, { t: 'Zeit', r: r => esc(short(r.ts)) }],
+          d.items, { empty: 'Keine Risikoprofile' }) + '</div>');
+  };
+
+  VIEWS['assets-reconciliation'] = async function () {
+    const actions = [];
+    if (can('assets.reconcile')) actions.push('<button class="btn primary small" type="button" data-ass="reconcile">Abgleich ausführen</button>');
+    return assRender('CMDB Reconciliation', ' Gleiche IP oder gleicher Name gelten als Treffer; ohne Treffer bleibt der Fund unmatched.',
+      actions, ['/api/assets/gaps?limit=200', '/api/assets/discovered?limit=200'],
+      (gaps, discovered) => assKpis([['Lücken', gaps.items.length],
+        ['unmatched Funde', gaps.unmatched_discoveries.length], ['Discovery-Funde', discovered.total]]) +
+        '<div class="grid two"><section class="panel"><h2>Unmatched</h2>' +
+        table([{ t: 'Fund', r: r => esc(r.discovery_uid) }, { t: 'Name', r: r => esc(r.name) },
+               { t: 'IP', r: r => esc(r.ip || 'unbekannt') },
+               { t: 'Aktion', r: r => can('assets.reconcile') ?
+                 '<button class="btn ghost small" type="button" data-ass="adopt" data-id="' + esc(r.discovery_uid) + '">Übernehmen</button>' : '–' }],
+          gaps.unmatched_discoveries, { empty: 'Keine unmatched Funde' }) + '</section>' +
+        '<section class="panel"><h2>CMDB-Lücken</h2>' +
+        table([{ t: 'CI', r: r => esc(r.ci_uid) }, { t: 'Fehlt', r: r => esc(r.missing.join(', ')) }],
+          gaps.items, { empty: 'Keine Lücken' }) + '</section></div>');
+  };
+
+  VIEWS['assets-gaps'] = async function () {
+    return assRender('Coverage Gaps', 'Explizit ausgewiesene unbekannte Felder und fehlende Beziehungen – keine stillen Platzhalter.',
+      [], ['/api/assets/gaps?limit=200'],
+      d => '<div class="panel"><h2>Lücken</h2>' +
+        table([{ t: 'CI', r: r => assBtn(r.ci_uid) }, { t: 'Fehlt', r: r => esc(r.missing.join(', ')) },
+               { t: 'verifiziert', r: r => assStatus(r.verified ? 'verified' : 'unverified') }],
+          d.items, { empty: 'Keine Lücken' }) + '</div>');
+  };
+
+  VIEWS['assets-scans'] = async function () {
+    return assRender('Import Runs', 'Jeder nicht vertrauenswürdige Import wird als Scan-Eintrag mit Actor und Ergebnis protokolliert.',
+      [], ['/api/assets/scans?limit=200'],
+      d => '<div class="panel"><h2>Läufe</h2>' +
+        table([{ t: 'Scan', r: r => esc(r.scan_uid) }, { t: 'Art', r: r => esc(r.kind) },
+               { t: 'Eingabe', r: r => '<div class="json-view">' + esc(r.input) + '</div>' },
+               { t: 'Ergebnis', r: r => '<div class="json-view">' + esc(r.result) + '</div>' },
+               { t: 'Actor', r: r => esc(r.actor) }, { t: 'Zeit', r: r => esc(short(r.created_at)) }],
+          d.items, { empty: 'Keine Läufe' }) + '</div>');
+  };
+
+  VIEWS['assets-adoption'] = async function () {
+    return assRender('Discovery Adoption', 'Übernommene Funde bleiben unverifiziert, bis echte Belege vorliegen.',
+      [], ['/api/assets/items?limit=200', '/api/assets/discovered?limit=200'],
+      (items, discovered) => assKpis([['CIs aus Import', items.items.filter(x => x.source === 'untrusted_import').length],
+        ['Funde', discovered.total], ['unverifizierte CIs', items.items.filter(x => !x.verified).length]]) +
+        '<div class="panel"><h2>Importierte CIs</h2>' +
+        table([{ t: 'CI', r: r => assBtn(r.ci_uid) }, { t: 'Name', r: r => esc(r.name) },
+               { t: 'Quelle', r: r => esc(r.source_ref) }, { t: 'verifiziert', r: r => assStatus(r.verified ? 'verified' : 'unverified') }],
+          items.items.filter(x => x.source === 'untrusted_import'),
+          { empty: 'Keine Funde übernommen' }) + '</div>');
+  };
+
+  VIEWS['assets-reports'] = async function () {
+    const actions = can('assets.export') ? ['<button class="btn primary small" type="button" data-ass="report">Bericht erstellen</button>'] : [];
+    return assRender('Asset Reports', 'Berichte aus CMDB, Exposures und Lücken; Exporte mit RBAC und Audit.',
+      actions, ['/api/assets/items?limit=1'],
+      items => '<div class="panel"><h2>Berichtsobjekte</h2>' +
+        table([{ t: 'CI', r: r => assBtn(r.ci_uid) }, { t: 'Name', r: r => esc(r.name) },
+               { t: 'Aktion', r: r => can('assets.export') ?
+                 '<button class="btn ghost small" type="button" data-ass="export" data-id="' + esc(r.ci_uid) + '">Export</button>' : '–' }],
+          items.items, { empty: 'Kein CI als Berichtsobjekt vorhanden' }) + '</div>');
+  };
+
+  VIEWS['assets-audit'] = async function () {
+    return assRender('Asset Audit', 'Asset-spezifische Kette zusätzlich zum zentralen audit_log – Actor, Aktion, Grund und alt/neu.',
+      [], ['/api/assets/audit', '/api/audit?limit=200&action=assets'],
+      (own, central) => '<div class="grid two"><section class="panel"><h2>Asset Audit</h2>' +
+        table([{ t: 'Aktion', r: r => esc(r.action) }, { t: 'CI', r: r => esc(r.ci_uid || 'system') },
+               { t: 'Actor', r: r => esc(r.actor) },
+               { t: 'Details', r: r => '<div class="json-view">' + esc(r.detail) + '</div>' },
+               { t: 'Zeit', r: r => esc(short(r.created_at)) }], own.items, { empty: 'Keine Asset-Audits' }) +
+        '</section><section class="panel"><h2>Zentraler Audit Trail</h2>' +
+        table([{ t: 'Aktion', r: r => esc(r.action) }, { t: 'Actor', r: r => esc(r.actor) },
+               { t: 'Objekt', r: r => esc(r.entity_id) },
+               { t: 'Zeit', r: r => esc(short(r.ts)) }], central.items, { empty: 'Keine zentralen Einträge' }) +
+        '</section></div>');
+  };
+
+  VIEWS['assets-settings'] = async function () {
+    const actions = can('assets.settings.manage') ? ['<button class="btn primary small" type="button" data-ass="save-settings">Einstellungen speichern</button>'] : [];
+    return assRender('Asset Settings', 'Grenzwerte für CMDB und Import; ausgehende Scans bleiben dauerhaft deaktiviert.',
+      actions, ['/api/assets/settings'],
+      d => assKpis([['Outbound', d.outbound_allowed ? 'erlaubt' : 'deaktiviert'], ['Hinweis', d.note]]) +
+        '<div class="panel"><h2>Grenzwerte</h2>' +
+        table([{ t: 'Schlüssel', r: r => esc(r.key) },
+               { t: 'Wert', r: r => can('assets.settings.manage') && /max_ci|max_import_records|retention_days/.test(r.key) ?
+                 '<input type="number" data-ass-setting="' + esc(r.key) + '" value="' + esc(r.value) + '">' : esc(r.value) }],
+          d.items, { empty: 'Keine Einstellungen' }) + '</div>');
+  };
+
+  async function handleAssClick(el) {
+    const act = el.dataset.ass;
+    const id = el.dataset.id;
+    try {
+      if (act === 'item-detail') return await assItemDetail(id);
+      if (act === 'create-ci' || act === 'update-ci') {
+        let current = {};
+        if (act === 'update-ci') current = await api('/api/assets/items/' + encodeURIComponent(id));
+        assForm(act === 'create-ci' ? 'Configuration Item anlegen' : 'CI bearbeiten', [
+          { id: 'name', label: 'Name', value: current.name, required: true },
+          { id: 'ci_type', label: 'Typ', value: current.ci_type || 'unknown' },
+          { id: 'ip', label: 'IP', value: current.ip },
+          { id: 'environment', label: 'Umgebung', value: current.environment || 'unbekannt' },
+          { id: 'owner', label: 'Owner', value: current.owner || 'unbekannt' },
+          { id: 'criticality', label: 'Kritikalität', type: 'select', value: current.criticality || 'unknown',
+            options: [['unknown', 'unbekannt'], ['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['critical', 'critical']] },
+          { id: 'status', label: 'Status', type: 'select', value: current.status || 'unknown',
+            options: [['unknown', 'unbekannt'], ['active', 'active'], ['inactive', 'inactive'], ['retired', 'retired']] },
+          { id: 'attributes_json', label: 'Attribute (JSON)', type: 'textarea',
+            value: JSON.stringify(current.attributes || {}, null, 2) }, assReason()
+        ], async p => {
+          const attributes = JSON.parse(p.attributes_json || '{}');
+          if (act === 'create-ci') return api('/api/assets/items', { method: 'POST', body: JSON.stringify({
+            name: p.name, ci_type: p.ci_type, ip: p.ip, environment: p.environment, owner: p.owner,
+            criticality: p.criticality, status: p.status, attributes: attributes, reason: p.reason }) });
+          const updates = { name: p.name, ci_type: p.ci_type, ip: p.ip, environment: p.environment,
+            owner: p.owner, criticality: p.criticality, status: p.status, attributes: attributes };
+          return api('/api/assets/items/' + encodeURIComponent(id), { method: 'PATCH',
+            body: JSON.stringify({ updates: updates, reason: p.reason }) });
+        });
+      } else if (act === 'sync-assets' || act === 'refresh-exposures' || act === 'reconcile') {
+        const path = act === 'sync-assets' ? '/api/assets/sync-assets' :
+          act === 'refresh-exposures' ? '/api/assets/exposures/refresh' : '/api/assets/reconciliation';
+        assForm(act === 'sync-assets' ? 'Assets synchronisieren' : act === 'refresh-exposures' ?
+          'Exposures aus echten Daten ableiten' : 'CMDB-Abgleich ausführen', [assReason()],
+          async p => api(path, { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'add-relation') {
+        const items = await api('/api/assets/items?limit=200');
+        if (items.items.length < 2) throw new Error('Mindestens zwei CIs erforderlich');
+        assForm('Abhängigkeit hinzufügen', [
+          { id: 'from_uid', label: 'Von', type: 'select', value: id || items.items[0].ci_uid,
+            options: items.items.map(x => [x.ci_uid, x.name]) },
+          { id: 'to_uid', label: 'Nach', type: 'select', value: items.items[1].ci_uid,
+            options: items.items.map(x => [x.ci_uid, x.name]) },
+          { id: 'relation_type', label: 'Typ', required: true },
+          { id: 'criticality', label: 'Kritikalität', type: 'select', options: [['unknown', 'unbekannt'], ['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['critical', 'critical']] },
+          { id: 'description', label: 'Beschreibung' }, assReason()
+        ], async p => api('/api/assets/relations', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'del-relation') {
+        assForm('Abhängigkeit löschen', [assReason()], async p => api(
+          '/api/assets/relations/' + encodeURIComponent(id), { method: 'DELETE',
+            body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'create-source') {
+        assForm('Discovery-Quelle vorbereiten', [
+          { id: 'name', label: 'Name', required: true },
+          { id: 'kind', label: 'Typ', type: 'select', options: [['import', 'import'], ['manual', 'manual'], ['local_tables', 'local_tables']] },
+          { id: 'endpoint', label: 'Endpoint (inaktiv, nur Dokumentation)' }, assReason()
+        ], async p => api('/api/assets/sources', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'import-records') {
+        const sources = await api('/api/assets/sources');
+        if (!sources.items.length) throw new Error('Zuerst eine Quelle vorbereiten');
+        assForm('Nicht vertrauenswürdige Importe übernehmen', [
+          { id: 'source_uid', label: 'Quelle', type: 'select', value: sources.items[0].source_uid,
+            options: sources.items.map(s => [s.source_uid, s.name]) },
+          { id: 'records_json', label: 'Datensätze (JSON-Liste)', type: 'textarea', required: true,
+            value: '[{"name":"range-asset-1","ip":"192.0.2.30","ci_type":"server","ports":[443],"evidence":"PHASE18 Import"}]' },
+          assReason()
+        ], async p => api('/api/assets/sources/' + encodeURIComponent(p.source_uid) + '/import',
+          { method: 'POST', body: JSON.stringify({ records: JSON.parse(p.records_json), reason: p.reason }) }));
+      } else if (act === 'adopt') {
+        assForm('Fund als CI übernehmen', [assReason()], async p => api(
+          '/api/assets/discovered/' + encodeURIComponent(id) + '/adopt',
+          { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'report' || act === 'export') {
+        const items = await api('/api/assets/items?limit=200');
+        if (!items.items.length) throw new Error('Kein CI für einen Bericht vorhanden');
+        assForm(act === 'report' ? 'Asset-Bericht erstellen' : 'Asset-Export erstellen', [
+          { id: 'ci_uid', label: 'CI', type: 'select', value: id || items.items[0].ci_uid,
+            options: items.items.map(x => [x.ci_uid, x.name]) },
+          { id: 'format', label: 'Format', type: 'select', options: [['json', 'json'], ['csv', 'csv']] }, assReason()
+        ], async p => assDownload('/api/assets/items/' + encodeURIComponent(p.ci_uid) +
+          (act === 'report' ? '/report' : '/export'), { format: p.format, reason: p.reason },
+          p.ci_uid + '.' + p.format));
+      } else if (act === 'save-settings') {
+        const updates = {};
+        $$('[data-ass-setting]').forEach(input => { updates[input.dataset.assSetting] = Number(input.value); });
+        assForm('Einstellungen speichern', [assReason()], async p => api('/api/assets/settings',
+          { method: 'POST', body: JSON.stringify({ updates: updates, reason: p.reason }) }));
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'ass-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#ass-form [data-ass-field]').forEach(field => { payload[field.dataset.assField] = field.value.trim(); });
+    const fn = S.assSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.assSubmit = null;
+      toast('Asset-Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { toast(err.message, 'err'); }
   });
