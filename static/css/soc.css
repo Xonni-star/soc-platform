@@ -446,3 +446,9 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .pill.pending,.pill.proposed{color:#ffb454;border-color:rgba(255,180,84,.45)}
 .pill.keep,.pill.accepted,.pill.verified_source{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
 .pill.low{color:#5fe0a8;border-color:rgba(95,224,168,.35)}
+
+/* P22 – Cloud Security & Cloud Infrastructure Protection */
+.pill.prepared_unverified,.pill.unbekannt,.pill.incomplete{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.pending_approval{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.approved_manual,.pill.encrypted,.pill.closed{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+[data-cloud-setting]{max-width:210px}

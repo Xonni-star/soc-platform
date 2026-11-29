@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 
 SCHEMA = r"""
@@ -3061,6 +3061,315 @@ CREATE INDEX IF NOT EXISTS idx_p21_audit_object ON p21_audit_events(object_uid, 
 """
 
 
+# Phase 22 – Cloud Security & Cloud Infrastructure Protection.
+# Connectoren werden nur vorbereitet und sind nie verifiziert; Inventare stammen
+# ausschließlich aus lokalen, nicht vertrauenswürdigen Importen.
+SCHEMA22 = r"""
+CREATE TABLE IF NOT EXISTS p22_connectors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  connector_uid TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL,
+  account_ref TEXT NOT NULL DEFAULT '',
+  auth_mode TEXT NOT NULL DEFAULT 'unbekannt',
+  credential_ref TEXT NOT NULL DEFAULT '',
+  credential_fingerprint TEXT NOT NULL DEFAULT '',
+  endpoint_hint TEXT NOT NULL DEFAULT '',
+  config_status TEXT NOT NULL DEFAULT 'incomplete',
+  status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  enabled INTEGER NOT NULL DEFAULT 0,
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(provider, account_ref, auth_mode)
+);
+CREATE INDEX IF NOT EXISTS idx_p22_connectors_provider ON p22_connectors(provider, verified);
+
+CREATE TABLE IF NOT EXISTS p22_inventories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  inventory_uid TEXT NOT NULL UNIQUE,
+  source TEXT NOT NULL DEFAULT 'manual',
+  source_ref TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  spec_hash TEXT NOT NULL,
+  doc_bytes INTEGER NOT NULL DEFAULT 0,
+  resources_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'imported',
+  imported_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  UNIQUE(source, spec_hash)
+);
+
+CREATE TABLE IF NOT EXISTS p22_resources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  resource_uid TEXT NOT NULL UNIQUE,
+  inventory_uid TEXT NOT NULL,
+  connector_uid TEXT NOT NULL DEFAULT '',
+  provider TEXT NOT NULL DEFAULT 'unbekannt',
+  account_ref TEXT NOT NULL DEFAULT '',
+  resource_type TEXT NOT NULL DEFAULT 'unbekannt',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  region TEXT NOT NULL DEFAULT 'unbekannt',
+  resource_id TEXT NOT NULL DEFAULT '',
+  risk_score REAL NOT NULL DEFAULT 0,
+  risk_level TEXT NOT NULL DEFAULT 'unbekannt',
+  verified INTEGER NOT NULL DEFAULT 0,
+  attributes TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(inventory_uid) REFERENCES p22_inventories(inventory_uid),
+  UNIQUE(inventory_uid, provider, resource_id, resource_type)
+);
+CREATE INDEX IF NOT EXISTS idx_p22_resources_risk ON p22_resources(risk_level, risk_score);
+
+CREATE TABLE IF NOT EXISTS p22_services (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  service_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  service_name TEXT NOT NULL DEFAULT 'unbekannt',
+  category TEXT NOT NULL DEFAULT 'unbekannt',
+  exposure TEXT NOT NULL DEFAULT 'unbekannt',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, service_name)
+);
+
+CREATE TABLE IF NOT EXISTS p22_cloud_identities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  identity_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  provider TEXT NOT NULL DEFAULT 'unbekannt',
+  principal_ref TEXT NOT NULL DEFAULT '',
+  principal_type TEXT NOT NULL DEFAULT 'unbekannt',
+  display_name TEXT NOT NULL DEFAULT 'unbekannt',
+  access_level TEXT NOT NULL DEFAULT 'unbekannt',
+  source_ref TEXT NOT NULL DEFAULT '',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE(provider, principal_ref)
+);
+
+CREATE TABLE IF NOT EXISTS p22_permissions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  permission_uid TEXT NOT NULL UNIQUE,
+  identity_uid TEXT NOT NULL,
+  permission TEXT NOT NULL DEFAULT '',
+  scope TEXT NOT NULL DEFAULT '',
+  effect TEXT NOT NULL DEFAULT 'unbekannt',
+  risk_score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(identity_uid) REFERENCES p22_cloud_identities(identity_uid),
+  UNIQUE(identity_uid, permission, scope)
+);
+
+CREATE TABLE IF NOT EXISTS p22_networks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  network_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  cidr TEXT NOT NULL DEFAULT '',
+  public_access INTEGER NOT NULL DEFAULT 0,
+  ports TEXT NOT NULL DEFAULT '',
+  protocol TEXT NOT NULL DEFAULT 'unbekannt',
+  risk_score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, cidr)
+);
+
+CREATE TABLE IF NOT EXISTS p22_storages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  storage_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  bucket_ref TEXT NOT NULL DEFAULT '',
+  encryption TEXT NOT NULL DEFAULT 'unbekannt',
+  public_access INTEGER NOT NULL DEFAULT 0,
+  versioning INTEGER NOT NULL DEFAULT 0,
+  risk_score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, bucket_ref)
+);
+
+CREATE TABLE IF NOT EXISTS p22_encryption (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  encryption_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'unbekannt',
+  status TEXT NOT NULL DEFAULT 'unbekannt',
+  key_ref TEXT NOT NULL DEFAULT '',
+  risk_score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, kind)
+);
+
+CREATE TABLE IF NOT EXISTS p22_secrets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  secret_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  identity_uid TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL DEFAULT 'unbekannt',
+  kind TEXT NOT NULL DEFAULT 'unbekannt',
+  redacted_value TEXT NOT NULL DEFAULT '[REDACTED]',
+  fingerprint TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_configs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  config_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  key TEXT NOT NULL DEFAULT '',
+  value_redacted TEXT NOT NULL DEFAULT '[REDACTED]',
+  category TEXT NOT NULL DEFAULT 'unbekannt',
+  risk_score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, key)
+);
+
+CREATE TABLE IF NOT EXISTS p22_compliance_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  control_id TEXT NOT NULL DEFAULT '',
+  control_title TEXT NOT NULL DEFAULT 'unbekannt',
+  status TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, control_id)
+);
+
+CREATE TABLE IF NOT EXISTS p22_vuln_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  vuln_id INTEGER NOT NULL,
+  cve TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'unbekannt',
+  match_source TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, vuln_id, match_source)
+);
+
+CREATE TABLE IF NOT EXISTS p22_ioc_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  ioc_id INTEGER NOT NULL,
+  ioc_type TEXT NOT NULL DEFAULT '',
+  value TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '',
+  confidence INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, ioc_id)
+);
+
+CREATE TABLE IF NOT EXISTS p22_asset_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  ci_uid TEXT NOT NULL DEFAULT '',
+  ci_name TEXT NOT NULL DEFAULT '',
+  match_source TEXT NOT NULL DEFAULT '',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, ci_uid, match_source)
+);
+
+CREATE TABLE IF NOT EXISTS p22_risk_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  assessment_id INTEGER NOT NULL,
+  level TEXT NOT NULL DEFAULT 'unbekannt',
+  score REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, assessment_id)
+);
+
+CREATE TABLE IF NOT EXISTS p22_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  event_id INTEGER NOT NULL,
+  severity TEXT NOT NULL DEFAULT 'unbekannt',
+  title TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid),
+  UNIQUE(resource_uid, event_uid)
+);
+
+CREATE TABLE IF NOT EXISTS p22_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  finding_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'unbekannt',
+  title TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_response_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT '',
+  target TEXT NOT NULL DEFAULT '',
+  dry_run INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'pending_approval',
+  requested_by TEXT NOT NULL DEFAULT '',
+  requested_by_id INTEGER,
+  approvals TEXT NOT NULL DEFAULT '[]',
+  approved_by TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(resource_uid) REFERENCES p22_resources(resource_uid)
+);
+
+CREATE TABLE IF NOT EXISTS p22_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  approval_uid TEXT NOT NULL UNIQUE,
+  action_uid TEXT NOT NULL,
+  approver TEXT NOT NULL DEFAULT '',
+  approver_id INTEGER NOT NULL,
+  decision TEXT NOT NULL DEFAULT 'approved',
+  reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(action_uid) REFERENCES p22_response_actions(action_uid)
+);
+
+CREATE TABLE IF NOT EXISTS p22_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+
+CREATE TABLE IF NOT EXISTS p22_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  object_uid TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p22_audit_object ON p22_audit_events(object_uid, id DESC);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -3076,6 +3385,7 @@ def init_db():
         con.executescript(SCHEMA19)
         con.executescript(SCHEMA20)
         con.executescript(SCHEMA21)
+        con.executescript(SCHEMA22)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -3197,6 +3507,7 @@ def init_db():
         _seed_identity(con)
         _seed_email(con)
         _seed_web(con)
+        _seed_cloud(con)
 
 
 def _seed_web(con):
@@ -3226,6 +3537,35 @@ def _seed_web(con):
          "Regelbasierte Auswertung lokaler Web-Analyseereignisse aus P21",
          1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE21"}}',
          "high", "alert", "T1595", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
+
+
+def _seed_cloud(con):
+    """P22-Defaults: unverifizierte Connectoren, lokale Importe, keine Cloud-Änderungen."""
+    from . import config
+    ts = now()
+    settings = (
+        ("cloud.spec.max_bytes", str(config.CLOUD_MAX_DOC_BYTES)),
+        ("cloud.resources.max", str(config.CLOUD_MAX_RESOURCES)),
+        ("cloud.identities.max", str(config.CLOUD_MAX_IDENTITIES)),
+        ("cloud.permissions.max", str(config.CLOUD_MAX_PERMISSIONS)),
+        ("cloud.secrets.max", str(config.CLOUD_MAX_SECRETS)),
+        ("cloud.review.max_items", str(config.CLOUD_MAX_REVIEW_ITEMS)),
+        ("cloud.risk.high", str(config.CLOUD_RISK_HIGH)),
+        ("cloud.approvals.required", str(config.CLOUD_REQUIRED_APPROVALS)),
+        ("cloud.api.fetch_enabled", "0"),
+        ("cloud.active.scan_enabled", "0"),
+        ("cloud.response.production_enabled", "0"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p22_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
+    con.execute(
+        "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,"
+        "created_by,created_at,category,threshold,window_seconds,group_by,version,status) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("p22-cloud-high", "P22 Cloud Infrastructure Risiko",
+         "Regelbasierte Auswertung lokaler Cloud-Analyseereignisse aus P22",
+         1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE22"}}',
+         "high", "alert", "T1580", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
 
 
 def _seed_email(con):

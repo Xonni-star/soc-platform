@@ -344,7 +344,18 @@
     'web-cors': 'web.view', 'web-vulnerabilities': 'web.view',
     'web-threat-intel': 'web.view', 'web-assets': 'web.view',
     'web-events': 'web.view', 'web-findings': 'web.view',
-    'web-response': 'web.view', 'web-audit': 'web.view'
+    'web-response': 'web.view', 'web-audit': 'web.view',
+    'cloud-dashboard': 'cloud.view', 'cloud-connectors': 'cloud.view',
+    'cloud-inventories': 'cloud.view', 'cloud-resources': 'cloud.view',
+    'cloud-services': 'cloud.view', 'cloud-identities': 'cloud.view',
+    'cloud-permissions': 'cloud.view', 'cloud-networks': 'cloud.view',
+    'cloud-storages': 'cloud.view', 'cloud-encryption': 'cloud.view',
+    'cloud-secrets': 'cloud.view', 'cloud-configs': 'cloud.view',
+    'cloud-compliance': 'cloud.view', 'cloud-vulnerabilities': 'cloud.view',
+    'cloud-threat-intel': 'cloud.view', 'cloud-assets': 'cloud.view',
+    'cloud-risk': 'cloud.view', 'cloud-events': 'cloud.view',
+    'cloud-findings': 'cloud.view', 'cloud-response': 'cloud.view',
+    'cloud-audit': 'cloud.view'
   };
 
   function applyNavPermissions() {
@@ -820,7 +831,18 @@
     'web-cors': 'CORS Policy', 'web-vulnerabilities': 'Vulnerability Links',
     'web-threat-intel': 'Threat Intel Links', 'web-assets': 'Asset Links',
     'web-events': 'Detection Events', 'web-findings': 'Web Findings',
-    'web-response': 'Response Approvals', 'web-audit': 'Web Audit & Settings'
+    'web-response': 'Response Approvals', 'web-audit': 'Web Audit & Settings',
+    'cloud-dashboard': 'Cloud Security Dashboard', 'cloud-connectors': 'Cloud Connectors',
+    'cloud-inventories': 'Cloud Inventories', 'cloud-resources': 'Cloud Resources',
+    'cloud-services': 'Cloud Services', 'cloud-identities': 'Cloud Identities',
+    'cloud-permissions': 'Cloud Permissions', 'cloud-networks': 'Cloud Networks',
+    'cloud-storages': 'Cloud Storage', 'cloud-encryption': 'Cloud Encryption',
+    'cloud-secrets': 'Cloud Secrets', 'cloud-configs': 'Cloud Configurations',
+    'cloud-compliance': 'Cloud Compliance', 'cloud-vulnerabilities': 'Cloud Vulnerabilities',
+    'cloud-threat-intel': 'Cloud Threat Intel', 'cloud-assets': 'Cloud Asset Links',
+    'cloud-risk': 'Cloud Risk Context', 'cloud-events': 'Cloud Events',
+    'cloud-findings': 'Cloud Findings', 'cloud-response': 'Cloud Response',
+    'cloud-audit': 'Cloud Audit & Settings'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -942,6 +964,17 @@
     'web-threat-intel': 'SOC WEB SECURITY', 'web-assets': 'SOC WEB SECURITY',
     'web-events': 'SOC WEB SECURITY', 'web-findings': 'SOC WEB SECURITY',
     'web-response': 'SOC WEB SECURITY', 'web-audit': 'SOC WEB SECURITY',
+    'cloud-dashboard': 'SOC CLOUD SECURITY', 'cloud-connectors': 'SOC CLOUD SECURITY',
+    'cloud-inventories': 'SOC CLOUD SECURITY', 'cloud-resources': 'SOC CLOUD SECURITY',
+    'cloud-services': 'SOC CLOUD SECURITY', 'cloud-identities': 'SOC CLOUD SECURITY',
+    'cloud-permissions': 'SOC CLOUD SECURITY', 'cloud-networks': 'SOC CLOUD SECURITY',
+    'cloud-storages': 'SOC CLOUD SECURITY', 'cloud-encryption': 'SOC CLOUD SECURITY',
+    'cloud-secrets': 'SOC CLOUD SECURITY', 'cloud-configs': 'SOC CLOUD SECURITY',
+    'cloud-compliance': 'SOC CLOUD SECURITY', 'cloud-vulnerabilities': 'SOC CLOUD SECURITY',
+    'cloud-threat-intel': 'SOC CLOUD SECURITY', 'cloud-assets': 'SOC CLOUD SECURITY',
+    'cloud-risk': 'SOC CLOUD SECURITY', 'cloud-events': 'SOC CLOUD SECURITY',
+    'cloud-findings': 'SOC CLOUD SECURITY', 'cloud-response': 'SOC CLOUD SECURITY',
+    'cloud-audit': 'SOC CLOUD SECURITY',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -6341,6 +6374,8 @@
     if (qaTarget) { await handleQaClick(qaTarget); return; }
     const rngTarget = e.target.closest('[data-rng]');
     if (rngTarget) { await handleRngClick(rngTarget); return; }
+    const cloudTarget = e.target.closest('[data-cloud]');
+    if (cloudTarget) { await handleCloudClick(cloudTarget); return; }
     const webTarget = e.target.closest('[data-web]');
     if (webTarget) { await handleWebClick(webTarget); return; }
     const emlTarget = e.target.closest('[data-eml]');
@@ -9460,6 +9495,430 @@
       closeModal();
       S.webSubmit = null;
       toast('Web-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  // ---------- P22 – CLOUD SECURITY & CLOUD INFRASTRUCTURE PROTECTION ----------
+
+  function cloudHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function cloudKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1],
+      k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function cloudPill(value) {
+    const key = String(value == null || value === '' ? 'unbekannt' : value);
+    return '<span class="pill ' + esc(key) + '">' + esc(key) + '</span>';
+  }
+  function cloudRisk(value) {
+    const key = String(value || 'unbekannt');
+    return '<span class="pill ' + (key === 'critical' || key === 'high' ? 'mismatch' :
+      key === 'medium' ? 'missing' : 'good') + '">' + esc(key) + '</span>';
+  }
+  function cloudBtn(uid, title) {
+    return '<button class="btn ghost small" type="button" data-cloud="resource-detail" data-id="' +
+      esc(uid) + '">' + esc(title) + '</button>';
+  }
+  function cloudTable(columns, items, emptyText) {
+    return table(columns, items || [], { empty: emptyText || 'Keine Einträge' });
+  }
+  function cloudForm(title, fields, submitFn) {
+    S.cloudSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-cloud-field="' + esc(f.id) + '">' + (f.options || []).map(o =>
+          '<option value="' + esc(o[0]) + '"' + (value === String(o[0]) ? ' selected' : '') + '>' +
+          esc(o[1]) + '</option>').join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        input = '<textarea data-cloud-field="' + esc(f.id) + '" rows="6">' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type || 'text') + '" data-cloud-field="' + esc(f.id) +
+          '" value="' + esc(value) + '">';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2></div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="cloud-form" class="qa-form">' + body +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function cloudReason() { return { id: 'reason', label: 'Begründung', type: 'textarea', required: true }; }
+  function cloudRefresh() {
+    return '<button class="btn ghost small" type="button" data-cloud="refresh">Aktualisieren</button>';
+  }
+  async function cloudRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => api(p)));
+        const node = $('#cloud-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#cloud-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = cloudHead(title, sub, [cloudRefresh()].concat(actions || [])) +
+      '<div id="cloud-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function cloudDetail(uid) {
+    try {
+      const d = await api('/api/cloud/resources/' + encodeURIComponent(uid));
+      const safe = {
+        resource_uid: d.resource_uid, provider: d.provider, name: d.name,
+        resource_type: d.resource_type, region: d.region, account_ref: d.account_ref,
+        risk_score: d.risk_score, risk_level: d.risk_level, verified: d.verified,
+        attributes: d.attributes, services: d.services, networks: d.networks,
+        storages: d.storages, encryption: d.encryption, secrets: d.secrets,
+        configs: d.configs, cloud_identities: d.cloud_identities, p19_identities: d.p19_identities,
+        permissions: d.permissions, findings: d.findings, vulnerabilities: d.vulnerabilities, iocs: d.iocs,
+        assets: d.assets, risks: d.risks, compliance: d.compliance,
+        events: d.events, incidents: d.incidents, response_actions: d.response_actions,
+        note: 'Verbindungen und Ressourcen bleiben unverifiziert; Geheimnisse sind redigiert'
+      };
+      openModal('<div class="modal-heading"><div><h2>' + esc(d.provider + ' / ' + d.name) + '</h2></div>' +
+        '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+        '<div class="qa-detail"><div class="json-view">' +
+        esc(JSON.stringify(safe, null, 2).slice(0, 14000)) + '</div></div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  function cloudDownload(path, body, filename) {
+    fetch(path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' },
+      S.token ? { Authorization: 'Bearer ' + S.token } : {}), body: JSON.stringify(body) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+        a.download = filename; a.click(); URL.revokeObjectURL(a.href); })
+      .catch(e => toast(e.message, 'err'));
+  }
+  function cloudResourceOptions(items) {
+    return (items.items || []).map(r => [r.resource_uid,
+      (r.provider + ' / ' + r.name).slice(0, 90)]);
+  }
+
+  VIEWS['cloud-dashboard'] = async function () {
+    const actions = can('cloud.inventory.import') ?
+      ['<button class="btn primary small" type="button" data-cloud="import-inventory">Inventar importieren</button>'] : [];
+    return cloudRender('Cloud Security Dashboard',
+      'Lokale, nicht vertrauenswürdige Cloud-Inventare; vorbereitete AWS/Azure/GCP-Connectoren bleiben unverifiziert.',
+      actions, ['/api/cloud/overview', '/api/cloud/resources?limit=10', '/api/cloud/findings?limit=10',
+                '/api/cloud/detection'],
+      (d, resources, findings, detectionData) => cloudKpis([
+        ['Connectoren', d.connectors], ['Unverifiziert', d.unverified_connectors],
+        ['Inventare', d.inventories], ['Ressourcen', d.resources], ['Hohes Risiko', d.high_risk],
+        ['Identitäten', d.identities], ['Berechtigungen', d.permissions], ['Netzwerke', d.networks],
+        ['Storage', d.storages], ['Geheimnisse', d.secrets], ['Schwachstellen-Links', d.vuln_links],
+        ['IOC-Treffer', d.ioc_links], ['Asset-Links', d.asset_links], ['Risiko-Links', d.risk_links],
+        ['P12-Links', d.compliance_links], ['Events', d.events], ['Freigaben offen', d.awaiting_approval]]) +
+        '<div class="grid two"><section class="panel"><h2>Risiko-Ressourcen</h2>' + cloudTable([
+          { t: 'Ressource', r: r => cloudBtn(r.resource_uid, r.name.slice(0, 35)) },
+          { t: 'Provider', r: r => esc(r.provider) }, { t: 'Typ', r: r => esc(r.resource_type) },
+          { t: 'Region', r: r => esc(r.region) }, { t: 'Risiko', r: r => cloudRisk(r.risk_level) }],
+          resources.items, 'Keine Ressourcen') + '</section><section class="panel"><h2>Offene Findings</h2>' +
+        cloudTable([{ t: 'Kategorie', r: r => esc(r.category) },
+          { t: 'Schwere', r: r => cloudRisk(r.severity) }, { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Status', r: r => cloudPill(r.status) }], findings.items, 'Keine Findings') +
+        '</section></div><div class="grid two"><section class="panel"><h2>Detection &amp; SOAR</h2>' +
+        cloudTable([{ t: 'Regel', r: r => esc(r.name) }, { t: 'Treffer', r: r => esc(r.hit_count) }],
+          detectionData.rules, 'Keine P22-Regel') + '</section><section class="panel"><h2>Grenzen</h2>' +
+        '<div class="notice">' + esc(d.note) + '</div><div class="cmd-note">Letzte Ansicht: ' +
+        esc(short(d.generated_at)) + '</div></section></div>');
+  };
+
+  VIEWS['cloud-connectors'] = async function () {
+    const actions = can('cloud.connector.prepare') ?
+      ['<button class="btn primary small" type="button" data-cloud="prepare-connector">Connector vorbereiten</button>'] : [];
+    return cloudRender('Cloud Connectors',
+      'AWS-, Azure- und GCP-Connectoren werden nur vorbereitet: nicht verbunden, nicht verifiziert, keine API-Aufrufe.',
+      actions, ['/api/cloud/connectors?limit=500'],
+      d => '<div class="panel"><h2>Vorbereitete Connectoren</h2>' + cloudTable([
+        { t: 'UID', r: r => esc(r.connector_uid) }, { t: 'Provider', r: r => esc(r.provider) },
+        { t: 'Account', r: r => esc(r.account_ref) }, { t: 'Auth', r: r => esc(r.auth_mode) },
+        { t: 'Status', r: r => cloudPill(r.status) },
+        { t: 'Verifiziert', r: r => r.verified ? 'ja' : '<span class="pill mismatch">nein</span>' },
+        { t: 'Aktiv', r: r => r.enabled ? 'ja' : 'nein' },
+        { t: 'Konfiguration', r: r => esc(r.config_status) }], d.items, 'Keine Connectoren') +
+        '<div class="cmd-note">' + esc(d.note) + '</div></div>');
+  };
+
+  VIEWS['cloud-inventories'] = async function () {
+    const actions = can('cloud.inventory.import') ?
+      ['<button class="btn primary small" type="button" data-cloud="import-inventory">Inventar importieren</button>'] : [];
+    return cloudRender('Cloud Inventories', 'Lokale JSON-Inventare als nicht vertrauenswürdige Eingabe; das Original wird nicht gespeichert.',
+      actions, ['/api/cloud/inventories?limit=500'],
+      d => '<div class="panel"><h2>Importe</h2>' + cloudTable([
+        { t: 'UID', r: r => esc(r.inventory_uid) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Quelle', r: r => esc(r.source) }, { t: 'Referenz', r: r => esc(r.source_ref || 'unbekannt') },
+        { t: 'Ressourcen', r: r => esc(r.resources_count) }, { t: 'Bytes', r: r => esc(r.doc_bytes) },
+        { t: 'Importiert', r: r => esc(short(r.created_at)) }], d.items, 'Keine Inventare') + '</div>');
+  };
+
+  VIEWS['cloud-resources'] = async function () {
+    return cloudRender('Cloud Resources', 'Normalisierte Ressourcen mit Risiko und Verifikationsstatus.',
+      [], ['/api/cloud/resources?limit=500'],
+      d => '<div class="panel"><h2>Ressourcen (' + esc(d.total) + ')</h2>' + cloudTable([
+        { t: 'Ressource', r: r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12)) },
+        { t: 'Provider', r: r => esc(r.provider) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Typ', r: r => esc(r.resource_type) }, { t: 'Region', r: r => esc(r.region) },
+        { t: 'Risiko', r: r => cloudRisk(r.risk_level) },
+        { t: 'Verifiziert', r: r => r.verified ? 'ja' : 'nein' }], d.items, 'Keine Ressourcen') + '</div>');
+  };
+
+  function cloudSimpleView(title, sub, path, columns, noteKey) {
+    return async function () {
+      return cloudRender(title, sub, [], [path + '?limit=500'], d => {
+        const cols = columns.map(c => ({ t: c[0], r: typeof c[1] === 'function' ? c[1] : (r => esc(r[c[1]] == null ? 'unbekannt' : r[c[1]])) }));
+        return '<div class="panel"><h2>' + esc(title) + '</h2>' +
+          cloudTable(cols, d.items, 'Keine Einträge') +
+          (noteKey && d[noteKey] ? '<div class="cmd-note">' + esc(d[noteKey]) + '</div>' : '') + '</div>';
+      });
+    };
+  }
+
+  VIEWS['cloud-services'] = cloudSimpleView('Cloud Services', 'Dienste aus lokalen Inventaren; Exposition ohne aktives Scannen.',
+    '/api/cloud/services', [['UID', 'service_uid'], ['Ressource', r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12))],
+      ['Dienst', 'service_name'], ['Kategorie', 'category'], ['Exposition', 'exposure'], ['Verifiziert', r => r.verified ? 'ja' : 'nein']]);
+
+  VIEWS['cloud-identities'] = cloudSimpleView('Cloud Identities', 'Cloud-Principals mit P19-Zuordnung nur bei echtem Treffer.',
+    '/api/cloud/identities', [['UID', 'identity_uid'], ['Provider', 'provider'],
+      ['Principal', 'principal_ref'], ['Typ', 'principal_type'], ['Zugriff', 'access_level'],
+      ['Verifiziert', r => r.verified ? 'ja' : 'nein'],
+      ['P19', r => (r.p19_links || []).length ? esc(r.p19_links[0].username || 'unbekannt') : 'kein Treffer']], 'note');
+
+  VIEWS['cloud-permissions'] = cloudSimpleView('Cloud Permissions', 'Dokumentierte Berechtigungen mit Risikoscore, ohne Änderung an IAM.',
+    '/api/cloud/permissions', [['UID', 'permission_uid'], ['Berechtigung', 'permission'],
+      ['Scope', 'scope'], ['Effekt', 'effect'], ['Score', r => esc(r.risk_score)]]);
+
+  VIEWS['cloud-networks'] = cloudSimpleView('Cloud Networks', 'Netzwerkbereiche aus lokalen Inventaren; kein aktives Scannen.',
+    '/api/cloud/networks', [['UID', 'network_uid'], ['CIDR', 'cidr'],
+      ['Öffentlich', r => r.public_access ? '<span class="pill mismatch">ja</span>' : 'nein'],
+      ['Ports', 'ports'], ['Protokoll', 'protocol'], ['Score', r => esc(r.risk_score)]]);
+
+  VIEWS['cloud-storages'] = cloudSimpleView('Cloud Storage', 'Storage-Merkmale mit Verschlüsselung und öffentlichem Zugriff.',
+    '/api/cloud/storages', [['UID', 'storage_uid'], ['Bucket', 'bucket_ref'],
+      ['Verschlüsselung', 'encryption'], ['Öffentlich', r => r.public_access ? '<span class="pill mismatch">ja</span>' : 'nein'],
+      ['Versionierung', r => r.versioning ? 'ja' : 'nein'], ['Score', r => esc(r.risk_score)]]);
+
+  VIEWS['cloud-encryption'] = cloudSimpleView('Cloud Encryption', 'Verschlüsselungsstatus ohne Schlüsselmaterial oder Klartextwerte.',
+    '/api/cloud/encryption', [['UID', 'encryption_uid'], ['Art', 'kind'], ['Status', 'status'],
+      ['Key-Ref', r => esc(r.key_ref || 'unbekannt')], ['Score', r => esc(r.risk_score)]]);
+
+  VIEWS['cloud-secrets'] = cloudSimpleView('Cloud Secrets', 'Nur Fingerabdrücke und Erkennungsart – niemals Klartextwerte.',
+    '/api/cloud/secrets', [['UID', 'secret_uid'], ['Ressource', r => esc(r.resource_uid.slice(-12))],
+      ['Ort', 'location'], ['Art', 'kind'], ['Wert', 'redacted_value'],
+      ['Fingerprint', r => '<span class="mono">' + esc(r.fingerprint) + '</span>']]);
+
+  VIEWS['cloud-configs'] = cloudSimpleView('Cloud Configurations', 'Konfigurationsschlüssel mit redigierten Werten.',
+    '/api/cloud/configs', [['UID', 'config_uid'], ['Schlüssel', 'key'], ['Wert', 'value_redacted'],
+      ['Kategorie', 'category'], ['Score', r => esc(r.risk_score)]]);
+
+  VIEWS['cloud-compliance'] = cloudSimpleView('Cloud Compliance', 'P12-Controlverknüpfungen nur bei vorhandenem Tag/Code.',
+    '/api/cloud/compliance', [['UID', 'link_uid'], ['Control', 'control_id'], ['Code', 'code'],
+      ['Titel', 'control_title'], ['Status', r => cloudPill(r.status)],
+      ['P12-Status', r => esc(r.assessment ? r.assessment.status : 'unbekannt')]], 'note');
+
+  VIEWS['cloud-vulnerabilities'] = cloudSimpleView('Cloud Vulnerabilities', 'P8-Schwachstellen mit P11-Risikokontext.',
+    '/api/cloud/vulnerabilities', [['Ressource', r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12))],
+      ['CVE', r => esc(r.cve || 'unbekannt')], ['Titel', 'title'],
+      ['Schwere', r => cloudRisk(r.severity)], ['Asset', r => esc(r.asset_id || 'unbekannt')],
+      ['P11-Risiko', r => cloudRisk(r.risk_level)], ['Quelle', 'match_source']], 'note');
+
+  VIEWS['cloud-threat-intel'] = async function () {
+    return cloudRender('Cloud Threat Intel', 'Nur lokal vorhandene IOC-Treffer und Feeds – keine externen Abfragen.',
+      [], ['/api/cloud/threat-intel?limit=500'],
+      d => '<div class="grid two"><section class="panel"><h2>IOC-Treffer</h2>' + cloudTable([
+        { t: 'Ressource', r: r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12)) },
+        { t: 'Typ', r: r => esc(r.ioc_type) }, { t: 'Wert', r: r => esc(r.value) },
+        { t: 'Quelle', r: r => esc(r.source || 'unbekannt') }, { t: 'Konfidenz', r: r => esc(r.confidence) }],
+        d.links, 'Keine IOC-Treffer') + '</section><section class="panel"><h2>Lokale Feeds</h2>' +
+        cloudTable([{ t: 'Name', r: r => esc(r.name) }, { t: 'Typ', r: r => esc(r.type) },
+          { t: 'Status', r: r => esc(r.status) }], d.feeds, 'Keine Feeds') +
+        '<div class="cmd-note">' + esc(d.note) + '</div></section></div>');
+  };
+
+  VIEWS['cloud-assets'] = cloudSimpleView('Cloud Asset Links', 'P18-CMDB-Treffer; unverifizierte Zuordnungen bleiben markiert.',
+    '/api/cloud/assets', [['Ressource', r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12))],
+      ['CI', 'ci_uid'], ['Name', 'ci_name'], ['Quelle', 'match_source'],
+      ['Verifiziert', r => r.verified ? '<span class="ok">ja</span>' : 'nein']], 'note');
+
+  VIEWS['cloud-risk'] = cloudSimpleView('Cloud Risk Context', 'P11-Bewertungen nur bei vorhandener Zuordnung zu derselben Asset-ID.',
+    '/api/cloud/risk', [['Ressource', r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12))],
+      ['Bewertung', r => esc(r.assessment_id)], ['Asset', r => esc(r.asset_id || 'unbekannt')],
+      ['Stufe', r => cloudRisk(r.level)], ['Score', r => esc(r.score)]], 'note');
+
+  VIEWS['cloud-events'] = async function () {
+    return cloudRender('Cloud Events', 'Echte P4-Ereignisse inklusive SOAR und verknüpfter P6-Incidents.',
+      [], ['/api/cloud/events?limit=500'],
+      d => '<div class="panel"><h2>Ereignisse</h2>' + cloudTable([
+        { t: 'Event', r: r => esc(r.event_uid) },
+        { t: 'Ressource', r: r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12)) },
+        { t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Schwere', r: r => cloudRisk(r.severity) },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Status', r: r => esc(r.status) }], d.items, 'Keine Ereignisse') +
+        '</div><div class="panel"><h2>Verknüpfte Incidents</h2>' + cloudTable([
+        { t: 'Incident', r: r => esc(r.incident_uid) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Schwere', r: r => cloudRisk(r.severity) }, { t: 'Status', r: r => cloudPill(r.status) },
+        { t: 'Ressource', r: r => cloudBtn(r.source_id, r.source_id.slice(-12)) }],
+        d.incidents, 'Keine verknüpften Incidents') + '</div>');
+  };
+
+  VIEWS['cloud-findings'] = async function () {
+    return cloudRender('Cloud Findings', 'Begründete Befunde mit Statusverwaltung; jede Entscheidung wird auditiert.',
+      [], ['/api/cloud/findings?limit=500'],
+      d => '<div class="panel"><h2>Findings</h2>' + cloudTable([
+        { t: 'UID', r: r => esc(r.finding_uid) },
+        { t: 'Ressource', r: r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12)) },
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Schwere', r: r => cloudRisk(r.severity) },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Beleg', r: r => esc(r.evidence) },
+        { t: 'Status', r: r => cloudPill(r.status) },
+        { t: 'Aktion', r: r => can('cloud.analyze') && r.status !== 'closed' ?
+          '<button class="btn small" type="button" data-cloud="finding-status" data-id="' +
+          esc(r.finding_uid) + '">Entscheiden</button>' : '–' }], d.items, 'Keine Findings') + '</div>');
+  };
+
+  VIEWS['cloud-response'] = async function () {
+    const actions = can('cloud.response.manage') ?
+      ['<button class="btn primary small" type="button" data-cloud="create-response">Dry-Run vorbereiten</button>'] : [];
+    return cloudRender('Cloud Response', 'Dry-Runs mit Vier-Augen-Prinzip; keine Cloud-Infrastruktur wird verändert.',
+      actions, ['/api/cloud/response-actions?limit=500', '/api/cloud/resources?limit=500'],
+      (responseData, resources) => '<div class="panel"><h2>Response-Aktionen</h2>' + cloudTable([
+        { t: 'UID', r: r => esc(r.action_uid) },
+        { t: 'Ressource', r: r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12)) },
+        { t: 'Typ', r: r => esc(r.kind) }, { t: 'Ziel', r: r => esc(r.target || '–') },
+        { t: 'Dry-Run', r: r => r.dry_run ? '<span class="ok">ja</span>' : 'nein' },
+        { t: 'Freigaben', r: r => esc((r.approvals || []).length) + '/2' },
+        { t: 'Status', r: r => cloudPill(r.status) }, { t: 'Begründung', r: r => esc(r.reason) },
+        { t: 'Aktion', r: r => can('cloud.response.approve') && r.status === 'pending_approval' ?
+          '<button class="btn small" type="button" data-cloud="approve-response" data-id="' +
+          esc(r.action_uid) + '">Freigeben</button>' : esc(r.approved_by || '–') }],
+        responseData.items, 'Keine Response-Aktionen') +
+        '<div class="notice">' + esc(resources.items.length ?
+          'Zwei unabhängige Freigaben erforderlich; Antragsteller darf nicht selbst freigeben.' :
+          'Für Response-Aktionen ist mindestens eine Ressource erforderlich.') + '</div></div>');
+  };
+
+  VIEWS['cloud-audit'] = async function () {
+    const actions = can('cloud.export') ?
+      ['<button class="btn small" type="button" data-cloud="report">Bericht erstellen</button>'] : [];
+    if (can('cloud.settings.manage')) actions.push('<button class="btn primary small" type="button" data-cloud="save-settings">Einstellungen speichern</button>');
+    return cloudRender('Cloud Audit & Settings', 'Eigene Audit-Kette zusätzlich zum zentralen audit_log und Grenzwerte der lokalen Analyse.',
+      actions, ['/api/cloud/audit?limit=500', '/api/cloud/settings', '/api/cloud/resources?limit=500'],
+      (auditData, settingsData, resources) => cloudKpis([
+        ['Cloud-API', settingsData.api_fetch_enabled ? 'aktiv' : 'deaktiviert'],
+        ['Aktives Scannen', settingsData.active_scan_enabled ? 'aktiv' : 'deaktiviert'],
+        ['Produktive Response', settingsData.productive_response_enabled ? 'aktiv' : 'deaktiviert'],
+        ['Freigaben erforderlich', settingsData.required_approvals]]) +
+        '<div class="grid two"><section class="panel"><h2>Cloud Audit</h2>' + cloudTable([
+          { t: 'Aktion', r: r => esc(r.action) }, { t: 'Objekt', r: r => esc(r.object_uid || 'system') },
+          { t: 'Akteur', r: r => esc(r.actor) },
+          { t: 'Details', r: r => '<div class="json-view">' + esc(r.detail) + '</div>' },
+          { t: 'Zeit', r: r => esc(short(r.created_at)) }], auditData.items, 'Keine Cloud-Audits') +
+        '</section><section class="panel"><h2>Grenzwerte</h2>' + cloudTable([
+          { t: 'Schlüssel', r: r => esc(r.key) },
+          { t: 'Wert', r: r => can('cloud.settings.manage') &&
+            /max_bytes|resources.max|identities.max|permissions.max|secrets.max|max_items|risk.high/.test(r.key) ?
+            '<input type="number" data-cloud-setting="' + esc(r.key) + '" value="' + esc(r.value) + '">' :
+            esc(r.value) }], settingsData.items, 'Keine Einstellungen') +
+        '<div class="cmd-note">' + esc(settingsData.note) + '</div></section></div>' +
+        '<div class="panel"><h2>Berichtsbasis</h2>' + cloudTable([
+          { t: 'Ressource', r: r => cloudBtn(r.resource_uid, r.resource_uid.slice(-12)) },
+          { t: 'Provider', r: r => esc(r.provider) }, { t: 'Name', r: r => esc(r.name) },
+          { t: 'Risiko', r: r => cloudRisk(r.risk_level) }], resources.items, 'Keine Ressourcen') + '</div>');
+  };
+
+  async function handleCloudClick(el) {
+    const act = el.dataset.cloud;
+    const id = el.dataset.id;
+    try {
+      if (act === 'refresh') {
+        cloudForm('Ansicht aktualisieren', [cloudReason()], async p =>
+          api('/api/cloud/refresh', { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'resource-detail') {
+        return await cloudDetail(id);
+      } else if (act === 'prepare-connector') {
+        cloudForm('Cloud-Connector vorbereiten', [
+          { id: 'provider', label: 'Provider', type: 'select',
+            options: [['aws', 'AWS'], ['azure', 'Azure'], ['gcp', 'GCP']] },
+          { id: 'account_ref', label: 'Account/Subscription/Projekt', required: true },
+          { id: 'auth_mode', label: 'Auth-Modus', value: 'unbekannt' },
+          { id: 'credential_ref', label: 'Credential-Referenz (wird redigiert)' },
+          { id: 'endpoint_hint', label: 'Endpunkt-Hinweis (optional)' }, cloudReason()
+        ], async p => api('/api/cloud/connectors', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'import-inventory') {
+        cloudForm('Cloud-Inventar importieren', [
+          { id: 'source', label: 'Quelle', value: 'manual' },
+          { id: 'source_ref', label: 'Quellreferenz / Dateiname' },
+          { id: 'document', label: 'Cloud-Inventar JSON (nicht vertrauenswürdig)', type: 'textarea' },
+          cloudReason()
+        ], async p => {
+          let invDoc;
+          try { invDoc = JSON.parse(p.document); }
+          catch (e) { throw new Error('Ungültiges JSON'); }
+          return api('/api/cloud/inventories', { method: 'POST', body: JSON.stringify({
+            source: p.source, source_ref: p.source_ref, document: invDoc, reason: p.reason }) });
+        });
+      } else if (act === 'finding-status') {
+        cloudForm('Finding entscheiden', [
+          { id: 'status', label: 'Status', type: 'select',
+            options: [['acknowledged', 'acknowledged'], ['in_progress', 'in_progress'],
+                      ['closed', 'closed'], ['false_positive', 'false_positive']] }, cloudReason()
+        ], async p => api('/api/cloud/findings/' + encodeURIComponent(id), { method: 'PATCH',
+          body: JSON.stringify({ status: p.status, reason: p.reason }) }));
+      } else if (act === 'create-response') {
+        const items = await api('/api/cloud/resources?limit=500');
+        if (!items.items.length) throw new Error('Für Response ist keine Ressource vorhanden');
+        cloudForm('Response-Dry-Run vorbereiten', [
+          { id: 'resource_uid', label: 'Ressource', type: 'select', options: cloudResourceOptions(items) },
+          { id: 'kind', label: 'Typ', type: 'select',
+            options: [['network_policy_request', 'network_policy_request'],
+                      ['storage_acl_request', 'storage_acl_request'],
+                      ['credential_rotation_request', 'credential_rotation_request'],
+                      ['permission_review_request', 'permission_review_request'],
+                      ['incident_followup', 'incident_followup']] },
+          { id: 'target', label: 'Ziel (optional)' }, cloudReason()
+        ], async p => api('/api/cloud/response-actions', { method: 'POST', body: JSON.stringify({
+          resource_uid: p.resource_uid, kind: p.kind, target: p.target, dry_run: true,
+          reason: p.reason }) }));
+      } else if (act === 'approve-response') {
+        cloudForm('Freigabe dokumentieren (Vier-Augen)', [cloudReason()], async p =>
+          api('/api/cloud/response-actions/' + encodeURIComponent(id) + '/approve', {
+            method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'report') {
+        const items = await api('/api/cloud/resources?limit=500');
+        if (!items.items.length) throw new Error('Keine Ressource für einen Bericht vorhanden');
+        cloudForm('Cloud-Bericht erstellen', [
+          { id: 'resource_uid', label: 'Ressource', type: 'select', options: cloudResourceOptions(items) },
+          { id: 'format', label: 'Format', type: 'select', options: [['json', 'json'], ['csv', 'csv']] },
+          cloudReason()
+        ], async p => cloudDownload('/api/cloud/resources/' + encodeURIComponent(p.resource_uid) + '/report',
+          { format: p.format, reason: p.reason }, 'PHASE22-cloud.' + p.format));
+      } else if (act === 'save-settings') {
+        const updates = {};
+        $$('[data-cloud-setting]').forEach(input => { updates[input.dataset.cloudSetting] = Number(input.value); });
+        cloudForm('Einstellungen speichern', [cloudReason()], async p => api('/api/cloud/settings',
+          { method: 'POST', body: JSON.stringify({ updates: updates, reason: p.reason }) }));
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'cloud-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#cloud-form [data-cloud-field]').forEach(field => { payload[field.dataset.cloudField] = field.value.trim(); });
+    const fn = S.cloudSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.cloudSubmit = null;
+      toast('Cloud-Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { toast(err.message, 'err'); }
   });

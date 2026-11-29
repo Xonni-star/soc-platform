@@ -162,6 +162,22 @@ WEB_URL_FETCH_ENABLED = False
 WEB_ACTIVE_SCANNING_ENABLED = False
 WEB_PRODUCTIVE_RESPONSE_ENABLED = False
 
+# Phase 22: Cloud-Inventare sind nicht vertrauenswürdige lokale Importe. Connectoren
+# werden nur vorbereitet und bleiben unverifiziert; es gibt keine Cloud-API-Aufrufe.
+CLOUD_MAX_DOC_BYTES = int(os.getenv("SOC_CLOUD_MAX_DOC_BYTES", "524288"))
+CLOUD_MAX_RESOURCES = int(os.getenv("SOC_CLOUD_MAX_RESOURCES", "1000"))
+CLOUD_MAX_IDENTITIES = int(os.getenv("SOC_CLOUD_MAX_IDENTITIES", "500"))
+CLOUD_MAX_PERMISSIONS = int(os.getenv("SOC_CLOUD_MAX_PERMISSIONS", "2000"))
+CLOUD_MAX_SECRETS = int(os.getenv("SOC_CLOUD_MAX_SECRETS", "500"))
+CLOUD_MAX_REVIEW_ITEMS = int(os.getenv("SOC_CLOUD_MAX_REVIEW", "500"))
+CLOUD_MAX_REPORT_ROWS = int(os.getenv("SOC_CLOUD_REPORT_MAX_ROWS", "5000"))
+CLOUD_RISK_HIGH = int(os.getenv("SOC_CLOUD_RISK_HIGH", "70"))
+CLOUD_REQUIRED_APPROVALS = 2
+CLOUD_API_FETCH_ENABLED = False
+CLOUD_ACTIVE_SCAN_ENABLED = False
+CLOUD_PRODUCTIVE_RESPONSE_ENABLED = False
+CLOUD_PROVIDERS = ("aws", "azure", "gcp")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():
