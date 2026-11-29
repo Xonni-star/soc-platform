@@ -332,6 +332,24 @@ NETINTEL_DATAFLOW_BYTES_THRESHOLD = int(os.getenv("SOC_NETINTEL_DATAFLOW_BYTES_T
 NETINTEL_LATERAL_THRESHOLD = int(os.getenv("SOC_NETINTEL_LATERAL_THRESHOLD", "8"))
 NETINTEL_CONNECTOR_KINDS = ("nms", "firewall", "dns", "proxy", "netflow", "siem", "ticket")
 
+# P29: Supply Chain Risk Center. P29 referenziert fremde Module nur über UIDs.
+# Externe Feeds, Signaturprüfung, Provenance-Verifikation, automatische
+# Sanktionen, automatische Patch-Empfehlung und ausgehender Netzwerkzugriff
+# sind hart deaktiviert – auch per Environment nicht aktivierbar.
+SUPPLY_EXTERNAL_FEED_ENABLED = False
+SUPPLY_SIGNATURE_VERIFICATION_ENABLED = False
+SUPPLY_PROVENANCE_VERIFICATION_ENABLED = False
+SUPPLY_AUTO_SANCTION_ENABLED = False
+SUPPLY_AUTO_PATCH_RECOMMENDATION_ENABLED = False
+SUPPLY_OUTBOUND_NETWORK_ENABLED = False
+SUPPLY_MAX_DOC_BYTES = int(os.getenv("SOC_SUPPLY_MAX_DOC_BYTES", "524288"))
+SUPPLY_MAX_ITEMS = int(os.getenv("SOC_SUPPLY_MAX_ITEMS", "500"))
+SUPPLY_MAX_REPORT_ROWS = int(os.getenv("SOC_SUPPLY_REPORT_MAX_ROWS", "5000"))
+SUPPLY_MAX_INLINE_CHARS = int(os.getenv("SOC_SUPPLY_INLINE_CHARS", "512"))
+SUPPLY_TREND_WINDOW_DAYS = int(os.getenv("SOC_SUPPLY_TREND_WINDOW_DAYS", "30"))
+SUPPLY_CONNECTOR_KINDS = ("reference", "document", "supplier", "artifact", "declaration",
+                          "notification", "executive")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

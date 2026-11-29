@@ -8058,6 +8058,121 @@ def _build_archsec_schema() -> str:
 SCHEMA_P28 = _build_archsec_schema()
 
 
+# P29 – Supply Chain Risk Center. Ebenfalls additiv und idempotent: ausschließlich
+# neue p29_*-Tabellen. SCHEMA_VERSION bleibt 29; bestehende Tabellen, insbesondere
+# SCHEMA28 (P30) und SCHEMA29 (P31), bleiben unberührt.
+_P29_EXTRA_COLUMNS = (
+    ("key", "TEXT NOT NULL DEFAULT ''"), ("value_text", "TEXT NOT NULL DEFAULT ''"),
+    ("action", "TEXT NOT NULL DEFAULT ''"), ("entity", "TEXT NOT NULL DEFAULT ''"),
+    ("entity_id", "TEXT NOT NULL DEFAULT ''"), ("actor", "TEXT NOT NULL DEFAULT ''"),
+    ("old_values", "TEXT NOT NULL DEFAULT '{}'"), ("new_values", "TEXT NOT NULL DEFAULT '{}'"),
+    ("report_type", "TEXT NOT NULL DEFAULT ''"), ("format", "TEXT NOT NULL DEFAULT ''"),
+    ("rows", "INTEGER NOT NULL DEFAULT 0"), ("bytes", "INTEGER NOT NULL DEFAULT 0"),
+    ("client_ip", "TEXT NOT NULL DEFAULT ''"), ("data_stand", "TEXT NOT NULL DEFAULT ''"),
+    ("question", "TEXT NOT NULL DEFAULT ''"), ("answer", "TEXT NOT NULL DEFAULT ''"),
+    ("measurement_period", "TEXT NOT NULL DEFAULT 'current'"),
+    ("mode", "TEXT NOT NULL DEFAULT ''"), ("provider_status", "TEXT NOT NULL DEFAULT ''"),
+    ("citations", "TEXT NOT NULL DEFAULT '[]'"), ("uncertainties", "TEXT NOT NULL DEFAULT '[]'"),
+    ("declaration_items", "TEXT NOT NULL DEFAULT '[]'"),
+    ("flag_name", "TEXT NOT NULL DEFAULT ''"), ("method", "TEXT NOT NULL DEFAULT ''"),
+    ("approver", "TEXT NOT NULL DEFAULT ''"), ("expires_at", "TEXT NOT NULL DEFAULT ''"),
+    ("result", "TEXT NOT NULL DEFAULT ''"), ("provider", "TEXT NOT NULL DEFAULT ''"),
+    ("health", "TEXT NOT NULL DEFAULT 'unknown'"), ("scope", "TEXT NOT NULL DEFAULT ''"),
+    ("supplier_uid", "TEXT NOT NULL DEFAULT ''"), ("product_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("artifact_uid", "TEXT NOT NULL DEFAULT ''"), ("hash_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("declaration_uid", "TEXT NOT NULL DEFAULT ''"), ("access_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("assessment_uid", "TEXT NOT NULL DEFAULT ''"), ("treatment_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("condition_uid", "TEXT NOT NULL DEFAULT ''"), ("history_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("finding_uid", "TEXT NOT NULL DEFAULT ''"), ("initiative_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("analysis_uid", "TEXT NOT NULL DEFAULT ''"), ("export_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("objective_uid", "TEXT NOT NULL DEFAULT ''"), ("gap_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("batch_uid", "TEXT NOT NULL DEFAULT ''"), ("hash_value", "TEXT NOT NULL DEFAULT ''"),
+    ("digest_algorithm", "TEXT NOT NULL DEFAULT ''"), ("artifact_type", "TEXT NOT NULL DEFAULT ''"),
+    ("license", "TEXT NOT NULL DEFAULT ''"), ("version", "TEXT NOT NULL DEFAULT ''"),
+    ("verification_status", "TEXT NOT NULL DEFAULT 'unverified'"),
+    ("dependency_type", "TEXT NOT NULL DEFAULT ''"), ("change_type", "TEXT NOT NULL DEFAULT ''"),
+    ("treatment_status", "TEXT NOT NULL DEFAULT 'open'"),
+    ("business_service_ref", "TEXT NOT NULL DEFAULT ''"), ("detected_at", "TEXT NOT NULL DEFAULT ''"),
+    ("closed_at", "TEXT NOT NULL DEFAULT ''"), ("review_date", "TEXT NOT NULL DEFAULT ''"),
+    ("reviewer", "TEXT NOT NULL DEFAULT ''"), ("score", "REAL"),
+    ("recommendation", "TEXT NOT NULL DEFAULT ''"), ("description", "TEXT NOT NULL DEFAULT ''"),
+    ("target_value", "TEXT NOT NULL DEFAULT ''"), ("progress", "TEXT NOT NULL DEFAULT ''"),
+    ("message", "TEXT NOT NULL DEFAULT ''"), ("recipient_ref", "TEXT NOT NULL DEFAULT ''"),
+    ("country", "TEXT NOT NULL DEFAULT ''"), ("tier", "TEXT NOT NULL DEFAULT ''"),
+    ("contact_ref", "TEXT NOT NULL DEFAULT ''"), ("criticality", "TEXT NOT NULL DEFAULT ''"),
+    ("access_type", "TEXT NOT NULL DEFAULT ''"), ("component_count", "INTEGER NOT NULL DEFAULT 0"),
+    ("missing_count", "INTEGER NOT NULL DEFAULT 0"),
+)
+_P29_COMMON_COLUMNS = tuple(dict(
+    (name, definition) for name, definition in (_P28_COMMON_COLUMNS + _P29_EXTRA_COLUMNS)
+).items())
+
+_P29_TABLE_SPECS = (
+    ("p29_settings", "setting_uid", None, None),
+    ("p29_audit", "audit_uid", None, None),
+    ("p29_sources", "source_uid", None, None),
+    ("p29_connectors", "connector_uid", None, None),
+    ("p29_connector_tests", "test_uid", "p29_connectors", "connector_uid"),
+    ("p29_approvals", "approval_uid", None, None),
+    ("p29_references", "reference_uid", None, None),
+    ("p29_suppliers", "supplier_uid", None, None),
+    ("p29_supplier_assessments", "assessment_uid", "p29_suppliers", "supplier_uid"),
+    ("p29_products", "product_uid", None, None),
+    ("p29_components", "component_uid", None, None),
+    ("p29_dependencies", "dependency_uid", None, None),
+    ("p29_artifacts", "artifact_uid", None, None),
+    ("p29_artifact_hashes", "hash_uid", "p29_artifacts", "artifact_uid"),
+    ("p29_declarations", "declaration_uid", None, None),
+    ("p29_declaration_items", "item_uid", "p29_declarations", "declaration_uid"),
+    ("p29_access_refs", "access_uid", None, None),
+    ("p29_risks", "risk_uid", None, None),
+    ("p29_risk_treatments", "treatment_uid", "p29_risks", "risk_uid"),
+    ("p29_incidents", "incident_uid", None, None),
+    ("p29_incident_impacts", "impact_uid", "p29_incidents", "incident_uid"),
+    ("p29_reviews", "review_uid", None, None),
+    ("p29_review_findings", "finding_uid", "p29_reviews", "review_uid"),
+    ("p29_exceptions", "exception_uid", None, None),
+    ("p29_exception_conditions", "condition_uid", "p29_exceptions", "exception_uid"),
+    ("p29_posture_scores", "score_uid", None, None),
+    ("p29_posture_history", "history_uid", "p29_posture_scores", "score_uid"),
+    ("p29_evidence_refs", "evidence_uid", None, None),
+    ("p29_evidence_links", "link_uid", "p29_evidence_refs", "evidence_uid"),
+    ("p29_changes", "change_uid", None, None),
+    ("p29_change_impacts", "impact_uid", "p29_changes", "change_uid"),
+    ("p29_gaps", "gap_uid", None, None),
+    ("p29_objectives", "objective_uid", None, None),
+    ("p29_initiatives", "initiative_uid", "p29_objectives", "objective_uid"),
+    ("p29_metrics", "metric_uid", None, None),
+    ("p29_data_points", "point_uid", None, None),
+    ("p29_snapshots", "snapshot_uid", None, None),
+    ("p29_baselines", "baseline_uid", None, None),
+    ("p29_analysis", "analysis_uid", None, None),
+    ("p29_flag_state", "flag_uid", None, None),
+    ("p29_notifications", "notification_uid", None, None),
+    ("p29_reports", "report_uid", None, None),
+    ("p29_export_audit", "export_uid", None, None),
+)
+
+
+def _build_supply_schema() -> str:
+    statements = []
+    for table, uid, parent, parent_uid in _P29_TABLE_SPECS:
+        columns = ["id INTEGER PRIMARY KEY AUTOINCREMENT", f'"{uid}" TEXT NOT NULL UNIQUE',
+                   '"parent_uid" TEXT']
+        columns.extend(f'"{name}" {definition}' for name, definition in _P29_COMMON_COLUMNS
+                       if name != uid)
+        if parent:
+            columns.append(f'FOREIGN KEY("parent_uid") REFERENCES {parent}("{parent_uid}")')
+        statements.append("CREATE TABLE IF NOT EXISTS " + table + " (\n  " +
+                          ",\n  ".join(columns) + ");")
+        statements.append(f"CREATE INDEX IF NOT EXISTS idx_{table}_uid ON {table}({uid});")
+        statements.append(f"CREATE INDEX IF NOT EXISTS idx_{table}_parent ON {table}(parent_uid);")
+    return "\n".join(statements)
+
+
+SCHEMA_P29 = _build_supply_schema()
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -8083,6 +8198,7 @@ def init_db():
         con.executescript(SCHEMA29)
         con.executescript(SCHEMA_P28)
         con.executescript(SCHEMA_P23)
+        con.executescript(SCHEMA_P29)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -8213,6 +8329,76 @@ def init_db():
         _seed_gtintel(con)
         _seed_archsec(con)
         _seed_netintel(con)
+        _seed_supply(con)
+
+
+def _seed_supply(con):
+    """P29-Defaults: nur Settings, Quellstatus, Flags und missing-Metriken.
+
+    Es werden keine Lieferanten, Produkte, Komponenten, Abhängigkeiten, Artefakte,
+    Reviews, Evidenzen oder Risiken erfunden. Alle Einträge sind idempotent und
+    verändern keine fremden Tabellen.
+    """
+    from . import config
+    ts = now()
+    settings = (
+        ("supply.spec.max_bytes", str(config.SUPPLY_MAX_DOC_BYTES)),
+        ("supply.max_items", str(config.SUPPLY_MAX_ITEMS)),
+        ("supply.report.max_rows", str(config.SUPPLY_MAX_REPORT_ROWS)),
+        ("supply.inline.max_chars", str(config.SUPPLY_MAX_INLINE_CHARS)),
+        ("supply.trend.window_days", str(config.SUPPLY_TREND_WINDOW_DAYS)),
+        ("supply.risk.threshold", "80"),
+    )
+    for key, value in settings:
+        con.execute(
+            "INSERT OR IGNORE INTO p29_settings(setting_uid,key,value_text,title,status,"
+            "category,created_by,created_at,updated_at) VALUES(?,?,?,?,'active','settings',"
+            "'system',?,?)",
+            ("SUPPLY-SET-" + key.upper().replace(".", "-"), key, value, key, ts, ts))
+    con.execute(
+        "INSERT OR IGNORE INTO p29_sources(source_uid,title,status,source_module,source_type,"
+        "source_ref,value,value_kind,data_available,data_quality,limitations,reason,"
+        "created_by,created_at,updated_at) VALUES('SUPPLY-SRC-P29','P29 Supply Chain Risk',"
+        "'unavailable','P29','phase','p29-supply-chain',NULL,'missing',0,'unavailable',?,"
+        "'Historisch nicht implementiert; Neuspezifikation auf eigenem Branch.','system',?,?)",
+        (json.dumps(["P29 Supply Chain Risk ist nicht implementiert"], ensure_ascii=False), ts, ts))
+    flags = (
+        ("SUPPLY_EXTERNAL_FEED_ENABLED", "Externe Feeds"),
+        ("SUPPLY_SIGNATURE_VERIFICATION_ENABLED", "Signaturprüfung"),
+        ("SUPPLY_PROVENANCE_VERIFICATION_ENABLED", "Provenance-Verifikation"),
+        ("SUPPLY_AUTO_SANCTION_ENABLED", "Automatische Sanktionen"),
+        ("SUPPLY_AUTO_PATCH_RECOMMENDATION_ENABLED", "Automatische Patch-Empfehlung"),
+        ("SUPPLY_OUTBOUND_NETWORK_ENABLED", "Ausgehender Netzwerkzugriff"),
+    )
+    for flag, title in flags:
+        con.execute(
+            "INSERT OR IGNORE INTO p29_flag_state(flag_uid,title,status,flag_name,locked,"
+            "value_text,value_kind,data_available,reason,created_by,created_at,updated_at) "
+            "VALUES(?,?,'enforced',?,1,'False','missing',0,'Hart deaktiviert','system',?,?)",
+            ("SUPPLY-FLAG-" + flag, title, flag, ts, ts))
+    metrics = (
+        ("supply_chain_context", "P29 Supply Chain Risk ist nicht implementiert"),
+        ("suppliers_documented", "Keine Lieferanten dokumentiert"),
+        ("products_documented", "Keine Produkte dokumentiert"),
+        ("components_documented", "Keine Komponenten dokumentiert"),
+        ("dependencies_documented", "Keine Abhängigkeiten dokumentiert"),
+        ("artifacts_documented", "Keine Artefakte dokumentiert"),
+        ("declarations_documented", "Keine Komponentenlisten dokumentiert"),
+        ("access_references", "Keine Zugriffsreferenzen dokumentiert"),
+        ("supply_risks_open", "Keine Lieferkettenrisiken dokumentiert"),
+        ("incidents_open", "Keine Incidents dokumentiert"),
+        ("reviews_completed", "Keine Reviews dokumentiert"),
+        ("exceptions_open", "Keine Ausnahmen dokumentiert"),
+        ("posture_score", "Keine lokale Risikobewertung vorhanden"),
+    )
+    for metric_uid, limitation in metrics:
+        con.execute(
+            "INSERT OR IGNORE INTO p29_metrics(metric_uid,title,status,value,value_kind,"
+            "data_available,data_quality,sources,limitations,measurement_period,"
+            "source_module,source_ref,reason,created_by,created_at,updated_at) "
+            "VALUES(?,?,'active',NULL,'missing',0,'missing','[]',?,'current','P29',"
+            "'p29_local_documents','Keine erfundenen Werte','system',?,?)",
+            (metric_uid, metric_uid, json.dumps([limitation], ensure_ascii=False), ts, ts))
 
 
 def _seed_business_continuity(con):
