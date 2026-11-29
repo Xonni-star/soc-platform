@@ -142,3 +142,21 @@ Ausführung: `.venv/bin/python -m pytest -q -p no:warnings` → 110 bestanden (i
 - `not_applicable` wird nicht automatisch vergeben, sondern erfordert eine bewusste, begründete Entscheidung in einem späteren Freigabeprozess.
 - Die Datenqualität hängt von vorhandenen IAM-, Asset-, Schwachstellen- und Telemetriedaten ab; ohne diese bleibt die Aussage explizit `unknown`.
 - Kein Push/PR möglich: kein GitHub-Remote und kein `gh`-CLI verfügbar. Das Review erfolgt lokal im Branch.
+
+
+---
+
+## Nachtrag 2026-11-29 – GitHub-Veröffentlichung
+
+Zum Zeitpunkt des ursprünglichen Berichts gab es in dieser Umgebung kein
+Git-Remote und kein `gh`-CLI; Push und Pull Request waren nicht möglich.
+Inzwischen ist GitHub CLI `2.23.0` installiert und als `Xonni-star` angemeldet;
+`origin = https://github.com/Xonni-star/soc-platform.git`. Alle 27 lokalen
+Branches wurden am 2026-11-29 dorthin gepusht. Es wurden **keine** Pull
+Requests erstellt und **keine** Branches gemergt. `data/` und `.env` sind via
+`.gitignore` ausgeschlossen; keine Secrets oder Datenbankdateien wurden
+übertragen.
+
+Der GitHub-Remote ist ausschließlich Quellcode-Verwaltung und keine
+Fachintegration mit `SecurityOps Platform`. Details: `docs/P32_FINAL_REPORT.md`,
+Abschnitt 8.

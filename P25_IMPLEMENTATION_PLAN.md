@@ -100,3 +100,21 @@ zweite SOAR-, Incident-, Risk- oder AI-Engine.
 5. App-Registrierung und 20 Frontend-Views.
 6. Tests, Fehlerbehebung, Dokumentation, Abschlussaudit.
 7. Commit; Push/PR nur bei vorhandenem Remote und `gh`.
+
+
+---
+
+## Nachtrag 2026-11-29 – GitHub-Veröffentlichung
+
+Zum Zeitpunkt des ursprünglichen Berichts gab es in dieser Umgebung kein
+Git-Remote und kein `gh`-CLI; Push und Pull Request waren nicht möglich.
+Inzwischen ist GitHub CLI `2.23.0` installiert und als `Xonni-star` angemeldet;
+`origin = https://github.com/Xonni-star/soc-platform.git`. Alle 27 lokalen
+Branches wurden am 2026-11-29 dorthin gepusht. Es wurden **keine** Pull
+Requests erstellt und **keine** Branches gemergt. `data/` und `.env` sind via
+`.gitignore` ausgeschlossen; keine Secrets oder Datenbankdateien wurden
+übertragen.
+
+Der GitHub-Remote ist ausschließlich Quellcode-Verwaltung und keine
+Fachintegration mit `SecurityOps Platform`. Details: `docs/P32_FINAL_REPORT.md`,
+Abschnitt 8.

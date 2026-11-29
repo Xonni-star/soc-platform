@@ -66,3 +66,21 @@ P31 hat ihn nicht verursacht und nicht behoben.
 - Externe Intelligence-Feeds, Anbieter-Verifizierung und externe KI sind nicht
   verfügbar und bleiben bewusst deaktiviert.
 - Push und Pull Request sind ohne Remote und `gh` nicht möglich.
+
+
+---
+
+## Nachtrag 2026-11-29 – GitHub-Veröffentlichung
+
+Zum Zeitpunkt des ursprünglichen Berichts gab es in dieser Umgebung kein
+Git-Remote und kein `gh`-CLI; Push und Pull Request waren nicht möglich.
+Inzwischen ist GitHub CLI `2.23.0` installiert und als `Xonni-star` angemeldet;
+`origin = https://github.com/Xonni-star/soc-platform.git`. Alle 27 lokalen
+Branches wurden am 2026-11-29 dorthin gepusht. Es wurden **keine** Pull
+Requests erstellt und **keine** Branches gemergt. `data/` und `.env` sind via
+`.gitignore` ausgeschlossen; keine Secrets oder Datenbankdateien wurden
+übertragen.
+
+Der GitHub-Remote ist ausschließlich Quellcode-Verwaltung und keine
+Fachintegration mit `SecurityOps Platform`. Details: `docs/P32_FINAL_REPORT.md`,
+Abschnitt 8.

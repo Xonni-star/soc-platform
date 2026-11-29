@@ -194,3 +194,21 @@ Die Zahlen sind Momentaufnahmen dieser Umgebung und keine Zusage für andere Har
 5. Optional Datenquelle und Zugangsdaten verwalten: `GET/PUT /api/admin/sources/{id}`, `POST /api/admin/sources/syslog/test`, `GET/POST /api/admin/sources/{id}/credentials`. Der Verbindungsstatus wird erst nach tatsächlichem Empfang auf `connected` gesetzt; ohne Empfang bleibt die Quelle explizit `not_configured` bzw. wird als fehlende Quelle gemeldet.
 
 Für Syslog ist zusätzlich `SOC_SYSLOG_ENABLED=1` (UDP) und optional `SOC_SYSLOG_TCP_ENABLED=1` bzw. `SOC_SYSLOG_TLS_ENABLED=1` mit gültigem Zertifikat erforderlich. Ports 80, 443 und 8080 werden nicht belegt.
+
+
+---
+
+## Nachtrag 2026-11-29 – GitHub-Veröffentlichung
+
+Zum Zeitpunkt des ursprünglichen Berichts gab es in dieser Umgebung kein
+Git-Remote und kein `gh`-CLI; Push und Pull Request waren nicht möglich.
+Inzwischen ist GitHub CLI `2.23.0` installiert und als `Xonni-star` angemeldet;
+`origin = https://github.com/Xonni-star/soc-platform.git`. Alle 27 lokalen
+Branches wurden am 2026-11-29 dorthin gepusht. Es wurden **keine** Pull
+Requests erstellt und **keine** Branches gemergt. `data/` und `.env` sind via
+`.gitignore` ausgeschlossen; keine Secrets oder Datenbankdateien wurden
+übertragen.
+
+Der GitHub-Remote ist ausschließlich Quellcode-Verwaltung und keine
+Fachintegration mit `SecurityOps Platform`. Details: `docs/P32_FINAL_REPORT.md`,
+Abschnitt 8.
