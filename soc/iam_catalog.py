@@ -262,6 +262,19 @@ PERMISSIONS: dict[str, str] = {
     "patch.evidence.manage": "Nachweise und Lessons Learned pflegen",
     "patch.ai.analyze": "lokale deterministische Patch-KI-Analyse anfordern",
     "patch.export": "Patch-Berichte erstellen und Exporte auditieren",
+    "secmetrics.view": "SOC-Kennzahlen und Executive Intelligence ansehen",
+    "secmetrics.source.manage": "P30-Quellendokumentation verwalten",
+    "secmetrics.definition.manage": "KPI-Definitionen und Versionen verwalten",
+    "secmetrics.snapshot.manage": "Kennzahlen neu berechnen und Snapshots erstellen",
+    "secmetrics.alert.manage": "KPI-Schwellenalarme verwalten",
+    "secmetrics.cost.manage": "Vertrauliche Kostenbuchungen verwalten",
+    "secmetrics.strategy.manage": "Strategieziele und Initiativen verwalten",
+    "secmetrics.policy.manage": "P30-Richtlinien und Connectoren verwalten",
+    "secmetrics.connector.manage": "Connector-Dokumentation vorbereiten",
+    "secmetrics.approval.manage": "P30-Freigabeanträge verwalten",
+    "secmetrics.report.manage": "P30-Berichtsvorlagen verwalten",
+    "secmetrics.export": "P30-Berichte erstellen und Exporte auditieren",
+    "secmetrics.ai.analyze": "Lokale deterministische Kennzahlenanalyse ausführen",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -394,6 +407,17 @@ _P27_RESPONDER = _P27_ANALYST | {
 _P27_ADMIN = _P27_RESPONDER | {
     "patch.exception.approve", "patch.deployment.approve", "patch.policy.manage",
 }
+_P30_VIEW = {"secmetrics.view"}
+_P30_VIEWER = _P30_VIEW | {"secmetrics.ai.analyze", "secmetrics.export"}
+_P30_ANALYST = _P30_VIEWER | {
+    "secmetrics.snapshot.manage", "secmetrics.alert.manage", "secmetrics.definition.manage",
+    "secmetrics.source.manage", "secmetrics.report.manage",
+}
+_P30_MANAGER = _P30_ANALYST | {
+    "secmetrics.strategy.manage", "secmetrics.policy.manage", "secmetrics.connector.manage",
+    "secmetrics.approval.manage",
+}
+_P30_ADMIN = _P30_MANAGER | {"secmetrics.cost.manage"}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
@@ -408,7 +432,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "sla.configure", "notifications.view", "notifications.configure",
         "saved_filters.manage", "incident_categories.manage", "incident_rules.manage",
-    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN | _AW_ADMIN | _P27_ADMIN |
+    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN | _AW_ADMIN | _P27_ADMIN | _P30_ADMIN |
       {"command_center.manage"},
     "soc_manager": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
@@ -423,7 +447,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk_case.create", "risk_case.update", "recommendation.manage",
                        "risk_acceptance.approve"} | _COMPLIANCE_MANAGE | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN | _AW_ADMIN | _P27_RESPONDER | {"patch.policy.manage"},
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN | _AW_ADMIN | _P27_RESPONDER | _P30_MANAGER | {"patch.policy.manage"},
     "analyst_l1": {
         "dashboard.view", "events.view", "events.search", "events.ack",
         "alerts.view", "alerts.update", "alerts.assign",
@@ -442,7 +466,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"} | _COMPLIANCE_VIEW | _AI_WRITE |
-      _COMMAND_VIEW | _QUALITY_REVIEW | _RANGE_SIMULATE | _FORENSICS_ANALYST | _ASSETS_MANAGE | _IDENTITY_REVIEW | _EMAIL_ANALYST | _WEB_ANALYST | _CLOUD_ANALYST | _DATA_ANALYST | _BC_ANALYST | _AW_ANALYST | _P27_ANALYST | {"tasks.assign"},
+      _COMMAND_VIEW | _QUALITY_REVIEW | _RANGE_SIMULATE | _FORENSICS_ANALYST | _ASSETS_MANAGE | _IDENTITY_REVIEW | _EMAIL_ANALYST | _WEB_ANALYST | _CLOUD_ANALYST | _DATA_ANALYST | _BC_ANALYST | _AW_ANALYST | _P27_ANALYST | _P30_ANALYST | {"tasks.assign"},
     "analyst_l3": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -456,7 +480,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update",
                        "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_RESPONDER | _CLOUD_RESPONDER | _DATA_RESPONDER | _BC_RESPONDER | _AW_RESPONDER | _P27_RESPONDER,
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_RESPONDER | _CLOUD_RESPONDER | _DATA_RESPONDER | _BC_RESPONDER | _AW_RESPONDER | _P27_RESPONDER | _P30_ANALYST,
     "auditor": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
@@ -466,11 +490,11 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "policies.view", "sessions.view", "system.view", "sources.view",
         "sla.view", "notifications.view",
     } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"} | _AI_VIEW | _COMMAND_VIEW |
-      _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW | _P27_VIEW | {"quality.report.manage",
+      _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW | _P27_VIEW | _P30_VIEWER | {"quality.report.manage",
                                                                     "forensics.report.manage", "assets.view", "assets.export",
                                                                     "identity.view", "email.view", "email.export", "web.view", "web.export",
                                                                     "cloud.view", "cloud.export", "patch.export"},
-    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW | _P27_VIEW,
+    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW | _P27_VIEW | _P30_VIEW,
 }
 
 # Berechtigungen, die nur ein Super Admin vergeben darf.
@@ -519,6 +543,10 @@ CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "patch.change.manage", "patch.plan.manage", "patch.deployment.manage",
     "patch.deployment.approve", "patch.rollback.manage",
     "patch.verification.manage", "patch.evidence.manage",
+    "secmetrics.source.manage", "secmetrics.definition.manage",
+    "secmetrics.snapshot.manage", "secmetrics.alert.manage", "secmetrics.cost.manage",
+    "secmetrics.strategy.manage", "secmetrics.policy.manage", "secmetrics.connector.manage",
+    "secmetrics.approval.manage", "secmetrics.report.manage",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

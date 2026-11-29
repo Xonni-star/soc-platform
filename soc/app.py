@@ -15,7 +15,7 @@ from .routers import (admin, ai, alerts, analytics, assets, auth, command, email
                       governance, incidents, incident_ops, intelligence, intel, live, network,
                       quality, rules, range as range_router,
                       search, siem, soar, vulnerabilities, web, cloud, data_security,
-                      business_continuity, awareness, patch_operations)
+                      business_continuity, awareness, patch_operations, secmetrics)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("soc.app")
@@ -97,6 +97,7 @@ app.include_router(data_security.router)
 app.include_router(business_continuity.router)
 app.include_router(awareness.router)
 app.include_router(patch_operations.router)
+app.include_router(secmetrics.router)
 app.include_router(analytics.router)
 app.include_router(search.router)
 app.include_router(siem.admin_router)
