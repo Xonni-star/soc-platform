@@ -193,3 +193,12 @@ RANGE_MAX_PARALLEL_RUNS = int(os.getenv("SOC_RANGE_MAX_PARALLEL", "2"))
 RANGE_RETENTION_DAYS = int(os.getenv("SOC_RANGE_RETENTION_DAYS", "30"))
 RANGE_NAMESPACE_PREFIX = "PHASE16-RANGE"
 RANGE_TEST_NETWORKS = ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")
+
+# Phase 17: Digital Forensics – keine Dateiablage ohne Nachvollziehbarkeit.
+FORENSICS_DIR = DATA_DIR / "forensics"
+FORENSICS_DIR.mkdir(parents=True, exist_ok=True)
+FORENSICS_MAX_UPLOAD_BYTES = int(os.getenv("SOC_FORENSICS_MAX_UPLOAD_BYTES", str(5 * 1024 * 1024)))
+FORENSICS_MAX_EVIDENCE_PER_CASE = int(os.getenv("SOC_FORENSICS_MAX_EVIDENCE", "500"))
+FORENSICS_HASH_ALGORITHM = "sha-256"
+FORENSICS_ALLOWED_EXTENSIONS = (".txt", ".log", ".json", ".csv", ".xml", ".eml", ".pdf",
+                               ".png", ".jpg", ".jpeg", ".zip", ".bin")

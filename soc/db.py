@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 
 SCHEMA = r"""
@@ -2069,6 +2069,200 @@ CREATE INDEX IF NOT EXISTS idx_p16_audit_run ON p16_audit_events(run_uid, id DES
 """
 
 
+SCHEMA17 = r"""
+CREATE TABLE IF NOT EXISTS p17_cases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  case_type TEXT NOT NULL DEFAULT 'investigation',
+  status TEXT NOT NULL DEFAULT 'open',
+  priority TEXT NOT NULL DEFAULT 'medium',
+  incident_id INTEGER,
+  lead TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  closed_at TEXT,
+  legal_hold INTEGER NOT NULL DEFAULT 0,
+  summary TEXT NOT NULL DEFAULT '{}',
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p17_cases_status ON p17_cases(status, id DESC);
+CREATE TABLE IF NOT EXISTS p17_evidence (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  evidence_uid TEXT NOT NULL UNIQUE,
+  case_id INTEGER NOT NULL,
+  source_type TEXT NOT NULL,
+  source_ref TEXT NOT NULL DEFAULT '',
+  artifact_type TEXT NOT NULL DEFAULT 'record',
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  acquired_at TEXT NOT NULL,
+  acquired_by TEXT NOT NULL DEFAULT 'system',
+  acquisition_method TEXT NOT NULL DEFAULT 'record_snapshot',
+  hash_sha256 TEXT NOT NULL DEFAULT '',
+  hash_algorithm TEXT NOT NULL DEFAULT 'sha-256',
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  mime_type TEXT NOT NULL DEFAULT 'application/json',
+  storage_path TEXT NOT NULL DEFAULT '',
+  original_name TEXT NOT NULL DEFAULT '',
+  hash_status TEXT NOT NULL DEFAULT 'unverified',
+  verified_at TEXT,
+  sealed INTEGER NOT NULL DEFAULT 0,
+  legal_hold INTEGER NOT NULL DEFAULT 0,
+  payload TEXT NOT NULL DEFAULT '{}',
+  FOREIGN KEY(case_id) REFERENCES p17_cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p17_evidence_case ON p17_evidence(case_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_p17_evidence_hash ON p17_evidence(hash_sha256);
+CREATE TABLE IF NOT EXISTS p17_custody_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  evidence_id INTEGER NOT NULL,
+  case_id INTEGER NOT NULL,
+  action TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  actor_id INTEGER,
+  ip TEXT NOT NULL DEFAULT '',
+  holder_from TEXT NOT NULL DEFAULT '',
+  holder_to TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  hash_before TEXT NOT NULL DEFAULT '',
+  hash_after TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(evidence_id) REFERENCES p17_evidence(id) ON DELETE CASCADE,
+  FOREIGN KEY(case_id) REFERENCES p17_cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p17_custody_evidence ON p17_custody_events(evidence_id, id);
+CREATE TABLE IF NOT EXISTS p17_verifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  evidence_id INTEGER NOT NULL,
+  expected_hash TEXT NOT NULL DEFAULT '',
+  actual_hash TEXT NOT NULL DEFAULT '',
+  outcome TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(evidence_id) REFERENCES p17_evidence(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p17_verify_evidence ON p17_verifications(evidence_id, id DESC);
+CREATE TABLE IF NOT EXISTS p17_analyses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  analysis_uid TEXT NOT NULL UNIQUE,
+  evidence_id INTEGER NOT NULL,
+  case_id INTEGER NOT NULL,
+  analysis_type TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'completed',
+  parameters TEXT NOT NULL DEFAULT '{}',
+  result TEXT NOT NULL DEFAULT '{}',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(evidence_id) REFERENCES p17_evidence(id) ON DELETE CASCADE,
+  FOREIGN KEY(case_id) REFERENCES p17_cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p17_analysis_evidence ON p17_analyses(evidence_id, id DESC);
+CREATE TABLE IF NOT EXISTS p17_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  analysis_id INTEGER NOT NULL,
+  evidence_id INTEGER NOT NULL,
+  case_id INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'info',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(analysis_id) REFERENCES p17_analyses(id) ON DELETE CASCADE,
+  FOREIGN KEY(evidence_id) REFERENCES p17_evidence(id) ON DELETE CASCADE,
+  FOREIGN KEY(case_id) REFERENCES p17_cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p17_findings_case ON p17_findings(case_id, id DESC);
+CREATE TABLE IF NOT EXISTS p17_artifacts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  artifact_uid TEXT NOT NULL UNIQUE,
+  case_id INTEGER NOT NULL,
+  evidence_id INTEGER NOT NULL,
+  artifact_type TEXT NOT NULL,
+  value TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT '',
+  first_seen TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(case_id) REFERENCES p17_cases(id) ON DELETE CASCADE,
+  FOREIGN KEY(evidence_id) REFERENCES p17_evidence(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p17_artifacts_case ON p17_artifacts(case_id, artifact_type);
+CREATE INDEX IF NOT EXISTS idx_p17_artifacts_value ON p17_artifacts(value);
+CREATE TABLE IF NOT EXISTS p17_timeline (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id INTEGER NOT NULL,
+  evidence_id INTEGER,
+  ts TEXT NOT NULL,
+  source_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(case_id) REFERENCES p17_cases(id) ON DELETE CASCADE,
+  FOREIGN KEY(evidence_id) REFERENCES p17_evidence(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p17_timeline_case ON p17_timeline(case_id, ts);
+CREATE TABLE IF NOT EXISTS p17_legal_holds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  hold_uid TEXT NOT NULL UNIQUE,
+  case_id INTEGER NOT NULL,
+  evidence_id INTEGER,
+  reason TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  released_at TEXT,
+  release_reason TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(case_id) REFERENCES p17_cases(id) ON DELETE CASCADE,
+  FOREIGN KEY(evidence_id) REFERENCES p17_evidence(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p17_holds_case ON p17_legal_holds(case_id, released_at);
+CREATE TABLE IF NOT EXISTS p17_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_uid TEXT NOT NULL UNIQUE,
+  case_id INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'case_report',
+  format TEXT NOT NULL DEFAULT 'json',
+  content BLOB,
+  filename TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(case_id) REFERENCES p17_cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p17_reports_case ON p17_reports(case_id, id DESC);
+CREATE TABLE IF NOT EXISTS p17_exports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  export_uid TEXT NOT NULL UNIQUE,
+  case_id INTEGER NOT NULL,
+  format TEXT NOT NULL DEFAULT 'json',
+  content BLOB,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(case_id) REFERENCES p17_cases(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS p17_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS p17_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_uid TEXT NOT NULL DEFAULT '',
+  evidence_uid TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p17_audit_case ON p17_audit_events(case_uid, id DESC);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -2079,6 +2273,7 @@ def init_db():
         con.executescript(SCHEMA14)
         con.executescript(SCHEMA15)
         con.executescript(SCHEMA16)
+        con.executescript(SCHEMA17)
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
             "cooldown_minutes": "INTEGER NOT NULL DEFAULT 0",
@@ -2194,6 +2389,19 @@ def init_db():
         _seed_phase13(con)
         _seed_quality(con)
         _seed_range(con)
+        _seed_forensics(con)
+
+
+def _seed_forensics(con):
+    ts = now()
+    settings = (
+        ("forensics.max_upload_bytes", str(5 * 1024 * 1024)),
+        ("forensics.max_evidence_per_case", "500"),
+        ("forensics.hash_algorithm", "sha-256"),
+        ("forensics.retention_days", "365"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p17_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
 
 
 def _seed_range(con):

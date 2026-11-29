@@ -265,6 +265,27 @@
     'range-gaps': 'range.view', 'range-timeline': 'range.view', 'range-replay': 'range.view',
     'range-rules': 'range.view', 'range-rule-history': 'range.view', 'range-alerts': 'range.view',
     'range-reports': 'range.report.manage', 'range-audit': 'range.view', 'range-settings': 'range.view'
+ ,
+    'forensics-dashboard': 'forensics.view',
+    'forensics-cases': 'forensics.view',
+    'forensics-evidence': 'forensics.view',
+    'forensics-verifications': 'forensics.view',
+    'forensics-integrity': 'forensics.view',
+    'forensics-custody': 'forensics.view',
+    'forensics-analysis': 'forensics.view',
+    'forensics-metadata': 'forensics.view',
+    'forensics-findings': 'forensics.view',
+    'forensics-artifacts': 'forensics.view',
+    'forensics-timeline': 'forensics.view',
+    'forensics-correlation': 'forensics.view',
+    'forensics-holds': 'forensics.view',
+    'forensics-alerts': 'forensics.view',
+    'forensics-incidents': 'forensics.view',
+    'forensics-search': 'forensics.view',
+    'forensics-reports': 'forensics.view',
+    'forensics-exports': 'forensics.view',
+    'forensics-audit': 'forensics.view',
+    'forensics-settings': 'forensics.view'
   };
 
   function applyNavPermissions() {
@@ -650,6 +671,27 @@
     'range-timeline': 'Timeline', 'range-replay': 'Replay', 'range-rules': 'Simulation Rules',
     'range-rule-history': 'Rule History', 'range-alerts': 'Synthetic Alerts',
     'range-reports': 'Range Reports', 'range-audit': 'Range Audit', 'range-settings': 'Settings'
+ ,
+    'forensics-dashboard': 'Forensics Dashboard',
+    'forensics-cases': 'Investigation Cases',
+    'forensics-evidence': 'Evidence Vault',
+    'forensics-verifications': 'Verification Log',
+    'forensics-integrity': 'Integrity Verification',
+    'forensics-custody': 'Chain of Custody',
+    'forensics-analysis': 'Analysis Jobs',
+    'forensics-metadata': 'Metadata & File Types',
+    'forensics-findings': 'Findings',
+    'forensics-artifacts': 'Artifacts & IOC',
+    'forensics-timeline': 'Case Timeline',
+    'forensics-correlation': 'Evidence Correlation',
+    'forensics-holds': 'Legal Holds',
+    'forensics-alerts': 'Linked Alerts',
+    'forensics-incidents': 'Linked Incidents',
+    'forensics-search': 'Forensic Search',
+    'forensics-reports': 'Case Reports',
+    'forensics-exports': 'Forensic Exports',
+    'forensics-audit': 'Forensics Audit',
+    'forensics-settings': 'Settings'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -692,6 +734,26 @@
     'range-rules': 'SOC CYBER RANGE', 'range-rule-history': 'SOC CYBER RANGE',
     'range-alerts': 'SOC CYBER RANGE', 'range-reports': 'SOC CYBER RANGE',
     'range-audit': 'SOC CYBER RANGE', 'range-settings': 'SOC CYBER RANGE',
+    'forensics-dashboard': 'SOC DIGITAL FORENSICS',
+    'forensics-cases': 'SOC DIGITAL FORENSICS',
+    'forensics-evidence': 'SOC DIGITAL FORENSICS',
+    'forensics-verifications': 'SOC DIGITAL FORENSICS',
+    'forensics-integrity': 'SOC DIGITAL FORENSICS',
+    'forensics-custody': 'SOC DIGITAL FORENSICS',
+    'forensics-analysis': 'SOC DIGITAL FORENSICS',
+    'forensics-metadata': 'SOC DIGITAL FORENSICS',
+    'forensics-findings': 'SOC DIGITAL FORENSICS',
+    'forensics-artifacts': 'SOC DIGITAL FORENSICS',
+    'forensics-timeline': 'SOC DIGITAL FORENSICS',
+    'forensics-correlation': 'SOC DIGITAL FORENSICS',
+    'forensics-holds': 'SOC DIGITAL FORENSICS',
+    'forensics-alerts': 'SOC DIGITAL FORENSICS',
+    'forensics-incidents': 'SOC DIGITAL FORENSICS',
+    'forensics-search': 'SOC DIGITAL FORENSICS',
+    'forensics-reports': 'SOC DIGITAL FORENSICS',
+    'forensics-exports': 'SOC DIGITAL FORENSICS',
+    'forensics-audit': 'SOC DIGITAL FORENSICS',
+    'forensics-settings': 'SOC DIGITAL FORENSICS',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -6091,6 +6153,8 @@
     if (qaTarget) { await handleQaClick(qaTarget); return; }
     const rngTarget = e.target.closest('[data-rng]');
     if (rngTarget) { await handleRngClick(rngTarget); return; }
+    const frnTarget = e.target.closest('[data-frn]');
+    if (frnTarget) { await handleFrnClick(frnTarget); return; }
     const cmdTarget = e.target.closest('[data-cmd]');
     if (cmdTarget) { await handleCmdClick(cmdTarget); return; }
     const siemAction = e.target.closest('[data-siem-action]');
@@ -6867,6 +6931,485 @@
     } catch (e) { toast(e.message, 'err'); }
   }
 
+  // ---------- P17 – SOC DIGITAL FORENSICS ----------
+
+  const FRN_CASES = () => '/api/forensics/cases?limit=200';
+  function frnHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function frnRefresh() {
+    return '<button class="btn ghost small" type="button" data-act="refresh">Aktualisieren</button>';
+  }
+  function frnKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1], k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function frnNote(text) {
+    return '<div class="cmd-note">' + esc(text) + '</div>';
+  }
+  function frnCaseBtn(id, title) {
+    return '<button class="btn ghost small" type="button" data-frn="case-detail" data-id="' +
+      esc(id) + '">' + esc(title || id) + '</button>';
+  }
+  function frnEvidenceBtn(id) {
+    return '<button class="btn ghost small" type="button" data-frn="evidence-detail" data-id="' +
+      esc(id) + '">' + esc(id) + '</button>';
+  }
+  function frnForm(title, fields, submitFn, upload) {
+    S.frnSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-frn-field="' + esc(f.id) + '">' + (f.options || []).map(o =>
+          '<option value="' + esc(o[0]) + '"' + (value === String(o[0]) ? ' selected' : '') + '>' +
+          esc(o[1]) + '</option>').join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        input = '<textarea data-frn-field="' + esc(f.id) + '" rows="3">' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type || 'text') + '" data-frn-field="' + esc(f.id) +
+          '" value="' + esc(value) + '">';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    const fileField = upload ? '<label class="field"><span>Beweismitteldatei *</span>' +
+      '<input type="file" id="frn-file"></label>' : '';
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2></div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="frn-form" class="qa-form">' + body + fileField +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function frnReason() {
+    return { id: 'reason', label: 'Begründung', type: 'textarea', required: true };
+  }
+  async function frnRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => api(p)));
+        const node = $('#frn-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#frn-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = frnHead(title, sub, [frnRefresh()].concat(actions || [])) +
+      '<div id="frn-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function frnLatest(title, sub, actions, pathFn, renderer) {
+    const load = async () => {
+      try {
+        const node = $('#frn-content');
+        const cases = await api(FRN_CASES());
+        if (!cases.items.length) {
+          node.innerHTML = frnNote('Noch kein forensischer Fall vorhanden. Fälle und Beweismittel entstehen nur durch autorisierte Erhebungen.');
+          return;
+        }
+        const c = cases.items[0];
+        node.innerHTML = renderer(c, await pathFn(c.case_uid));
+      } catch (e) {
+        $('#frn-content').innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = frnHead(title, sub + ' (letzter Fall)', [frnRefresh()].concat(actions || [])) +
+      '<div id="frn-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function frnCaseDetail(uid) {
+    try {
+      const c = await api('/api/forensics/cases/' + encodeURIComponent(uid));
+      const body = '<div class="qa-detail">' + '<h3>Fall</h3><div class="json-view">' +
+        esc(JSON.stringify(c, null, 2, (k, v) => k === 'summary' ? undefined : v).slice(0, 4000)) +
+        '</div></div>';
+      openModal('<div class="modal-heading"><div><h2>' + esc(uid) + '</h2></div>' +
+        '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' + body);
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  async function frnEvidenceDetail(uid) {
+    try {
+      const e = await api('/api/forensics/evidence/' + encodeURIComponent(uid));
+      openModal('<div class="modal-heading"><div><h2>' + esc(uid) + '</h2></div>' +
+        '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+        '<div class="qa-detail"><h3>SHA-256</h3><div class="json-view">' + esc(e.hash_sha256) +
+        '</div><h3>Beweiskette</h3><div class="json-view">' +
+        esc(JSON.stringify(e.custody || [], null, 2).slice(0, 2000)) + '</div></div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  VIEWS['forensics-dashboard'] = async function () {
+    return frnRender('Digital Forensics Dashboard',
+      'Forensische Fälle mit kanonischem SHA-256, Beweiskette, Analysen und Berichten aus echten SOC-Daten.',
+      can('forensics.case.manage') ? ['<button class="btn primary small" type="button" data-frn="create-case">Fall eröffnen</button>'] : [],
+      ['/api/forensics/overview', '/api/forensics/cases?limit=10', '/api/forensics/evidence?limit=10'],
+      (d, cases, evidence) => frnKpis([
+        ['Fälle', d.cases, 'davon offen: ' + d.open_cases], ['Beweismittel', d.evidence, 'letzte 7 Tage: ' + d.evidence_recent],
+        ['Verifiziert', d.verified, 'unverifiziert: ' + d.unverified], ['Integritätsfehler', d.mismatch, 'Abweichungen'],
+        ['Beweiskette', d.custody_events, 'Ereignisse'], ['Analysen', d.analyses, 'Befunde: ' + d.findings],
+        ['Artefakte', d.artifacts, 'extrahierte Indikatoren'], ['Aufbewahrung', d.legal_holds, 'aktive Verfügungen']
+      ]) + '<div class="grid two"><section class="panel"><h2>Aktuelle Fälle</h2>' +
+        table([{ t: 'Fall', r: r => frnCaseBtn(r.case_uid, r.case_uid) }, { t: 'Titel', r: r => esc(r.title) },
+               { t: 'Status', r: r => '<span class="pill ' + esc(r.status) + '">' + esc(r.status) + '</span>' },
+               { t: 'Beweismittel', r: r => esc(r.evidence_count) }], cases.items, { empty: 'Keine Fälle' }) +
+        '</section><section class="panel"><h2>Letzte Beweismittel</h2>' +
+        table([{ t: 'Beweis', r: r => frnEvidenceBtn(r.evidence_uid) }, { t: 'Quelle', r: r => esc(r.source_type) },
+               { t: 'Hashstatus', r: r => '<span class="pill ' + esc(r.hash_status) + '">' + esc(r.hash_status) + '</span>' },
+               { t: 'Aufgenommen', r: r => esc(short(r.acquired_at)) }], evidence.items, { empty: 'Keine Beweismittel' }) +
+        '</section></div>');
+  };
+
+  VIEWS['forensics-cases'] = async function () {
+    const actions = [];
+    if (can('forensics.case.manage')) actions.push('<button class="btn primary small" type="button" data-frn="create-case">Neuer Fall</button>');
+    return frnRender('Investigation Cases', 'Fälle mit Status, Priorität, Verknüpfung zu Incidents und Fallsummary aus echten Daten.',
+      actions, [FRN_CASES() + '&status=' + encodeURIComponent(S.filters.frn_status || '')],
+      cases => '<div class="panel"><h2>Fälle (' + esc(cases.total) + ')</h2>' +
+        table([{ t: 'Fall', r: r => frnCaseBtn(r.case_uid, r.case_uid) }, { t: 'Titel', r: r => esc(r.title) },
+               { t: 'Typ', r: r => esc(r.case_type) }, { t: 'Priorität', r: r => esc(r.priority) },
+               { t: 'Status', r: r => '<span class="pill ' + esc(r.status) + '">' + esc(r.status) + '</span>' },
+               { t: 'Beweismittel', r: r => esc(r.evidence_count) }, { t: 'Erstellt', r: r => esc(short(r.created_at)) }],
+          cases.items, { empty: 'Keine Fälle vorhanden' }) + '</div>');
+  };
+
+  function frnEvidenceTable(items, actions) {
+    const cols = [{ t: 'Beweis', r: r => frnEvidenceBtn(r.evidence_uid) },
+      { t: 'Titel', r: r => esc(r.title) }, { t: 'Quelle', r: r => esc(r.source_type) },
+      { t: 'SHA-256', r: r => esc(String(r.hash_sha256 || '').slice(0, 16)) },
+      { t: 'Status', r: r => '<span class="pill ' + esc(r.hash_status) + '">' + esc(r.hash_status) + '</span>' },
+      { t: 'Größe', r: r => esc(r.size_bytes) + ' B' }];
+    if (actions) cols.push({ t: 'Aktion', r: r => actions(r) });
+    return table(cols, items, { empty: 'Keine Beweismittel vorhanden' });
+  }
+
+  VIEWS['forensics-evidence'] = async function () {
+    const actions = [];
+    if (can('forensics.evidence.collect')) actions.push(
+      '<button class="btn primary small" type="button" data-frn="acquire">Datensatz erheben</button>',
+      '<button class="btn small" type="button" data-frn="upload">Datei beweisen</button>');
+    if (can('forensics.evidence.verify')) actions.push('<button class="btn small" type="button" data-frn="verify-all">Alle prüfen</button>');
+    return frnRender('Evidence Vault', 'Beweismittel mit festgehaltenem Fingerabdruck, Quelle, Erhebungsactor und Primärdatei unter SOC_DATA_DIR.',
+      actions, ['/api/forensics/evidence?limit=200'],
+      d => '<div class="panel"><h2>Beweismittel (' + esc(d.total) + ')</h2>' +
+        frnEvidenceTable(d.items, r => can('forensics.evidence.verify') ?
+          '<button class="btn ghost small" type="button" data-frn="verify" data-id="' + esc(r.evidence_uid) + '">Prüfen</button>' : '–') + '</div>');
+  };
+
+  VIEWS['forensics-integrity'] = async function () {
+    return frnRender('Integrity Verification', 'Abweichungen zwischen erhobenem und aktuellem SHA-256 werden explizit als mismatch oder missing angezeigt.',
+      can('forensics.evidence.verify') ? ['<button class="btn primary small" type="button" data-frn="verify-all">Alle prüfen</button>'] : [],
+      ['/api/forensics/overview', '/api/forensics/evidence?hash_status=mismatch&limit=200', '/api/forensics/evidence?hash_status=unverified&limit=200'],
+      (d, mismatch, unverified) => frnKpis([
+        ['Verifiziert', d.verified], ['Abweichungen', d.mismatch], ['Unverifiziert', d.unverified],
+        ['Hashalgorithmus', d.hash_algorithm]]) +
+        '<div class="grid two"><section class="panel"><h2>Abweichungen</h2>' +
+        frnEvidenceTable(mismatch.items) + '</section><section class="panel"><h2>Unverifiziert</h2>' +
+        frnEvidenceTable(unverified.items) + '</section></div>');
+  };
+
+  VIEWS['forensics-verifications'] = async function () {
+    return frnRender('Verification Log', 'Jede Integritätsprüfung mit erwartetem und tatsächlichem Hash, Actor und Begründung.',
+      [], ['/api/forensics/verifications?limit=200'],
+      d => '<div class="panel"><h2>Prüfprotokoll</h2>' +
+        table([{ t: 'Beweis', r: r => frnEvidenceBtn(r.evidence_uid) }, { t: 'Ergebnis', r: r => '<span class="pill ' + esc(r.outcome) + '">' + esc(r.outcome) + '</span>' },
+               { t: 'Erwartet', r: r => esc(String(r.expected_hash).slice(0, 16)) },
+               { t: 'Actual', r: r => esc(String(r.actual_hash || 'nicht verfügbar').slice(0, 16)) },
+               { t: 'Actor', r: r => esc(r.actor) }, { t: 'Zeit', r: r => esc(short(r.created_at)) },
+               { t: 'Grund', r: r => esc(r.reason) }], d.items, { empty: 'Noch keine Prüfung durchgeführt' }) + '</div>');
+  };
+
+  VIEWS['forensics-custody'] = async function () {
+    const actions = [];
+    if (can('forensics.custody.manage')) actions.push('<button class="btn small" type="button" data-frn="transfer" data-id="">Beweismittel übergeben</button>');
+    return frnRender('Chain of Custody', 'Lückenlose Übergaben, Siegel und Prüfungen je Beweismittel mit Actor, IP und Begründung.',
+      actions, ['/api/forensics/custody?limit=200'],
+      d => '<div class="panel"><h2>Beweiskette</h2>' +
+        table([{ t: 'Beweis', r: r => frnEvidenceBtn(r.evidence_uid) }, { t: 'Aktion', r: r => esc(r.action) },
+               { t: 'Von', r: r => esc(r.holder_from || 'unbekannt') }, { t: 'An', r: r => esc(r.holder_to || 'unbekannt') },
+               { t: 'Actor', r: r => esc(r.actor) }, { t: 'IP', r: r => esc(r.ip || 'unbekannt') },
+               { t: 'Zeit', r: r => esc(short(r.created_at)) }, { t: 'Grund', r: r => esc(r.reason) }],
+          d.items, { empty: 'Noch keine Beweiskettenereignisse' }) + '</div>');
+  };
+
+  VIEWS['forensics-analysis'] = async function () {
+    const actions = [];
+    if (can('forensics.analysis.manage')) actions.push('<button class="btn primary small" type="button" data-frn="analyze">Analyse starten</button>');
+    return frnRender('Analysis Jobs', 'Metadaten, Indikatoren, Strings, Entropie, Timeline und Korrelation ausschließlich auf erhobenen Beweismitteln.',
+      actions, ['/api/forensics/analyses?limit=200'],
+      d => '<div class="panel"><h2>Analysen</h2>' +
+        table([{ t: 'Analyse', r: r => esc(r.analysis_uid) }, { t: 'Typ', r: r => esc(r.analysis_type) },
+               { t: 'Beweis', r: r => frnEvidenceBtn(r.evidence_uid) }, { t: 'Befunde', r: r => esc((r.result || {}).findings == null ? 'unbekannt' : r.result.findings) },
+               { t: 'Actor', r: r => esc(r.created_by) }, { t: 'Zeit', r: r => esc(short(r.created_at)) }],
+          d.items, { empty: 'Noch keine Analysen ausgeführt' }) + '</div>');
+  };
+
+  VIEWS['forensics-findings'] = async function () {
+    return frnRender('Findings', 'Regelbasierte Befunde aus echten Analysen – ohne KI-Bewertung ohne Beleg.',
+      [], ['/api/forensics/findings?limit=200'],
+      d => '<div class="panel"><h2>Befunde</h2>' +
+        table([{ t: 'Art', r: r => esc(r.kind) }, { t: 'Titel', r: r => esc(r.title) },
+               { t: 'Detail', r: r => esc(r.detail) }, { t: 'Schwere', r: r => '<span class="pill ' + esc(r.severity) + '">' + esc(r.severity) + '</span>' },
+               { t: 'Zeit', r: r => esc(short(r.created_at)) }], d.items, { empty: 'Keine Befunde' }) + '</div>');
+  };
+
+  VIEWS['forensics-artifacts'] = async function () {
+    return frnRender('Artifacts & IOC', 'Extrahierte IPs, Domains, E-Mails und Strings mit Herkunftsbeweismittel.',
+      [], ['/api/forensics/artifacts?limit=200'],
+      d => '<div class="panel"><h2>Artefakte</h2>' +
+        table([{ t: 'Typ', r: r => esc(r.artifact_type) }, { t: 'Wert', r: r => esc(r.value) },
+               { t: 'Quelle', r: r => esc(r.source) }, { t: 'Zuerst gesehen', r: r => esc(short(r.first_seen)) }],
+          d.items, { empty: 'Keine Artefakte extrahiert' }) + '</div>');
+  };
+
+  VIEWS['forensics-metadata'] = async function () {
+    return frnRender('Metadata & File Types', 'Metadaten und anhand der Magic Bytes erkannte Dateitypen – keine Datei wird ausgeführt.',
+      [], ['/api/forensics/evidence?limit=200'],
+      d => '<div class="panel"><h2>Metadaten</h2>' +
+        frnEvidenceTable(d.items) + '</div>');
+  };
+
+  VIEWS['forensics-timeline'] = async function () {
+    return frnLatest('Case Timeline', 'Ereignisse aus Beweismitteln und Fallereignissen, sortiert nach Zeitstempel.',
+      [], uid => api('/api/forensics/timeline?case_uid=' + encodeURIComponent(uid) + '&limit=500'),
+      (c, d) => '<div class="panel"><h2>' + esc(c.case_uid) + '</h2>' +
+        table([{ t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Quelle', r: r => esc(r.source_type) },
+               { t: 'Titel', r: r => esc(r.title) }, { t: 'Detail', r: r => esc(r.detail) },
+               { t: 'Actor', r: r => esc(r.actor) }], d.items, { empty: 'Keine Timeline-Einträge' }) + '</div>');
+  };
+
+  VIEWS['forensics-correlation'] = async function () {
+    return frnLatest('Evidence Correlation', 'Artefakte eines Beweismittels werden gegen die Payloads weiterer Beweismittel desselben Falls geprüft.',
+      [], uid => api('/api/forensics/analyses?case_uid=' + encodeURIComponent(uid) + '&limit=200'),
+      (c, d) => '<div class="panel"><h2>Korrelationsanalysen: ' + esc(c.case_uid) + '</h2>' +
+        table([{ t: 'Analyse', r: r => esc(r.analysis_uid) }, { t: 'Beweis', r: r => frnEvidenceBtn(r.evidence_uid) },
+               { t: 'Treffer', r: r => esc((r.result || {}).match_count == null ? 'unbekannt' : r.result.match_count) },
+               { t: 'Ergebnis', r: r => '<div class="json-view">' + esc(JSON.stringify(r.result || {}).slice(0, 600)) + '</div>' }],
+          (d.items || []).filter(x => x.analysis_type === 'correlation'),
+          { empty: 'Noch keine Korrelationsanalyse ausgeführt' }) + '</div>');
+  };
+
+  VIEWS['forensics-holds'] = async function () {
+    const actions = [];
+    if (can('forensics.legal_hold.manage')) actions.push('<button class="btn primary small" type="button" data-frn="hold">Verfügung erlassen</button>');
+    return frnRender('Legal Holds', 'Aufbewahrungsverfügungen mit Actor, Grund und expliziter Aufhebung.',
+      actions, ['/api/forensics/holds?limit=200'],
+      d => '<div class="panel"><h2>Aufbewahrungsverfügungen</h2>' +
+        table([{ t: 'Verfügung', r: r => esc(r.hold_uid) }, { t: 'Fall', r: r => esc(r.case_uid || 'unbekannt') },
+               { t: 'Beweis', r: r => esc(r.evidence_uid || 'gesamter Fall') }, { t: 'Grund', r: r => esc(r.reason) },
+               { t: 'Actor', r: r => esc(r.actor) }, { t: 'Aktiv', r: r => esc(r.released_at ? 'nein' : 'ja') },
+               { t: 'Aktion', r: r => r.released_at ? '–' : (can('forensics.legal_hold.manage') ?
+                 '<button class="btn ghost small" type="button" data-frn="release-hold" data-id="' + esc(r.hold_uid) + '">Aufheben</button>' : '–') }],
+          d.items, { empty: 'Keine Verfügungen vorhanden' }) + '</div>');
+  };
+
+  VIEWS['forensics-alerts'] = async function () {
+    return frnLatest('Linked Alerts', 'Alarme zu Events, die als Beweismittel in den Fall aufgenommen wurden.',
+      [], uid => api('/api/forensics/linked/alerts?case_uid=' + encodeURIComponent(uid) + '&limit=200'),
+      (c, d) => '<div class="panel"><h2>Alarme: ' + esc(c.case_uid) + '</h2>' +
+        table([{ t: 'Alarm', r: r => esc(r.alert_uid) }, { t: 'Event', r: r => esc(r.event_title || 'unbekannt') },
+               { t: 'Schwere', r: r => esc(r.severity) }, { t: 'Status', r: r => esc(r.status) },
+               { t: 'Zeit', r: r => esc(short(r.created_at || r.detected_at)) }], d.items,
+          { empty: 'Keine verknüpften Alarme' }) + '</div>');
+  };
+
+  VIEWS['forensics-incidents'] = async function () {
+    return frnLatest('Linked Incidents', 'Incidents, die direkt mit einem forensischen Fall verknüpft sind.',
+      [], uid => api('/api/forensics/linked/incidents?case_uid=' + encodeURIComponent(uid)),
+      (c, d) => '<div class="panel"><h2>Incidents: ' + esc(c.case_uid) + '</h2>' +
+        table([{ t: 'Incident', r: r => esc(r.incident_uid) }, { t: 'Titel', r: r => esc(r.title) },
+               { t: 'Schwere', r: r => esc(r.severity) }, { t: 'Status', r: r => esc(r.status) }], d.items,
+          { empty: 'Kein Incident verknüpft' }) + '</div>');
+  };
+
+  VIEWS['forensics-search'] = async function () {
+    const q = S.filters.frn_q || '';
+    const path = '/api/forensics/search?q=' + encodeURIComponent(q) + '&limit=100';
+    const searchBox = '<div class="panel"><h2>Suche</h2><div class="row-actions">' +
+      '<input id="frn-q" type="search" value="' + esc(q) + '" placeholder="Mindestens zwei Zeichen">' +
+      '<button class="btn primary small" type="button" data-frn="search">Suchen</button></div></div>';
+    await frnRender('Forensic Search',
+      'Suche über Fälle, Beweismittel, Artefakte, Befunde und Timeline – mindestens zwei Zeichen.',
+      [], q.length >= 2 ? [path] : [],
+      (...values) => {
+        if (q.length < 2) return frnNote('Bitte einen Suchbegriff mit mindestens zwei Zeichen eingeben.');
+        const d = values[0];
+        return '<div class="grid two">' + ['cases', 'evidence', 'artifacts', 'findings', 'timeline'].map(key =>
+          '<section class="panel"><h2>' + esc(key) + '</h2>' +
+          table([{ t: 'Treffer', r: r => esc(r.title || r.value || r.detail || r.evidence_uid || r.case_uid || JSON.stringify(r).slice(0, 80)) },
+                 { t: 'Status/Typ', r: r => esc(r.status || r.hash_status || r.artifact_type || r.kind || r.source_type || '') }],
+            d[key] || [], { empty: 'Keine Treffer' }) + '</section>').join('') + '</div>';
+      });
+    const content = $('#frn-content');
+    if (content) content.insertAdjacentHTML('afterbegin', searchBox);
+  };
+
+  VIEWS['forensics-reports'] = async function () {
+    const actions = can('forensics.report.manage') ? ['<button class="btn primary small" type="button" data-frn="create-report">Bericht erstellen</button>'] : [];
+    return frnRender('Case Reports', 'Fallberichte aus Fall, Beweismittel, Beweiskette, Prüfungen, Befunden und Timeline.',
+      actions, ['/api/forensics/reports?limit=200'],
+      d => '<div class="panel"><h2>Berichte</h2>' +
+        table([{ t: 'Bericht', r: r => esc(r.report_uid) }, { t: 'Fall', r: r => esc(r.case_uid || 'unbekannt') },
+               { t: 'Format', r: r => esc(r.format) }, { t: 'Datei', r: r => esc(r.filename) },
+               { t: 'Erstellt', r: r => esc(short(r.created_at)) },
+               { t: 'Download', r: r => can('forensics.report.manage') ?
+                 '<button class="btn ghost small" type="button" data-frn="download-report" data-id="' + esc(r.report_uid) + '">Herunterladen</button>' : '–' }],
+          d.items, { empty: 'Keine Berichte erzeugt' }) + '</div>');
+  };
+
+  VIEWS['forensics-exports'] = async function () {
+    const actions = can('forensics.report.manage') ? ['<button class="btn primary small" type="button" data-frn="create-export">Export erstellen</button>'] : [];
+    return frnRender('Forensic Exports', 'Forensische Exporte mit Actor, Zeitpunkt und Begründung.',
+      actions, ['/api/forensics/exports?limit=200'],
+      d => '<div class="panel"><h2>Exporte</h2>' +
+        table([{ t: 'Export', r: r => esc(r.export_uid) }, { t: 'Fall', r: r => esc(r.case_uid || 'unbekannt') },
+               { t: 'Format', r: r => esc(r.format) }, { t: 'Erstellt', r: r => esc(short(r.created_at)) },
+               { t: 'Download', r: r => can('forensics.report.manage') ?
+                 '<button class="btn ghost small" type="button" data-frn="download-export" data-id="' + esc(r.export_uid) + '">Herunterladen</button>' : '–' }],
+          d.items, { empty: 'Keine Exporte erzeugt' }) + '</div>');
+  };
+
+  VIEWS['forensics-audit'] = async function () {
+    return frnRender('Forensics Audit', 'Forensikspezifische Auditkette zusätzlich zum zentralen audit_log.',
+      [], ['/api/forensics/audit?limit=200'],
+      d => '<div class="panel"><h2>Auditereignisse</h2>' +
+        table([{ t: 'Aktion', r: r => esc(r.action) }, { t: 'Fall', r: r => esc(r.case_uid || 'unbekannt') },
+               { t: 'Beweis', r: r => esc(r.evidence_uid || 'unbekannt') }, { t: 'Actor', r: r => esc(r.actor) },
+               { t: 'Zeit', r: r => esc(short(r.created_at)) }, { t: 'Detail', r: r => '<div class="json-view">' + esc(String(r.detail).slice(0, 400)) + '</div>' }],
+          d.items, { empty: 'Keine Auditereignisse' }) + '</div>');
+  };
+
+  VIEWS['forensics-settings'] = async function () {
+    const actions = can('forensics.settings.manage') ? ['<button class="btn primary small" type="button" data-frn="save-settings">Einstellungen speichern</button>'] : [];
+    return frnRender('Forensics Settings', 'Grenzwerte und zulässige Dateitypen; Hashalgorithmus ist fest SHA-256.',
+      actions, ['/api/forensics/settings'],
+      d => frnKpis([['Hashalgorithmus', d.hash_algorithm], ['Upload-Verzeichnis', d.upload_dir],
+                    ['Erlaubte Typen', d.allowed_extensions.length]]) +
+        '<div class="panel"><h2>Grenzwerte</h2>' +
+        table([{ t: 'Schlüssel', r: r => esc(r.key) },
+               { t: 'Wert', r: r => can('forensics.settings.manage') && /max_upload_bytes|max_evidence_per_case|retention_days/.test(r.key) ?
+                 '<input type="number" data-frn-setting="' + esc(r.key) + '" value="' + esc(r.value) + '">' : esc(r.value) }],
+          d.items, { empty: 'Keine Einstellungen' }) + '</div>');
+  };
+
+  async function handleFrnClick(el) {
+    const act = el.dataset.frn;
+    const id = el.dataset.id;
+    try {
+      if (act === 'case-detail') return await frnCaseDetail(id);
+      if (act === 'search') {
+        const input = $('#frn-q');
+        const term = input ? input.value.trim() : '';
+        if (term.length < 2) throw new Error('Suchbegriff muss mindestens zwei Zeichen enthalten');
+        S.filters.frn_q = term;
+        await route();
+        return;
+      }
+      if (act === 'evidence-detail') return await frnEvidenceDetail(id);
+      if (act === 'create-case') {
+        const cases = await api(FRN_CASES());
+        const incidents = await api('/api/incidents?limit=200');
+        frnForm('Forensischen Fall eröffnen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'case_type', label: 'Typ', type: 'select', options: [['investigation', 'investigation'], ['malware', 'malware'], ['phishing', 'phishing'], ['intrusion', 'intrusion']] },
+          { id: 'priority', label: 'Priorität', type: 'select', options: [['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['critical', 'critical']] },
+          { id: 'incident_id', label: 'Incident', type: 'select', value: '', options: [['', 'kein Incident']].concat((incidents.items || []).map(i => [i.id, i.incident_uid + ' – ' + i.title])) },
+          { id: 'lead', label: 'Fallleitung' }, frnReason()
+        ], async p => api('/api/forensics/cases', { method: 'POST', body: JSON.stringify({
+          title: p.title, description: p.description, case_type: p.case_type, priority: p.priority,
+          incident_id: p.incident_id || null, lead: p.lead, reason: p.reason }) }));
+      } else if (act === 'acquire') {
+        const cases = await api(FRN_CASES());
+        if (!cases.items.length) throw new Error('Zuerst einen forensischen Fall eröffnen');
+        frnForm('Datensatz als Beweismittel erheben', [
+          { id: 'case_uid', label: 'Fall', type: 'select', value: id || cases.items[0].case_uid,
+            options: cases.items.map(c => [c.case_uid, c.case_uid + ' – ' + c.title]) },
+          { id: 'source_type', label: 'Quelltyp', type: 'select', options: [['event', 'event'], ['alert', 'alert'], ['incident', 'incident'], ['audit', 'audit'], ['range_event', 'range_event']] },
+          { id: 'source_ref', label: 'Quell-ID (UID)', required: true }, frnReason()
+        ], async p => api('/api/forensics/cases/' + encodeURIComponent(p.case_uid) + '/acquire',
+          { method: 'POST', body: JSON.stringify({ source_type: p.source_type, source_ref: p.source_ref, reason: p.reason }) }));
+      } else if (act === 'upload') {
+        const cases = await api(FRN_CASES());
+        if (!cases.items.length) throw new Error('Zuerst einen forensischen Fall eröffnen');
+        frnForm('Datei als Beweismittel sichern', [
+          { id: 'case_uid', label: 'Fall', type: 'select', value: id || cases.items[0].case_uid,
+            options: cases.items.map(c => [c.case_uid, c.case_uid + ' – ' + c.title]) }, frnReason()
+        ], async p => {
+          const file = $('#frn-file');
+          if (!file || !file.files || !file.files[0]) throw new Error('Bitte eine Datei auswählen');
+          const form = new FormData();
+          form.append('file', file.files[0]);
+          const url = '/api/forensics/cases/' + encodeURIComponent(p.case_uid) + '/upload?reason=' + encodeURIComponent(p.reason);
+          return await api(url, { method: 'POST', body: form });
+        }, true);
+      } else if (act === 'verify') {
+        frnForm('Integrität prüfen', [frnReason()], async p => api(
+          '/api/forensics/evidence/' + encodeURIComponent(id) + '/verify',
+          { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'verify-all') {
+        frnForm('Alle Beweismittel prüfen', [frnReason()], async p => api('/api/forensics/evidence/verify-all',
+          { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'transfer') {
+        const evidence = await api('/api/forensics/evidence?limit=200');
+        if (!evidence.items.length) throw new Error('Kein Beweismittel zur Übergabe vorhanden');
+        frnForm('Beweismittel übergeben', [
+          { id: 'evidence_uid', label: 'Beweismittel', type: 'select', value: id || evidence.items[0].evidence_uid,
+            options: evidence.items.map(e => [e.evidence_uid, e.evidence_uid + ' – ' + e.title]) },
+          { id: 'holder_to', label: 'Neuer Inhaber', required: true }, frnReason()
+        ], async p => api('/api/forensics/evidence/' + encodeURIComponent(p.evidence_uid) + '/transfer',
+          { method: 'POST', body: JSON.stringify({ holder_to: p.holder_to, reason: p.reason }) }));
+      } else if (act === 'analyze') {
+        const evidence = await api('/api/forensics/evidence?limit=200');
+        if (!evidence.items.length) throw new Error('Zuerst Beweismittel erheben');
+        frnForm('Forensische Analyse starten', [
+          { id: 'evidence_uid', label: 'Beweismittel', type: 'select', value: id || evidence.items[0].evidence_uid,
+            options: evidence.items.map(e => [e.evidence_uid, e.evidence_uid + ' – ' + e.title]) },
+          { id: 'analysis_type', label: 'Analyse', type: 'select', options: ['metadata', 'indicators', 'strings', 'entropy', 'timeline', 'correlation'].map(t => [t, t]) },
+          frnReason()
+        ], async p => api('/api/forensics/analyses?evidence_uid=' + encodeURIComponent(p.evidence_uid),
+          { method: 'POST', body: JSON.stringify({ analysis_type: p.analysis_type, reason: p.reason }) }));
+      } else if (act === 'hold') {
+        const cases = await api(FRN_CASES());
+        if (!cases.items.length) throw new Error('Zuerst einen forensischen Fall eröffnen');
+        const evidence = await api('/api/forensics/evidence?limit=200');
+        frnForm('Aufbewahrungsverfügung erlassen', [
+          { id: 'case_uid', label: 'Fall', type: 'select', value: cases.items[0].case_uid,
+            options: cases.items.map(c => [c.case_uid, c.case_uid + ' – ' + c.title]) },
+          { id: 'evidence_uid', label: 'Beweismittel', type: 'select', value: '',
+            options: [['', 'gesamter Fall']].concat(evidence.items.map(e => [e.evidence_uid, e.evidence_uid + ' – ' + e.title])) },
+          frnReason()
+        ], async p => api('/api/forensics/cases/' + encodeURIComponent(p.case_uid) + '/holds',
+          { method: 'POST', body: JSON.stringify({ evidence_uid: p.evidence_uid, reason: p.reason }) }));
+      } else if (act === 'release-hold') {
+        frnForm('Aufbewahrungsverfügung aufheben', [frnReason()], async p => api(
+          '/api/forensics/holds/' + encodeURIComponent(id) + '/release',
+          { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'create-report' || act === 'create-export') {
+        const cases = await api(FRN_CASES());
+        if (!cases.items.length) throw new Error('Zuerst einen forensischen Fall eröffnen');
+        const isExport = act === 'create-export';
+        frnForm(isExport ? 'Forensischen Export erstellen' : 'Fallbericht erstellen', [
+          { id: 'case_uid', label: 'Fall', type: 'select', value: cases.items[0].case_uid,
+            options: cases.items.map(c => [c.case_uid, c.case_uid + ' – ' + c.title]) },
+          { id: 'format', label: 'Format', type: 'select', options: [['json', 'json'], ['csv', 'csv']] }, frnReason()
+        ], async p => api('/api/forensics/cases/' + encodeURIComponent(p.case_uid) + '/' + (isExport ? 'exports' : 'reports'),
+          { method: 'POST', body: JSON.stringify({ format: p.format, reason: p.reason }) }));
+      } else if (act === 'download-report') {
+        download('/api/forensics/reports/' + encodeURIComponent(id) + '/download', id);
+      } else if (act === 'download-export') {
+        download('/api/forensics/exports/' + encodeURIComponent(id) + '/download', id);
+      } else if (act === 'save-settings') {
+        const updates = {};
+        $$('[data-frn-setting]').forEach(input => { updates[input.dataset.frnSetting] = Number(input.value); });
+        frnForm('Einstellungen speichern', [frnReason()], async p => api('/api/forensics/settings',
+          { method: 'POST', body: JSON.stringify({ updates: updates, reason: p.reason }) }));
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'rng-form') return;
     e.preventDefault();
@@ -6879,6 +7422,22 @@
       closeModal();
       S.rngSubmit = null;
       toast('Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'frn-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#frn-form [data-frn-field]').forEach(field => { payload[field.dataset.frnField] = field.value.trim(); });
+    const fn = S.frnSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.frnSubmit = null;
+      toast('Forensische Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { toast(err.message, 'err'); }
   });

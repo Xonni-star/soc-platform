@@ -414,3 +414,8 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .pill.false_negative,.pill.error{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
 .pill.queued{color:var(--muted)}
 [data-rng-setting]{max-width:190px}
+/* P17 – SOC DIGITAL FORENSICS: Beweismittelstatus und Einstellungen. */
+.pill.verified,.pill.completed{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+.pill.mismatch,.pill.high,.pill.critical{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+.pill.missing,.pill.unverified,.pill.open{color:#ffb454;border-color:rgba(255,180,84,.45)}
+[data-frn-setting]{max-width:210px}
