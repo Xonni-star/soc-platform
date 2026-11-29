@@ -389,7 +389,8 @@ def _syslog_stream_loop(port: int, tls: bool = False):
 
 def _run():
     # Lokale Importe vermeiden zyklische Modulabhängigkeiten beim Start.
-    from . import incident_notifications, ingestion_health, risk_engine, siem_metrics, sla, wazuh
+    from . import (governance, incident_notifications, ingestion_health, risk_engine,
+                   siem_metrics, sla, wazuh)
 
     next_hb = time.time() + 30
     next_cleanup = time.time() + 3600
@@ -399,6 +400,7 @@ def _run():
     next_metrics = time.time() + config.LIVE_METRICS_PUBLISH_SECONDS
     next_sla = time.time() + config.SLA_CHECK_INTERVAL_SECONDS
     next_intelligence = time.time() + min(60, config.INTELLIGENCE_INTERVAL_SECONDS)
+    next_governance = time.time() + min(60, config.GOVERNANCE_INTERVAL_SECONDS)
     next_delivery = time.time() + 30
     while not _stop.is_set():
         try:
@@ -464,6 +466,15 @@ def _run():
             except Exception:
                 log.exception("Intelligence-Berechnung fehlgeschlagen")
             next_intelligence = time.time() + max(60, config.INTELLIGENCE_INTERVAL_SECONDS)
+        if time.time() >= next_governance:
+            try:
+                with db.session(write=True) as con:
+                    results = governance.run_monitoring(con)
+                    governance.build_calendar(con)
+                log.info("Governance-Zyklus: %s Controls geprüft", len(results))
+            except Exception:
+                log.exception("Governance-Prüfung fehlgeschlagen")
+            next_governance = time.time() + max(60, config.GOVERNANCE_INTERVAL_SECONDS)
         if time.time() >= next_delivery:
             try:
                 delivered = incident_notifications.deliver_pending()

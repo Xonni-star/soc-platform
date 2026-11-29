@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -1263,11 +1263,187 @@ def _ensure_columns(con, table: str, definitions: dict[str, str]) -> None:
             con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
 
 
+SCHEMA12 = r"""
+CREATE TABLE IF NOT EXISTS compliance_frameworks (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  version TEXT NOT NULL DEFAULT '',
+  scope TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS compliance_controls (
+  id TEXT PRIMARY KEY,
+  framework_id TEXT NOT NULL,
+  code TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '',
+  check_key TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '',
+  frequency_days INTEGER NOT NULL DEFAULT 90,
+  active INTEGER NOT NULL DEFAULT 1,
+  system INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(framework_id) REFERENCES compliance_frameworks(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_compliance_controls_fw ON compliance_controls(framework_id, code);
+CREATE TABLE IF NOT EXISTS control_evidence (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  evidence_uid TEXT NOT NULL UNIQUE,
+  control_id TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  source_module TEXT NOT NULL,
+  source_ref TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  sha256 TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE INDEX IF NOT EXISTS idx_control_evidence_control ON control_evidence(control_id, ts);
+CREATE TABLE IF NOT EXISTS control_assessments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  assessment_uid TEXT NOT NULL UNIQUE,
+  control_id TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  status TEXT NOT NULL,
+  score REAL NOT NULL DEFAULT 0,
+  evidence_count INTEGER NOT NULL DEFAULT 0,
+  gaps TEXT NOT NULL DEFAULT '[]',
+  limitations TEXT NOT NULL DEFAULT '[]',
+  source_refs TEXT NOT NULL DEFAULT '[]',
+  assessed_by TEXT NOT NULL DEFAULT 'system',
+  method TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_control_assessments_control ON control_assessments(control_id, ts);
+CREATE TABLE IF NOT EXISTS compliance_policies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  policy_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL DEFAULT '1.0',
+  status TEXT NOT NULL DEFAULT 'Entwurf',
+  owner TEXT NOT NULL DEFAULT '',
+  approved_by TEXT NOT NULL DEFAULT '',
+  approved_at TEXT,
+  review_due TEXT,
+  content TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'manual',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS compliance_audits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  audit_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  framework_id TEXT NOT NULL DEFAULT '',
+  scope TEXT NOT NULL DEFAULT '',
+  auditor TEXT NOT NULL DEFAULT '',
+  started_at TEXT NOT NULL,
+  due_at TEXT,
+  status TEXT NOT NULL DEFAULT 'Neu',
+  conclusion TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  closed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS audit_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  finding_uid TEXT NOT NULL UNIQUE,
+  audit_id INTEGER NOT NULL,
+  control_id TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  status TEXT NOT NULL DEFAULT 'offen',
+  owner TEXT NOT NULL DEFAULT '',
+  due_at TEXT,
+  evidence_ref TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  closed_at TEXT,
+  closure_reason TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(audit_id) REFERENCES compliance_audits(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS remediation_tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_uid TEXT NOT NULL UNIQUE,
+  finding_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  owner TEXT NOT NULL DEFAULT '',
+  due_at TEXT,
+  status TEXT NOT NULL DEFAULT 'offen',
+  priority TEXT NOT NULL DEFAULT 'normal',
+  measures TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  completed_at TEXT,
+  closure_reason TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(finding_id) REFERENCES audit_findings(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS compliance_monitoring (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  check_uid TEXT NOT NULL UNIQUE,
+  control_id TEXT NOT NULL DEFAULT '',
+  ts TEXT NOT NULL,
+  result TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  metrics TEXT NOT NULL DEFAULT '{}',
+  actor TEXT NOT NULL DEFAULT 'system'
+);
+CREATE INDEX IF NOT EXISTS idx_compliance_monitoring_control ON compliance_monitoring(control_id, ts);
+CREATE TABLE IF NOT EXISTS control_crosswalks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_control TEXT NOT NULL,
+  target_control TEXT NOT NULL,
+  relation TEXT NOT NULL,
+  rationale TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  UNIQUE(source_control, target_control, relation)
+);
+CREATE TABLE IF NOT EXISTS compliance_calendar (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  ref_id TEXT NOT NULL DEFAULT '',
+  due_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'offen',
+  owner TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS compliance_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_uid TEXT NOT NULL UNIQUE,
+  ts TEXT NOT NULL,
+  framework_id TEXT NOT NULL DEFAULT '',
+  period_days INTEGER NOT NULL DEFAULT 30,
+  format TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system'
+);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
         con.executescript(SCHEMA6)
         con.executescript(SCHEMA11)
+        con.executescript(SCHEMA12)
         _ensure_columns(con, "raw_events", {
             "source_type": "TEXT NOT NULL DEFAULT ''", "is_demo": "INTEGER NOT NULL DEFAULT 0",
             "attempts": "INTEGER NOT NULL DEFAULT 0", "next_attempt_at": "TEXT",
@@ -1373,6 +1549,27 @@ def init_db():
         _seed_sources(con)
         _seed_phase6(con)
         _seed_phase11(con)
+        _seed_phase12(con)
+
+
+def _seed_phase12(con):
+    """Idempotent seeds für real existierende Frameworks und SOC-Nachweise."""
+    from .governance import FRAMEWORKS, CONTROLS, seed_catalog
+
+    ts = now()
+    for key, name, version, scope, description, source in FRAMEWORKS:
+        con.execute(
+            "INSERT OR IGNORE INTO compliance_frameworks(id,name,version,scope,description,source,active,"
+            "created_at,updated_at) VALUES(?,?,?,?,?,?,1,?,?)",
+            (key, name, version, scope, description, source, ts, ts))
+    for row in CONTROLS:
+        con.execute(
+            "INSERT OR IGNORE INTO compliance_controls(id,framework_id,code,title,description,category,"
+            "check_key,owner,frequency_days,active,system,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,1,1,?,?)",
+            (row["id"], row["framework_id"], row["code"], row["title"], row["description"],
+             row["category"], row["check_key"], row["owner"], row["frequency_days"], ts, ts))
+    seed_catalog(con)
 
 
 def _seed_phase11(con):

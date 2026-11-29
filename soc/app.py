@@ -11,8 +11,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import bridge, config, db, security, worker
-from .routers import (admin, alerts, analytics, auth, endpoints, events, incidents, incident_ops,
-                      intelligence, intel, live, network, rules, search, siem, soar, vulnerabilities)
+from .routers import (admin, alerts, analytics, auth, endpoints, events, governance, incidents,
+                      incident_ops, intelligence, intel, live, network, rules, search, siem, soar,
+                      vulnerabilities)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("soc.app")
@@ -79,6 +80,7 @@ app.include_router(endpoints.router)
 app.include_router(vulnerabilities.router)
 app.include_router(soar.router)
 app.include_router(intelligence.router)
+app.include_router(governance.router)
 app.include_router(analytics.router)
 app.include_router(search.router)
 app.include_router(siem.admin_router)

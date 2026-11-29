@@ -105,7 +105,8 @@
     status_filter: 'status', inc_status: 'status', inc_sev: 'severity', inc_q: 'q',
     audit_actor: 'actor_filter', audit_action: 'action', audit_entity: 'entity',
     src_ip: 'ip', stream_sort: '', stream_period: '', stream_demo: 'demo',
-    intel_severity: 'severity', intel_category: 'category', case_status: 'status'
+    intel_severity: 'severity', intel_category: 'category', case_status: 'status',
+    control_framework: 'framework_id', control_status: 'status'
   };
   function query(keys) {
     const p = new URLSearchParams();
@@ -231,7 +232,9 @@
     health: 'system.view', collectors: 'sources.view', agents: 'events.view',
     'integration-logs': 'system.view', tasks: 'incidents.view', escalations: 'sla.view',
     sla: 'sla.view', notifications: 'notifications.view', 'incident-reports': 'reports.view',
-    intelligence: 'intelligence.view', 'risk-cases': 'risk.view', executive: 'executive.view'
+    intelligence: 'intelligence.view', 'risk-cases': 'risk.view', executive: 'executive.view',
+    governance: 'compliance.view', 'compliance-controls': 'compliance.view',
+    'compliance-audits': 'compliance.view', 'compliance-policies': 'compliance.view'
   };
 
   function applyNavPermissions() {
@@ -577,7 +580,9 @@
     agents: 'Agenten', 'integration-logs': 'Integrationsprotokolle',
     tasks: 'Aufgaben', escalations: 'Eskalationen', sla: 'SLA-Übersicht',
     notifications: 'Benachrichtigungen', 'incident-reports': 'Incident-Berichte',
-    intelligence: 'Intelligence Center', 'risk-cases': 'Risk Cases', executive: 'Management Overview'
+    intelligence: 'Intelligence Center', 'risk-cases': 'Risk Cases', executive: 'Management Overview',
+    governance: 'Governance Center', 'compliance-controls': 'Controls & Nachweise',
+    'compliance-audits': 'Audits & Maßnahmen', 'compliance-policies': 'Compliance-Richtlinien'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -591,6 +596,9 @@
     soar: 'AUTOMATION', rules: 'AUTOMATION', playbooks: 'AUTOMATION',
     intelligence: 'INTELLIGENCE & RISK', 'risk-cases': 'INTELLIGENCE & RISK',
     executive: 'INTELLIGENCE & RISK',
+    governance: 'GOVERNANCE & COMPLIANCE', 'compliance-controls': 'GOVERNANCE & COMPLIANCE',
+    'compliance-audits': 'GOVERNANCE & COMPLIANCE',
+    'compliance-policies': 'GOVERNANCE & COMPLIANCE',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -1499,6 +1507,338 @@
         act === 'link' ? '/link' : '/status'), { method: 'POST', body: JSON.stringify(body) });
       toast(act === 'accept' ? 'Risikoakzeptanz genehmigt und auditiert' : 'Risk Case aktualisiert', 'ok');
       openRiskCase(id);
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  // Phase 12 – Governance, Compliance und Audit. Alle Ansichten zeigen echte
+  // SOC-Nachweise. Fehlende Belege bleiben ausdrücklich „unknown“; die UI
+  // behauptet keine Zertifizierung und keine Konformität.
+  const GOV_SOURCE_MODULES = ['roles', 'users', 'security_policies', 'settings', 'audit_log',
+    'data_sources', 'firewall_rules', 'assets', 'incidents', 'vulnerabilities',
+    'detection_rules', 'rule_executions', 'correlation_results', 'soar_executions'];
+  const GOV_CONTROL_STATES = ['implemented', 'partial', 'not_implemented', 'unknown', 'not_applicable'];
+  const GOV_FINDING_STATES = ['offen', 'in Analyse', 'in Bearbeitung', 'behoben', 'geschlossen', 'akzeptiert'];
+  const GOV_TASK_STATES = ['offen', 'in Bearbeitung', 'abgeschlossen', 'verworfen'];
+  const GOV_AUDIT_STATES = ['Neu', 'Laufend', 'Abgeschlossen', 'Abgebrochen'];
+
+  function govOptions(pairs) {
+    return (pairs || []).map(p => '<option value="' + esc(p[0]) + '">' + esc(p[1]) + '</option>').join('');
+  }
+
+  function govExportButtons() {
+    if (!can('reports.export')) return '';
+    return '<div class="row-actions">' + ['json', 'csv', 'pdf'].map(f =>
+      '<button class="btn small" data-gov-export="' + f + '">' + f.toUpperCase() + '</button>').join('') + '</div>';
+  }
+
+  async function handleGovAction(act, btn) {
+    const id = btn.dataset.id || '';
+    try {
+      if (act === 'evaluate') {
+        await api('/api/governance/controls/evaluate', { method: 'POST',
+          body: JSON.stringify({ framework_id: S.filters.control_framework || '' }) });
+        toast('Controls aus echten SOC-Daten bewertet', 'ok');
+      } else if (act === 'monitor') {
+        await api('/api/governance/monitoring/run', { method: 'POST',
+          body: JSON.stringify({ framework_id: S.filters.control_framework || '' }) });
+        toast('Compliance-Monitoring ausgeführt', 'ok');
+      } else if (act === 'crosswalks') {
+        const r = await api('/api/governance/crosswalks/refresh', { method: 'POST' });
+        toast(r.added ? r.added + ' neue Crosswalks erzeugt' : 'Crosswalks sind aktuell', 'ok');
+      } else if (act === 'calendar') {
+        const r = await api('/api/governance/calendar/refresh', { method: 'POST' });
+        toast(r.count + ' Fälligkeiten aus echten Datensätzen abgeleitet', 'ok');
+      } else if (act === 'evidence') {
+        const c = await api('/api/governance/controls?limit=200');
+        openModal(modalHead('Compliance-Nachweis hinzufügen', 'Verweis auf ein vorhandenes SOC-Objekt') +
+          '<div class="form-grid">' +
+          '<div><label>Control</label><select id="gov-ev-control">' + govOptions(c.items.map(x =>
+            [x.id, x.framework_id + ' · ' + x.code + ' ' + x.title])) + '</select></div>' +
+          '<div><label>Quellmodul</label><select id="gov-ev-module">' + govOptions(
+            GOV_SOURCE_MODULES.map(m => [m, m])) + '</select></div>' +
+          '<div><label>Referenz in der SOC-Datenbank</label><input id="gov-ev-ref" placeholder="z. B. soc_admin"></div>' +
+          '<div><label>Titel</label><input id="gov-ev-title" placeholder="Nachweis"></div></div>' +
+          '<div style="margin-top:8px"><label>Detail</label><textarea id="gov-ev-detail"></textarea></div>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="gov-create-evidence">Nachweis speichern</button></div>');
+        return;
+      } else if (act === 'new-audit') {
+        const f = await api('/api/governance/frameworks');
+        openModal(modalHead('Neues Compliance-Audit', 'Auditierung mit Status, Rahmenwerk und Fälligkeit') +
+          '<div class="form-grid">' +
+          '<div><label>Titel</label><input id="gov-audit-title" placeholder="PHASE12 / Audit"></div>' +
+          '<div><label>Framework</label><select id="gov-audit-fw">' + govOptions(
+            [['', 'Keines']].concat(f.items.map(x => [x.id, x.name + ' ' + x.version]))) + '</select></div>' +
+          '<div><label>Prüfer</label><input id="gov-audit-auditor" placeholder="Verantwortlich"></div>' +
+          '<div><label>Fällig</label><input id="gov-audit-due" placeholder="2027-01-01"></div></div>' +
+          '<div style="margin-top:8px"><label>Geltungsbereich</label><textarea id="gov-audit-scope"></textarea></div>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="gov-create-audit">Audit anlegen</button></div>');
+        return;
+      } else if (act === 'new-finding') {
+        const [a, c] = await Promise.all([api('/api/governance/audits'), api('/api/governance/controls?limit=200')]);
+        if (!a.items.length) { toast('Zuerst ein Audit anlegen', 'warn'); return; }
+        openModal(modalHead('Neues Finding', 'Feststellung aus einem realen Audit') +
+          '<div class="form-grid">' +
+          '<div><label>Audit</label><select id="gov-fnd-audit">' + govOptions(a.items.map(x =>
+            [x.id, x.audit_uid + ' · ' + x.title])) + '</select></div>' +
+          '<div><label>Control (optional)</label><select id="gov-fnd-control">' + govOptions(
+            [['', 'Keines']].concat(c.items.map(x => [x.id, x.framework_id + ' · ' + x.code]))) + '</select></div>' +
+          '<div><label>Titel</label><input id="gov-fnd-title" placeholder="Feststellung"></div>' +
+          '<div><label>Schwere</label><select id="gov-fnd-sev">' + govOptions(
+            ['critical', 'high', 'medium', 'low', 'info'].map(s => [s, s])) + '</select></div>' +
+          '<div><label>Owner</label><input id="gov-fnd-owner"></div>' +
+          '<div><label>Fällig</label><input id="gov-fnd-due" placeholder="2027-01-01"></div></div>' +
+          '<div style="margin-top:8px"><label>Beschreibung</label><textarea id="gov-fnd-desc"></textarea></div>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="gov-create-finding">Finding anlegen</button></div>');
+        return;
+      } else if (act === 'new-remediation') {
+        const f = await api('/api/governance/findings');
+        const open = f.items.filter(x => x.status !== 'geschlossen' && x.status !== 'akzeptiert');
+        if (!open.length) { toast('Kein offenes Finding für eine Maßnahme vorhanden', 'warn'); return; }
+        openModal(modalHead('Neue Maßnahme', 'Maßnahme mit Begründung und Fälligkeit') +
+          '<div class="form-grid">' +
+          '<div><label>Finding</label><select id="gov-rem-finding">' + govOptions(open.map(x =>
+            [x.id, x.finding_uid + ' · ' + x.title])) + '</select></div>' +
+          '<div><label>Titel</label><input id="gov-rem-title" placeholder="Maßnahme"></div>' +
+          '<div><label>Owner</label><input id="gov-rem-owner"></div>' +
+          '<div><label>Priorität</label><select id="gov-rem-prio">' + govOptions(
+            ['low', 'normal', 'high', 'critical'].map(p => [p, p])) + '</select></div>' +
+          '<div><label>Fällig</label><input id="gov-rem-due" placeholder="2027-01-01"></div></div>' +
+          '<div style="margin-top:8px"><label>Maßnahmenbeschreibung</label><textarea id="gov-rem-measures"></textarea></div>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="gov-create-remediation">Maßnahme anlegen</button></div>');
+        return;
+      } else if (act === 'new-policy') {
+        openModal(modalHead('Neue Compliance-Richtlinie', 'Entwurf – Freigabe erfolgt separat mit Begründung') +
+          '<div class="form-grid">' +
+          '<div><label>Titel</label><input id="gov-pol-title" placeholder="Richtlinie"></div>' +
+          '<div><label>Geltungsbereich</label><input id="gov-pol-scope"></div>' +
+          '<div><label>Version</label><input id="gov-pol-version" value="1.0"></div>' +
+          '<div><label>Owner</label><input id="gov-pol-owner"></div>' +
+          '<div><label>Review fällig</label><input id="gov-pol-due" placeholder="2027-01-01"></div></div>' +
+          '<div style="margin-top:8px"><label>Inhalt</label><textarea id="gov-pol-content"></textarea></div>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="gov-create-policy">Entwurf anlegen</button></div>');
+        return;
+      } else return;
+    } catch (e) { toast(e.message, 'err'); return; }
+    route();
+    refreshChrome();
+  }
+
+  VIEWS.governance = async function () {
+    const [dash, frameworks, controls, evidence, monitoring, crosswalks] = await Promise.all([
+      api('/api/governance/dashboard'), api('/api/governance/frameworks'),
+      api('/api/governance/controls?limit=50'), api('/api/governance/evidence?limit=50'),
+      api('/api/governance/monitoring?limit=50'), api('/api/governance/crosswalks')
+    ]);
+    const fwOptions = [['', 'Alle']].concat(frameworks.items.map(f => [f.id, f.name + ' ' + f.version]));
+    const manage = can('compliance.manage');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Governance Center</h1><div class="sub">' +
+      'Nachweisstatus aus echten SOC-Daten. Fehlende Nachweise bleiben unbekannt; dies ist keine ' +
+      'Compliance-Bestätigung und keine Zertifizierung.</div></div><div class="row-actions">' +
+      (manage ? '<button class="btn primary" data-gov-act="evaluate">Controls bewerten</button>' +
+        '<button class="btn" data-gov-act="monitor">Monitoring</button>' +
+        '<button class="btn" data-gov-act="crosswalks">Crosswalks</button>' : '') +
+      govExportButtons() + '</div></div>' +
+      '<div class="grid four">' +
+      card('Nachweis-Score', num(dash.score) + '/100', esc(dash.model_version), '--cyan') +
+      card('Frameworks', num(dash.frameworks.length), 'aktiv') +
+      card('Bewertete Controls', num(dash.assessed) + ' / ' + num(dash.total), 'aktiver Stand') +
+      card('Offene Findings', num(dash.open_findings), num(dash.open_remediations) + ' Maßnahmen offen', '--orange') + '</div>' +
+      panel('Hinweis zur Aussagekraft', '<p class="muted">' + esc(dash.statement) + '</p>' +
+        '<p class="muted">Bewertungen sind regelbasierte Nachweise aus lokalen Tabellen. Nicht vorhandene ' +
+        'Belege senken die Aussagekraft und werden nicht als Erfüllung gewertet.</p>') +
+      toolbar([{ key: 'control_framework', label: 'Framework', type: 'select', options: fwOptions }]) +
+      '<div class="grid two" style="margin-top:12px">' +
+      panel('Frameworks', table([{ t: 'Name', r: r => esc(r.name) },
+        { t: 'Version', r: r => esc(r.version || '–') }, { t: 'Scope', r: r => esc(r.scope || '–') },
+        { t: 'Controls', r: r => num(r.controls) }], frameworks.items, { empty: 'Keine Frameworks aktiv' })) +
+      panel('Statusverteilung', table([{ t: 'Status', r: r => statusBadge(r[0]) },
+        { t: 'Anzahl', r: r => num(r[1]) }], Object.entries(dash.counts || {}),
+        { empty: 'Noch keine Bewertung vorhanden' })) + '</div>' +
+      panel('Letzte Control-Bewertungen', table([
+        { t: 'Framework', r: r => esc(r.framework_id) }, { t: 'Code', r: r => esc(r.code) },
+        { t: 'Control', r: r => esc(r.title) },
+        { t: 'Status', r: r => statusBadge(r.assessment_status || 'unknown') },
+        { t: 'Score', r: r => num(r.score) }, { t: 'Belege', r: r => num(r.evidence_count) }
+      ], controls.items, { empty: 'Keine Control-Bewertungen vorhanden' })) +
+      '<div class="grid two" style="margin-top:12px">' +
+      panel('Compliance-Nachweise', (can('evidence.manage') ? '<div class="row-actions">' +
+        '<button class="btn small" data-gov-act="evidence">Nachweis hinzufügen</button></div>' : '') +
+        table([{ t: 'Control', r: r => esc(r.control_id) }, { t: 'Quelle', r: r => esc(r.source_module) },
+          { t: 'Referenz', r: r => esc(r.source_ref) }, { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Hash', r: r => esc((r.sha256 || '').slice(0, 12)) }], evidence.items,
+          { empty: 'Keine Nachweise erfasst' })) +
+      panel('Monitoring', table([{ t: 'Control', r: r => esc(r.control_id) },
+        { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Ergebnis', r: r => statusBadge(r.result) },
+        { t: 'Detail', r: r => esc(r.detail || '–') }], monitoring.items,
+        { empty: 'Keine Monitoring-Läufe vorhanden' })) + '</div>' +
+      panel('Control-Crosswalks', table([{ t: 'Quelle', r: r => esc(r.source_control) },
+        { t: 'Ziel', r: r => esc(r.target_control) }, { t: 'Relation', r: r => esc(r.relation) },
+        { t: 'Begründung', r: r => esc(r.rationale || '–') }], crosswalks.items,
+        { empty: 'Keine Crosswalks vorhanden' }));
+  };
+
+  VIEWS['compliance-controls'] = async function () {
+    const [fw, d, ev] = await Promise.all([
+      api('/api/governance/frameworks'),
+      api('/api/governance/controls?' + query(['control_framework', 'control_status']) + '&limit=200'),
+      api('/api/governance/evidence?limit=100')
+    ]);
+    const fwOptions = [['', 'Alle']].concat(fw.items.map(f => [f.id, f.name + ' ' + f.version]));
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Controls &amp; Nachweise</h1><div class="sub">' +
+      'Controls mehrerer Rahmenwerke mit gemeinsamem, automatisiertem Nachweis. Ein vorhandener ' +
+      'Control bedeutet nicht automatisch eine wirksame Umsetzung.</div></div>' +
+      (can('evidence.manage') ? '<button class="btn primary" data-gov-act="evidence">Nachweis hinzufügen</button>' : '') + '</div>' +
+      toolbar([{ key: 'control_framework', label: 'Framework', type: 'select', options: fwOptions },
+        { key: 'control_status', label: 'Status', type: 'select', options:
+          [['', 'Alle']].concat(GOV_CONTROL_STATES.map(s => [s, s])) }]) +
+      panel('Controls', table([
+        { t: 'Framework', r: r => esc(r.framework_id) }, { t: 'Code', r: r => esc(r.code) },
+        { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Status', r: r => statusBadge(r.assessment_status || 'unknown') },
+        { t: 'Score', r: r => num(r.score) }, { t: 'Belege', r: r => num(r.evidence_count) },
+        { t: 'Bewertet', ts: true, r: r => short(r.assessed_at) },
+        { t: 'Detail', r: r => '<button class="btn small" data-gov-control="' + esc(r.id) + '">Öffnen</button>' }
+      ], d.items, { empty: 'Keine Controls für diese Auswahl' })) +
+      panel('Nachweise', table([{ t: 'Control', r: r => esc(r.control_id) },
+        { t: 'Quelle', r: r => esc(r.source_module) }, { t: 'Referenz', r: r => esc(r.source_ref) },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Zeit', ts: true, r: r => short(r.ts) },
+        { t: 'Hash', r: r => esc((r.sha256 || '').slice(0, 12)) }], ev.items,
+        { empty: 'Keine Nachweise vorhanden' }));
+  };
+
+  VIEWS['compliance-audits'] = async function () {
+    const [audits, findings, remediations, calendar] = await Promise.all([
+      api('/api/governance/audits'), api('/api/governance/findings'),
+      api('/api/governance/remediation'), api('/api/governance/calendar')
+    ]);
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Audits &amp; Maßnahmen</h1><div class="sub">' +
+      'Audits, Feststellungen, Maßnahmen und Fälligkeiten aus der eigenen SOC-Datenbank. ' +
+      'Abschlüsse und Akzeptanzen benötigen eine Begründung und werden auditiert.</div></div><div class="row-actions">' +
+      (can('audit.manage') ? '<button class="btn primary" data-gov-act="new-audit">Neues Audit</button>' +
+        '<button class="btn" data-gov-act="new-finding">Finding</button>' : '') +
+      (can('remediation.manage') ? '<button class="btn" data-gov-act="new-remediation">Maßnahme</button>' : '') +
+      (can('compliance.manage') ? '<button class="btn" data-gov-act="calendar">Kalender aktualisieren</button>' : '') +
+      govExportButtons() + '</div></div>' +
+      '<div class="grid four">' +
+      card('Audits', num(audits.items.length), 'erfasst') +
+      card('Findings', num(findings.items.length), 'inklusive abgeschlossen') +
+      card('Maßnahmen', num(remediations.items.length), 'mit Fristen') +
+      card('Fälligkeiten', num(calendar.items.length), 'aus echten Datensätzen') + '</div>' +
+      panel('Audits', table([{ t: 'UID', r: r => esc(r.audit_uid) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Framework', r: r => esc(r.framework_id || '–') }, { t: 'Prüfer', r: r => esc(r.auditor || '–') },
+        { t: 'Status', r: r => statusBadge(r.status) }, { t: 'Fällig', ts: true, r: r => short(r.due_at) },
+        { t: 'Detail', r: r => '<button class="btn small" data-gov-audit="' + r.id + '">Öffnen</button>' }],
+        audits.items, { empty: 'Keine Audits erfasst' })) +
+      panel('Findings', table([{ t: 'UID', r: r => esc(r.finding_uid) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Schwere', r: r => sev(r.severity) }, { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Owner', r: r => esc(r.owner || '–') }, { t: 'Fällig', ts: true, r: r => short(r.due_at) },
+        { t: 'Status ändern', r: r => can('remediation.manage') ?
+          '<button class="btn small" data-gov-finding-status="' + r.id + '">Ändern</button>' : '–' }],
+        findings.items, { empty: 'Keine Findings erfasst' })) +
+      panel('Maßnahmen', table([{ t: 'UID', r: r => esc(r.task_uid) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Status', r: r => statusBadge(r.status) }, { t: 'Priorität', r: r => esc(r.priority) },
+        { t: 'Owner', r: r => esc(r.owner || '–') }, { t: 'Fällig', ts: true, r: r => short(r.due_at) },
+        { t: 'Status ändern', r: r => can('remediation.manage') ?
+          '<button class="btn small" data-gov-task-status="' + r.id + '">Ändern</button>' : '–' }],
+        remediations.items, { empty: 'Keine Maßnahmen erfasst' })) +
+      panel('Compliance-Kalender', table([{ t: 'Titel', r: r => esc(r.title) },
+        { t: 'Typ', r: r => esc(r.event_type) }, { t: 'Referenz', r: r => esc(r.ref_id) },
+        { t: 'Fällig', ts: true, r: r => short(r.due_at) }, { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Owner', r: r => esc(r.owner || '–') }], calendar.items,
+        { empty: 'Keine Fälligkeiten abgeleitet' }));
+  };
+
+  VIEWS['compliance-policies'] = async function () {
+    const d = await api('/api/governance/policies');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Compliance-Richtlinien</h1><div class="sub">' +
+      'Richtlinien bleiben bis zur ausdrücklichen, auditierten Freigabe ein Entwurf. ' +
+      'Aus security_policies abgeleitete Nachweise sind als solche gekennzeichnet.</div></div>' +
+      (can('compliance.manage') ? '<button class="btn primary" data-gov-act="new-policy">Neue Richtlinie</button>' : '') + '</div>' +
+      panel('Richtlinien', table([{ t: 'UID', r: r => esc(r.policy_uid) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Version', r: r => esc(r.version) }, { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Owner', r: r => esc(r.owner || '–') }, { t: 'Review', ts: true, r: r => short(r.review_due) },
+        { t: 'Genehmigt von', r: r => esc(r.approved_by || '–') },
+        { t: 'Detail', r: r => '<button class="btn small" data-gov-policy="' + r.id + '">Öffnen</button>' },
+        { t: 'Freigabe', r: r => can('compliance.approve') && r.status !== 'Genehmigt' ?
+          '<button class="btn small" data-gov-policy-approve="' + r.id + '">Freigeben</button>' : '–' }],
+        d.items, { empty: 'Keine Richtlinien vorhanden' }));
+  };
+
+  async function openGovControl(id) {
+    try {
+      const d = await api('/api/governance/controls/' + encodeURIComponent(id));
+      openModal(modalHead('Control ' + d.control.code, d.control.title) +
+        '<p class="muted">' + esc(d.control.description || 'Keine Beschreibung') + '</p>' +
+        '<div class="detail-grid">' + [['Framework', d.control.framework_id], ['Kategorie', d.control.category],
+          ['Owner', d.control.owner], ['Prüfintervall', d.control.frequency_days + ' Tage'],
+          ['Nachweis', d.control.check_key]].map(([k, v]) =>
+          '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' +
+        panel('Bewertungshistorie', table([{ t: 'Zeit', ts: true, r: r => short(r.ts) },
+          { t: 'Status', r: r => statusBadge(r.status) }, { t: 'Score', r: r => num(r.score) },
+          { t: 'Methode', r: r => esc(r.method) }, { t: 'Lücken', r: r => esc((r.gaps || []).join(', ') || '–') },
+          { t: 'Einschränkungen', r: r => esc((r.limitations || []).join(', ') || '–') }],
+          d.assessments, { empty: 'Keine Bewertungen vorhanden' })) +
+        panel('Nachweise', table([{ t: 'Zeit', ts: true, r: r => short(r.ts) },
+          { t: 'Quelle', r: r => esc(r.source_module) }, { t: 'Referenz', r: r => esc(r.source_ref) },
+          { t: 'Titel', r: r => esc(r.title) }], d.evidence, { empty: 'Keine Nachweise vorhanden' })));
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function openGovAudit(id) {
+    try {
+      const d = await api('/api/governance/audits/' + id);
+      openModal(modalHead('Audit ' + d.audit.audit_uid, d.audit.title) +
+        '<div class="detail-grid">' + [['Status', d.audit.status], ['Framework', d.audit.framework_id || '–'],
+          ['Prüfer', d.audit.auditor || '–'], ['Geltungsbereich', d.audit.scope || '–'],
+          ['Fällig', d.audit.due_at ? short(d.audit.due_at) : '–'],
+          ['Fazit', d.audit.conclusion || '–']].map(([k, v]) =>
+          '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' +
+        panel('Findings', table([{ t: 'UID', r: r => esc(r.finding_uid) },
+          { t: 'Titel', r: r => esc(r.title) }, { t: 'Schwere', r: r => sev(r.severity) },
+          { t: 'Status', r: r => statusBadge(r.status) },
+          { t: 'Begründung', r: r => esc(r.closure_reason || '–') }], d.findings,
+          { empty: 'Keine Findings in diesem Audit' })));
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function openGovPolicy(id) {
+    try {
+      const d = await api('/api/governance/policies');
+      const p = d.items.find(x => String(x.id) === String(id));
+      if (!p) return toast('Richtlinie nicht gefunden', 'err');
+      openModal(modalHead('Richtlinie ' + p.policy_uid, p.title) +
+        '<div class="detail-grid">' + [['Status', p.status], ['Version', p.version],
+          ['Owner', p.owner || '–'], ['Review', p.review_due ? short(p.review_due) : '–'],
+          ['Genehmigt von', p.approved_by || '–'], ['Quelle', p.source]].map(([k, v]) =>
+          '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' +
+        '<pre class="muted" style="white-space:pre-wrap">' + esc(p.content || 'Kein Inhalt') + '</pre>' +
+        (can('compliance.approve') && p.status !== 'Genehmigt' ? '<div class="row-actions">' +
+          '<button class="btn primary" data-gov-policy-approve="' + p.id + '">Mit Begründung freigeben</button></div>' : ''));
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function govStatusChange(kind, id) {
+    const finding = kind === 'finding';
+    const states = finding ? GOV_FINDING_STATES : GOV_TASK_STATES;
+    const status = prompt('Neuer Status:\n' + states.join(', '));
+    if (!status) return;
+    const reason = prompt('Begründung (bei Abschluss/Akzeptanz Pflicht):', '') || '';
+    try {
+      await api('/api/governance/' + (finding ? 'findings/' : 'remediation/') + id + '/status',
+        { method: 'POST', body: JSON.stringify({ status: status, reason: reason }) });
+      closeModal(); toast(finding ? 'Finding-Status auditiert' : 'Maßnahmenstatus auditiert', 'ok'); route();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function approveGovPolicy(id) {
+    const reason = prompt('Begründung der Richtlinienfreigabe:');
+    if (!reason) return;
+    const approver = prompt('Genehmiger:', (S.user || {}).username || '');
+    if (!approver) return;
+    try {
+      await api('/api/governance/policies/' + id + '/approve',
+        { method: 'POST', body: JSON.stringify({ reason: reason, approver: approver }) });
+      closeModal(); toast('Richtlinie genehmigt und auditiert', 'ok'); route();
     } catch (e) { toast(e.message, 'err'); }
   }
 
@@ -3634,6 +3974,38 @@
         toast('Endpoint-Status aktualisiert', 'ok');
         closeModal(); route();
         return;
+      } else if (act === 'gov-create-evidence') {
+        await api('/api/governance/evidence', { method: 'POST', body: JSON.stringify({
+          control_id: val('gov-ev-control'), source_module: val('gov-ev-module'),
+          source_ref: val('gov-ev-ref'), title: val('gov-ev-title'), detail: val('gov-ev-detail')
+        }) });
+        closeModal(); toast('Nachweis verknüpft und auditiert', 'ok'); route(); return;
+      } else if (act === 'gov-create-audit') {
+        await api('/api/governance/audits', { method: 'POST', body: JSON.stringify({
+          title: val('gov-audit-title'), framework_id: val('gov-audit-fw'),
+          auditor: val('gov-audit-auditor'), due_at: val('gov-audit-due'), scope: val('gov-audit-scope')
+        }) });
+        closeModal(); toast('Audit angelegt und auditiert', 'ok'); route(); return;
+      } else if (act === 'gov-create-finding') {
+        await api('/api/governance/findings', { method: 'POST', body: JSON.stringify({
+          audit_id: Number(val('gov-fnd-audit')), control_id: val('gov-fnd-control'),
+          title: val('gov-fnd-title'), severity: val('gov-fnd-sev'), owner: val('gov-fnd-owner'),
+          due_at: val('gov-fnd-due'), description: val('gov-fnd-desc')
+        }) });
+        closeModal(); toast('Finding erfasst und auditiert', 'ok'); route(); return;
+      } else if (act === 'gov-create-remediation') {
+        await api('/api/governance/remediation', { method: 'POST', body: JSON.stringify({
+          finding_id: Number(val('gov-rem-finding')), title: val('gov-rem-title'),
+          owner: val('gov-rem-owner'), priority: val('gov-rem-prio'),
+          due_at: val('gov-rem-due'), measures: val('gov-rem-measures')
+        }) });
+        closeModal(); toast('Maßnahme erfasst und auditiert', 'ok'); route(); return;
+      } else if (act === 'gov-create-policy') {
+        await api('/api/governance/policies', { method: 'POST', body: JSON.stringify({
+          title: val('gov-pol-title'), scope: val('gov-pol-scope'), version: val('gov-pol-version'),
+          owner: val('gov-pol-owner'), review_due: val('gov-pol-due'), content: val('gov-pol-content')
+        }) });
+        closeModal(); toast('Richtlinienentwurf angelegt', 'ok'); route(); return;
       } else if (act === 'rc-create') {
         await api('/api/intelligence/risk-cases', { method: 'POST', body: JSON.stringify({
           title: val('rc-title'), owner: val('rc-owner'), priority: val('rc-priority'),
@@ -3891,6 +4263,26 @@
         'soc-intelligence.' + f);
       return;
     }
+    const govAct = e.target.closest('[data-gov-act]');
+    if (govAct) { await handleGovAction(govAct.dataset.govAct, govAct); return; }
+    const govExport = e.target.closest('[data-gov-export]');
+    if (govExport) {
+      download('/api/governance/reports/export?format=' + encodeURIComponent(govExport.dataset.govExport) +
+        '&period_days=30', 'soc-governance.' + govExport.dataset.govExport);
+      return;
+    }
+    const govControl = e.target.closest('[data-gov-control]');
+    if (govControl) { await openGovControl(govControl.dataset.govControl); return; }
+    const govAudit = e.target.closest('[data-gov-audit]');
+    if (govAudit) { await openGovAudit(govAudit.dataset.govAudit); return; }
+    const govPolicy = e.target.closest('[data-gov-policy]');
+    if (govPolicy) { await openGovPolicy(govPolicy.dataset.govPolicy); return; }
+    const govPolicyApprove = e.target.closest('[data-gov-policy-approve]');
+    if (govPolicyApprove) { await approveGovPolicy(govPolicyApprove.dataset.govPolicyApprove); return; }
+    const govFindingStatus = e.target.closest('[data-gov-finding-status]');
+    if (govFindingStatus) { await govStatusChange('finding', govFindingStatus.dataset.govFindingStatus); return; }
+    const govTaskStatus = e.target.closest('[data-gov-task-status]');
+    if (govTaskStatus) { await govStatusChange('task', govTaskStatus.dataset.govTaskStatus); return; }
     const btn = e.target.closest('[data-act]');
     if (btn) { await doAction(btn); return; }
     const mb = e.target.closest('[data-mact]');
