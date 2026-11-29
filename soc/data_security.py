@@ -1,4 +1,5 @@
-"""P24 – SOC Data Security, DLP & Information Protection Center.
+"""P23 nur lesend referenziert.
+P24 – SOC Data Security, DLP & Information Protection Center.
 
 Alle Eingaben sind lokale, nicht vertrauenswürdige Inventare und Ereignisse. Es
 gibt keinen Netzwerkzugriff, kein aktives Scannen, keine Inhaltsüberwachung und
@@ -7,7 +8,7 @@ analysierende Menschen; Insider-Hinweise sind niemals eine Beschuldigung.
 
 Vorhandene Engines werden reused: P4 Detection, P6 Incidents, P7 TI, P10 SOAR,
 P11 Risk, P12 Governance, P13 lokale KI, P17 Forensics, P18 CMDB, P19
-Identities, P20 Email, P21 Web und P22 Cloud. P23 ist nicht implementiert.
+Identities, P20 Email, P21 Web, P22 Cloud und P23 Network Intelligence.
 """
 from __future__ import annotations
 

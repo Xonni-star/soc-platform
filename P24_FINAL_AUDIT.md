@@ -92,7 +92,7 @@ Minute; alle wurden behoben und durch erneute Testläufe bestätigt.
   Netzwerk-Zugangsdaten in dieser Installation.
 - Externe Korrelationen werden nur bei tatsächlichen lokalen Treffern in
   P7/P11/P12/P19/P4/P6 erzeugt; ohne Treffer bleibt die Verknüpfung leer.
-- P23 ist nicht implementiert und daher nicht verifizierbar.
+- P23 ist inzwischen als eigenes lokales Network-Intelligence-Modul implementiert; P24 referenziert P23 nur lesend, wo Daten vorhanden sind.
 
 ## 7. bekannte Einschränkungen
 

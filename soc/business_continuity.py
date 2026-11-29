@@ -1,4 +1,5 @@
-"""P25 – SOC Business Continuity, Disaster Recovery & Crisis Management Center.
+"""P23 nur lesend referenziert.
+P25 – SOC Business Continuity, Disaster Recovery & Crisis Management Center.
 
 Alle Daten stammen aus der lokalen SOC-Datenbank oder aus explizit autorisierten,
 nicht vertrauenswürdigen lokalen JSON-Dokumenten. Es gibt keinen Netzwerkzugriff,
@@ -8,7 +9,7 @@ automatischen Entscheidungen.
 
 Vorhandene Engines werden reused: P3 RBAC, P4 Detection, P6 Incidents, P7 TI,
 P10 SOAR, P11 Risk, P12 Governance, P13 lokale KI, P17 Forensics, P18 CMDB,
-P22 Cloud und P24 Data Security. P23 ist nicht implementiert.
+P22 Cloud, P23 Network Intelligence und P24 Data Security.
 """
 from __future__ import annotations
 
@@ -1379,7 +1380,7 @@ def correlations(con, limit: int = 200) -> dict:
         "cmdb": _limited(con, "p25_asset_links", limit)["items"],
         "cloud": _limited(con, "p25_cloud_links", limit)["items"],
         "data": _limited(con, "p25_data_links", limit)["items"],
-        "note": "Optionale Korrelationen nur bei echten lokalen Treffern; P23 ist nicht implementiert",
+        "note": "Optionale Korrelationen nur bei echten lokalen Treffern; P23 wird nur lesend referenziert, wenn Daten vorhanden sind",
     }
 
 

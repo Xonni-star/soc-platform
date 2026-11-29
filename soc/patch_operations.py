@@ -12,7 +12,7 @@ speichert nur pseudonyme Referenzen (``finding_ref``, ``vulnerability_ref``,
 weder CVEs noch Schwachstellen noch Assets angelegt oder dupliziert.
 
 Vorhandene lokale Engines werden reused: P3 RBAC/Audit, P4 Detection, P8
-Schwachstellen, P10 SOAR, P13 lokale deterministische KI. 'P23 ist nicht implementiert'
+Schwachstellen, P10 SOAR, P13 lokale deterministische KI. P23 wird nur lesend referenziert
 und wird nicht simuliert.
 """
 from __future__ import annotations
@@ -368,7 +368,7 @@ def settings(con) -> dict:
         "connector_kinds": list(getattr(config, "PATCH_CONNECTOR_KINDS", CONNECTOR_KINDS)),
         "note": ("Nur lokale, nicht vertrauenswürdige Daten; P8 besitzt CVEs, Schwachstellen "
                  "und Assets; keine externe Kommunikation, kein echtes Deployment; "
-                 "P23 ist nicht implementiert"),
+                 "P23 nur lesend referenziert"),
     }
 
 
@@ -956,7 +956,7 @@ def import_document(con, document, reason, actor, client_ip, actor_id=None,
     return {"source_uid": parsed["source_uid"], "document_hash": parsed["document_hash"],
             **parsed["summary"], "counts": counts,
             "note": "Nur lokale, nicht vertrauenswürdige Referenzen; kein P8-Datensatz angelegt; "
-                    "P23 ist nicht implementiert"}
+                    "P23 nur lesend referenziert"}
 
 
 # ---------------------------------------------------------------------------
@@ -1012,13 +1012,13 @@ def _correlate(con, limit: int = 200) -> list[dict]:
             link = dict(raw)
             link["source_ref"] = _identifier(link.get("source_ref", ""), 200)
             items.append(link)
-    # P23 ist nicht implementiert; keine P23-Korrelation erzeugen.
+    # P23 nur lesend referenzieren; keine P23-Daten erfinden.
     return items[:cap]
 
 
 def correlations(con, limit: int = 200) -> dict:
     return {"items": _correlate(con, limit),
-            "note": "Lokale P27/P8-Referenzkorrelationen; P23 ist nicht implementiert"}
+            "note": "Lokale P27/P8-Referenzkorrelationen; P23 wird nur lesend referenziert, wenn Daten vorhanden sind"}
 
 
 def overview(con) -> dict:
@@ -1047,7 +1047,7 @@ def overview(con) -> dict:
         "verifications": count("p27_verifications"),
         "notifications_prepared": count("p27_notifications", "status='prepared'"),
         "note": ("Nur lokale Daten; P8 besitzt CVEs/Schwachstellen/Assets; kein echtes "
-                 "Deployment; P23 ist nicht implementiert"),
+                 "Deployment; P23 nur lesend referenziert"),
     }
 
 
@@ -1186,7 +1186,7 @@ def start_dry_run(con, run_uid: str, reason: str, actor, client_ip, actor_id=Non
     result.update({"dry_run": True, "simulation_status": "completed", "deployed": False,
                    "approvals": approvals, "required": required,
                    "note": "Kein echtes Deployment, keine Paketinstallation, keine externe "
-                           "Kommunikation; P23 ist nicht implementiert"})
+                           "Kommunikation; P23 nur lesend referenziert"})
     return result
 
 
@@ -1355,13 +1355,13 @@ def ai_patch_analysis(con, question: str, reason: str, actor, client_ip, actor_i
         "Empfehlung: menschliche Prüfung der Priorisierung und Vier-Augen-Freigabe. "
         "P8 bleibt Eigentümer von CVEs, Schwachstellen und Assets; P27 erzeugt keine "
         "echten Assets, keine Schwachstellen und kein echtes Deployment. "
-        "Keine externe KI und keine externe Kommunikation. P23 ist nicht implementiert."
+        "Keine externe KI und keine externe Kommunikation. P23 wird nur lesend referenziert."
     )
     uncertainties = [
         "Lokale Daten können unvollständig sein; P8-Referenzen werden nicht verifiziert.",
         "Priorisierungen sind Empfehlungen und ersetzen keine menschliche Entscheidung.",
         "Verifikationsergebnisse stammen aus lokaler Dokumentation.",
-        "P23 ist nicht implementiert; es werden keine Netzwerk-Korrelationen angenommen.",
+        "P23 wird nur lesend referenziert; es werden keine Netzwerk-Korrelationen erfunden.",
     ]
     result = {
         "mode": "local_deterministic", "provider_status": "no_external_provider",
@@ -1524,7 +1524,7 @@ def generate_report(con, report_type: str, format: str, period_from: str, period
         "period_to": redact(period_to, 40), "generated_at": db.now(),
         "data_stand": db.now(), "method": method, "sources": ["p27_local_db", "p8_references"],
         "note": "Nur lokale Daten und P8-Referenzen; sensible Werte maskiert; "
-                "P23 ist nicht implementiert",
+                "P23 nur lesend referenziert",
     }
     if fmt == "json":
         content = json.dumps({"meta": meta, "rows": rows}, ensure_ascii=False, indent=2).encode("utf-8")

@@ -6396,6 +6396,383 @@ CREATE INDEX IF NOT EXISTS idx_ai_analyses_created ON p30_ai_analyses(created_at
 """
 
 
+SCHEMA_P23 = r"""
+CREATE TABLE IF NOT EXISTS p23_settings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  setting_uid TEXT NOT NULL UNIQUE,
+  key TEXT NOT NULL UNIQUE,
+  value_text TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_settings_created ON p23_settings(created_at);
+CREATE TABLE IF NOT EXISTS p23_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  audit_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'recorded',
+  action TEXT NOT NULL DEFAULT '',
+  entity TEXT NOT NULL DEFAULT '',
+  entity_id TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  source_ref TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_audit_created ON p23_audit(created_at);
+CREATE TABLE IF NOT EXISTS p23_assets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  hostname TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  mac TEXT NOT NULL DEFAULT '',
+  subnet_uid TEXT NOT NULL DEFAULT '',
+  vlan_uid TEXT NOT NULL DEFAULT '',
+  location_uid TEXT NOT NULL DEFAULT '',
+  device_type TEXT NOT NULL DEFAULT '',
+  os TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'medium',
+  tags TEXT NOT NULL DEFAULT '[]',
+  details TEXT NOT NULL DEFAULT '{}',
+  source_module TEXT NOT NULL DEFAULT 'P23',
+  source_ref TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_assets_created ON p23_assets(created_at);
+CREATE INDEX IF NOT EXISTS idx_p23_assets_ip ON p23_assets(ip);
+CREATE TABLE IF NOT EXISTS p23_interfaces (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  interface_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  asset_uid TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  mac TEXT NOT NULL DEFAULT '',
+  speed TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  source_ref TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_interfaces_created ON p23_interfaces(created_at);
+CREATE TABLE IF NOT EXISTS p23_subnets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  subnet_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  cidr TEXT NOT NULL DEFAULT '',
+  gateway TEXT NOT NULL DEFAULT '',
+  vlan_uid TEXT NOT NULL DEFAULT '',
+  location_uid TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'medium',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_subnets_created ON p23_subnets(created_at);
+CREATE TABLE IF NOT EXISTS p23_vlans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  vlan_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  vlan_id TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  segment_type TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'medium',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_vlans_created ON p23_vlans(created_at);
+CREATE TABLE IF NOT EXISTS p23_locations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  location_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  site TEXT NOT NULL DEFAULT '',
+  building TEXT NOT NULL DEFAULT '',
+  room TEXT NOT NULL DEFAULT '',
+  region TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'medium',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_locations_created ON p23_locations(created_at);
+CREATE TABLE IF NOT EXISTS p23_topology_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  src_asset_uid TEXT NOT NULL DEFAULT '',
+  dst_asset_uid TEXT NOT NULL DEFAULT '',
+  src_ip TEXT NOT NULL DEFAULT '',
+  dst_ip TEXT NOT NULL DEFAULT '',
+  link_type TEXT NOT NULL DEFAULT '',
+  protocol TEXT NOT NULL DEFAULT '',
+  port TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_topology_links_created ON p23_topology_links(created_at);
+CREATE TABLE IF NOT EXISTS p23_traffic_flows (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  flow_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'observed',
+  src_ip TEXT NOT NULL DEFAULT '',
+  dst_ip TEXT NOT NULL DEFAULT '',
+  src_port TEXT NOT NULL DEFAULT '',
+  dst_port TEXT NOT NULL DEFAULT '',
+  protocol TEXT NOT NULL DEFAULT '',
+  bytes INTEGER NOT NULL DEFAULT 0,
+  packets INTEGER NOT NULL DEFAULT 0,
+  action TEXT NOT NULL DEFAULT '',
+  observed_at TEXT NOT NULL DEFAULT '',
+  sensor TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_traffic_flows_created ON p23_traffic_flows(created_at);
+CREATE INDEX IF NOT EXISTS idx_p23_traffic_flows_src ON p23_traffic_flows(src_ip);
+CREATE TABLE IF NOT EXISTS p23_dns_observations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dns_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'observed',
+  src_ip TEXT NOT NULL DEFAULT '',
+  query TEXT NOT NULL DEFAULT '',
+  query_type TEXT NOT NULL DEFAULT '',
+  response_code TEXT NOT NULL DEFAULT '',
+  entropy REAL,
+  domain_age_days INTEGER,
+  observed_at TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_dns_observations_created ON p23_dns_observations(created_at);
+CREATE TABLE IF NOT EXISTS p23_http_observations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  http_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'observed',
+  src_ip TEXT NOT NULL DEFAULT '',
+  dst_ip TEXT NOT NULL DEFAULT '',
+  host TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT '',
+  status_code TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  bytes INTEGER NOT NULL DEFAULT 0,
+  observed_at TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_http_observations_created ON p23_http_observations(created_at);
+CREATE TABLE IF NOT EXISTS p23_firewalls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  firewall_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  name TEXT NOT NULL DEFAULT '',
+  vendor TEXT NOT NULL DEFAULT '',
+  management_ip TEXT NOT NULL DEFAULT '',
+  location_uid TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'high',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_firewalls_created ON p23_firewalls(created_at);
+CREATE TABLE IF NOT EXISTS p23_firewall_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  firewall_uid TEXT NOT NULL DEFAULT '',
+  direction TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL DEFAULT '',
+  src TEXT NOT NULL DEFAULT '',
+  dst TEXT NOT NULL DEFAULT '',
+  port TEXT NOT NULL DEFAULT '',
+  protocol TEXT NOT NULL DEFAULT '',
+  comment TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_firewall_rules_created ON p23_firewall_rules(created_at);
+CREATE TABLE IF NOT EXISTS p23_firewall_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  change_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'recorded',
+  firewall_uid TEXT NOT NULL DEFAULT '',
+  rule_uid TEXT NOT NULL DEFAULT '',
+  change_type TEXT NOT NULL DEFAULT '',
+  old_values TEXT NOT NULL DEFAULT '{}',
+  new_values TEXT NOT NULL DEFAULT '{}',
+  approved_by TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_firewall_changes_created ON p23_firewall_changes(created_at);
+CREATE TABLE IF NOT EXISTS p23_firewall_conflicts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  conflict_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  firewall_uid TEXT NOT NULL DEFAULT '',
+  rule_a_uid TEXT NOT NULL DEFAULT '',
+  rule_b_uid TEXT NOT NULL DEFAULT '',
+  conflict_type TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_firewall_conflicts_created ON p23_firewall_conflicts(created_at);
+CREATE TABLE IF NOT EXISTS p23_detections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  detection_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  detection_type TEXT NOT NULL DEFAULT '',
+  fingerprint TEXT NOT NULL DEFAULT '',
+  source_module TEXT NOT NULL DEFAULT '',
+  source_ref TEXT NOT NULL DEFAULT '',
+  confidence TEXT NOT NULL DEFAULT 'medium',
+  value REAL,
+  value_kind TEXT NOT NULL DEFAULT 'measured',
+  data_available INTEGER NOT NULL DEFAULT 1,
+  data_quality TEXT NOT NULL DEFAULT 'medium',
+  evidence TEXT NOT NULL DEFAULT '{}',
+  indicators TEXT NOT NULL DEFAULT '[]',
+  affected_assets TEXT NOT NULL DEFAULT '[]',
+  limitations TEXT NOT NULL DEFAULT '[]',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_detections_created ON p23_detections(created_at);
+CREATE INDEX IF NOT EXISTS idx_p23_detections_fp ON p23_detections(fingerprint);
+CREATE TABLE IF NOT EXISTS p23_cases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  owner TEXT NOT NULL DEFAULT '',
+  detection_uids TEXT NOT NULL DEFAULT '[]',
+  linked_alert_uid TEXT NOT NULL DEFAULT '',
+  linked_incident_uid TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_cases_created ON p23_cases(created_at);
+CREATE TABLE IF NOT EXISTS p23_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'generated',
+  report_type TEXT NOT NULL DEFAULT '',
+  format TEXT NOT NULL DEFAULT 'json',
+  period_from TEXT NOT NULL DEFAULT '',
+  period_to TEXT NOT NULL DEFAULT '',
+  data_stand TEXT NOT NULL DEFAULT '',
+  rows INTEGER NOT NULL DEFAULT 0,
+  bytes INTEGER NOT NULL DEFAULT 0,
+  method TEXT NOT NULL DEFAULT '',
+  sources TEXT NOT NULL DEFAULT '[]',
+  limitations TEXT NOT NULL DEFAULT '[]',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_reports_created ON p23_reports(created_at);
+CREATE TABLE IF NOT EXISTS p23_export_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  export_uid TEXT NOT NULL UNIQUE,
+  report_uid TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'documented',
+  format TEXT NOT NULL DEFAULT '',
+  rows INTEGER NOT NULL DEFAULT 0,
+  bytes INTEGER NOT NULL DEFAULT 0,
+  client_ip TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_export_audit_created ON p23_export_audit(created_at);
+CREATE TABLE IF NOT EXISTS p23_connectors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  connector_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  kind TEXT NOT NULL DEFAULT '',
+  provider TEXT NOT NULL DEFAULT '',
+  account_ref TEXT NOT NULL DEFAULT '',
+  auth_mode TEXT NOT NULL DEFAULT '',
+  endpoint_hint TEXT NOT NULL DEFAULT '',
+  verified INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  network_calls INTEGER NOT NULL DEFAULT 0,
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_connectors_created ON p23_connectors(created_at);
+CREATE TABLE IF NOT EXISTS p23_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  approval_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  action_uid TEXT NOT NULL DEFAULT '',
+  requested_action TEXT NOT NULL DEFAULT '',
+  target_ref TEXT NOT NULL DEFAULT '',
+  approver TEXT NOT NULL DEFAULT '',
+  approvals INTEGER NOT NULL DEFAULT 0,
+  required INTEGER NOT NULL DEFAULT 2,
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_approvals_created ON p23_approvals(created_at);
+"""
+
 SCHEMA29 = r"""
 CREATE TABLE IF NOT EXISTS p31_settings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -7705,6 +8082,7 @@ def init_db():
         con.executescript(SCHEMA28)
         con.executescript(SCHEMA29)
         con.executescript(SCHEMA_P28)
+        con.executescript(SCHEMA_P23)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -7834,6 +8212,7 @@ def init_db():
         _seed_secmetrics(con)
         _seed_gtintel(con)
         _seed_archsec(con)
+        _seed_netintel(con)
 
 
 def _seed_business_continuity(con):
@@ -8937,3 +9316,24 @@ def _seed_archsec(con):
              json.dumps(["Keine lokalen Messwerte; keine externen Quellen"], ensure_ascii=False),
              json.dumps({"definition": title, "unit": "score"}, ensure_ascii=False),
              metric_uid, ts, ts))
+def _seed_netintel(con):
+    """P23-Defaults: lokale Settings, Quellstatus, keine externen Feeds/Scans."""
+    ts = now()
+    settings = (
+        ("netintel.spec.max_bytes", str(config.NETINTEL_MAX_DOC_BYTES)),
+        ("netintel.max_items", str(config.NETINTEL_MAX_ITEMS)),
+        ("netintel.report.max_rows", str(config.NETINTEL_MAX_REPORT_ROWS)),
+        ("netintel.inline.max_chars", str(config.NETINTEL_MAX_INLINE_CHARS)),
+        ("netintel.scan.window_minutes", str(config.NETINTEL_SCAN_WINDOW_MINUTES)),
+        ("netintel.bruteforce.threshold", str(config.NETINTEL_BRUTEFORCE_THRESHOLD)),
+        ("netintel.dns.tunnel.entropy", str(config.NETINTEL_DNS_TUNNEL_ENTROPY)),
+        ("netintel.dataflow.bytes_threshold", str(config.NETINTEL_DATAFLOW_BYTES_THRESHOLD)),
+        ("netintel.lateral.threshold", str(config.NETINTEL_LATERAL_THRESHOLD)),
+        ("netintel.approval.required", str(config.NETINTEL_REQUIRED_APPROVALS)),
+    )
+    for key, value in settings:
+        con.execute(
+            "INSERT OR IGNORE INTO p23_settings(setting_uid,key,value_text,created_by,created_at,updated_at) "
+            "VALUES(?,?,?,'system',?,?)",
+            ("NETINTEL-SET-" + key.upper().replace('.', '-'), key, str(value), ts, ts)
+        )

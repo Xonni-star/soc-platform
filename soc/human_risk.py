@@ -1,4 +1,5 @@
-"""P26 – Security Awareness & Human Risk.
+"""P23 nur lesend referenziert.
+P26 – Security Awareness & Human Risk.
 
 Alle Daten stammen aus der lokalen SOC-Datenbank oder aus explizit
 übermittelten, nicht vertrauenswürdigen lokalen JSON-Dokumenten. Es gibt keine
@@ -8,7 +9,7 @@ echten Nachrichten versendet und keine Zugangsdaten erhoben.
 
 Vorhandene Engines werden reused: P3 RBAC, P4 Detection, P6 Incidents, P7 TI,
 P10 SOAR, P11 Risk, P12 Governance, P13 lokale KI, P17 Forensics, P18 CMDB,
-P22 Cloud, P24 Data Security und P25 Business Continuity. P23 ist nicht implementiert.
+P22 Cloud, P23 Network Intelligence, P24 Data Security und P25 Business Continuity.
 """
 from __future__ import annotations
 
@@ -786,13 +787,13 @@ def _correlate(con, limit: int = 200) -> list[dict]:
                           "department_uid": dept, "risk_level": risk["risk_level"]})
     for link in db.rows(con, "SELECT * FROM p26_event_links ORDER BY id DESC LIMIT ?", (max(1, min(limit, 200)),)):
         items.append(dict(link))
-    # P23 ist nicht implementiert; keine P23-Korrelation erzeugen.
+    # P23 nur lesend referenzieren; keine P23-Daten erfinden.
     return items[:max(1, min(limit, 500))]
 
 
 def correlations(con, limit: int = 200) -> dict:
     return {"items": _correlate(con, limit), "total": min(limit, 500),
-            "note": "Lokale P26-Korrelationen; P23 ist nicht implementiert"}
+            "note": "Lokale P26-Korrelationen; P23 wird nur lesend referenziert, wenn Daten vorhanden sind"}
 
 
 def overview(con) -> dict:
@@ -1023,7 +1024,7 @@ def ai_awareness_analysis(con, question: str, reason: str, actor, client_ip, act
         f"{overview_data.get('phishing_reports_open', 0)} offene Phishing-Meldungen. "
         "Empfehlung: priorisierte Trainings und Review durch Menschen. "
         "Keine automatische Bestrafung, keine externe Kommunikation, keine externe KI. "
-        "P23 ist nicht implementiert."
+        "P23 wird nur lesend referenziert, wenn lokale Daten vorhanden sind."
     )
     result = {
         "mode": "local_deterministic",

@@ -567,7 +567,7 @@ def overview(con) -> dict:
         "data_points": _count(con, "p30_data_points"),
         "metric_alerts": _count(con, "p30_metric_alerts"),
         "cost_entries": _count(con, "p30_cost_entries"),
-        "note": "P30 aggregiert nur lokal vorhandene Daten. P23/P28/P29 sind nicht implementiert.",
+        "note": "P30 aggregiert nur lokal vorhandene Daten. P28/P29 sind nicht implementiert; P23 wird lesend referenziert, falls vorhanden.",
     }
 
 
@@ -691,8 +691,10 @@ def detections(con) -> dict:
         _metric("unreviewed_detections", (_count(con, "alerts", "is_demo=0") or 0) - (reviewed or 0)
                 if reviewed is not None and _count(con, "alerts", "is_demo=0") is not None else None,
                 "P15", "quality_detection_reviews", "alert_id", "7d"),
-        _metric("p23_correlation", None, "P23", "unavailable", "nicht implementiert", "current",
-                limitations=["P23 Network Intelligence ist nicht implementiert"]),
+        _metric("p23_correlation",
+                _count(con, "p23_detections") if _table_exists(con, "p23_detections") else None,
+                "P23", "p23_detections", "detection_uid", "current",
+                limitations=[] if _table_exists(con, "p23_detections") else ["P23-Tabelle nicht verfügbar"]),
     ]
     return _bundle("Detection Coverage", items)
 
@@ -817,8 +819,10 @@ def threat_intel(con) -> dict:
         _metric("correlation_hits", _count(con, "intelligence_correlations"), "P11",
                 "intelligence_correlations", "confidence", "1d"),
         _metric("actor_references", _count(con, "threat_actors"), "P7", "threat_actors", "id", "current"),
-        _metric("p23_correlation", None, "P23", "unavailable", "nicht implementiert", "current",
-                limitations=["P23 Network Intelligence ist nicht implementiert"]),
+        _metric("p23_correlation",
+                _count(con, "p23_detections") if _table_exists(con, "p23_detections") else None,
+                "P23", "p23_detections", "detection_uid", "current",
+                limitations=[] if _table_exists(con, "p23_detections") else ["P23-Tabelle nicht verfügbar"]),
     ]
     return _bundle("Threat Intelligence Performance", items)
 
@@ -1125,7 +1129,7 @@ def recalculate(con, reason: str, actor, client_ip, actor_id=None) -> dict:
         "details": json.dumps(summaries, ensure_ascii=False, sort_keys=True),
         "sources": json.dumps([{"module": "P30", "table": "p30_data_points",
                                 "fields": "value,value_kind,data_quality"}]),
-        "limitations": json.dumps(["Nur lokale Daten; P23/P28/P29 nicht implementiert"],
+        "limitations": json.dumps(["Nur lokale Daten; P28/P29 nicht implementiert; P23 lesend referenziert"],
                                   ensure_ascii=False),
         "reason": redact(reason, 500), "created_by": str(actor)[:120],
         "created_at": db.now(), "updated_at": db.now(),
@@ -1276,7 +1280,7 @@ def ai_analysis(con, question: str, reason: str, actor, client_ip, actor_id=None
         f"{data['vulnerabilities_open']} offene Schwachstellen. "
         f"MTTR: {mttr if mttr is not None else 'missing'} Minuten. "
         "Empfehlung: menschliche Prüfung vor Veröffentlichung; P8/P11/P12 bleiben Owner ihrer "
-        "Fachbewertungen. P23, P28 und P29 sind nicht implementiert; Kosten sind nur dokumentiert, "
+        "Fachbewertungen. P28 und P29 sind nicht implementiert; P23 wird lesend referenziert; Kosten sind nur dokumentiert, "
         "wenn lokale Buchungen vorliegen."
     )
     citations = [
@@ -1488,7 +1492,7 @@ def generate_report(con, report_type: str, format: str, period_from: str, period
         "report_type": report_type, "period_from": redact(period_from, 40),
         "period_to": redact(period_to, 40), "generated_at": db.now(), "data_stand": db.now(),
         "method": method, "sources": ["p30_local_db", "read_only_local_soc_tables"],
-        "note": "Nur lokale Daten; fehlende Werte sind missing; P23/P28/P29 nicht implementiert.",
+        "note": "Nur lokale Daten; fehlende Werte sind missing; P28/P29 nicht implementiert.",
     }
     if fmt == "json":
         content = json.dumps({"meta": meta, "rows": rows}, ensure_ascii=False, indent=2).encode("utf-8")

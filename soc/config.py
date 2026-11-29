@@ -311,6 +311,26 @@ ARCHSEC_MAX_INLINE_CHARS = int(os.getenv("SOC_ARCHSEC_INLINE_CHARS", "512"))
 ARCHSEC_TREND_WINDOW_DAYS = int(os.getenv("SOC_ARCHSEC_TREND_WINDOW_DAYS", "30"))
 ARCHSEC_CONNECTOR_KINDS = ("source", "reference", "document", "review", "evidence",
                            "notification", "executive")
+# Phase 23: Network Intelligence & Network Security Operations. Lokale,
+# deterministische Auswertung. Keine externen Scans/Feeds, keine automatische
+# Firewall-Änderung, keine externe KI, keine externen Benachrichtigungen.
+NETINTEL_EXTERNAL_SCAN_ENABLED = False
+NETINTEL_EXTERNAL_FEED_ENABLED = False
+NETINTEL_EXTERNAL_AI_ENABLED = False
+NETINTEL_AUTO_FIREWALL_APPLY_ENABLED = False
+NETINTEL_EXTERNAL_NOTIFICATIONS_ENABLED = False
+NETINTEL_AUTO_RESPONSE_ENABLED = False
+NETINTEL_REQUIRED_APPROVALS = 2
+NETINTEL_MAX_DOC_BYTES = int(os.getenv("SOC_NETINTEL_MAX_DOC_BYTES", "524288"))
+NETINTEL_MAX_ITEMS = int(os.getenv("SOC_NETINTEL_MAX_ITEMS", "500"))
+NETINTEL_MAX_REPORT_ROWS = int(os.getenv("SOC_NETINTEL_REPORT_MAX_ROWS", "5000"))
+NETINTEL_MAX_INLINE_CHARS = int(os.getenv("SOC_NETINTEL_INLINE_CHARS", "512"))
+NETINTEL_SCAN_WINDOW_MINUTES = int(os.getenv("SOC_NETINTEL_SCAN_WINDOW_MINUTES", "10"))
+NETINTEL_BRUTEFORCE_THRESHOLD = int(os.getenv("SOC_NETINTEL_BRUTEFORCE_THRESHOLD", "5"))
+NETINTEL_DNS_TUNNEL_ENTROPY = float(os.getenv("SOC_NETINTEL_DNS_TUNNEL_ENTROPY", "3.5"))
+NETINTEL_DATAFLOW_BYTES_THRESHOLD = int(os.getenv("SOC_NETINTEL_DATAFLOW_BYTES_THRESHOLD", "1000000"))
+NETINTEL_LATERAL_THRESHOLD = int(os.getenv("SOC_NETINTEL_LATERAL_THRESHOLD", "8"))
+NETINTEL_CONNECTOR_KINDS = ("nms", "firewall", "dns", "proxy", "netflow", "siem", "ticket")
 
 
 def _load_or_create(path: Path, factory) -> str:
