@@ -506,7 +506,7 @@ def test_service_has_no_network_or_execution_paths():
                       "eval(", "exec("):
         assert forbidden not in source, forbidden
     for marker in ("detection.evaluate_event(", "soar.evaluate(", "ai.check_injection(",
-                   "reportlab.pdfgen", "P23 ist nicht implementiert"):
+                   "reportlab.pdfgen", "P23 nur lesend referenziert"):
         assert marker in source, marker
 
 
@@ -671,7 +671,7 @@ def test_import_redaction_and_local_engines(client, admin_headers, aw_imported):
         assert db.one(con, "SELECT COUNT(*) n FROM rule_executions "
                            "WHERE rule_id='p26-human-risk-high'")["n"] >= 1
     correlations = client.get(BASE + "/correlations", headers=admin_headers).json()
-    assert "P23 ist nicht implementiert" in json.dumps(correlations, ensure_ascii=False)
+    assert "P23" in json.dumps(correlations, ensure_ascii=False) and "lesend referenziert" in json.dumps(correlations, ensure_ascii=False)
     report = client.post(BASE + "/reports/generate", headers=admin_headers, json={
         "report_type": "human_risk", "format": "json", "reason": _reason(marker)})
     assert report.status_code in (200, 201), report.text

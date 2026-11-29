@@ -115,3 +115,18 @@ def apply_rule(rule_id: int, request: Request, user: dict = Depends(security.req
                  "Freigabe erteilt – Umsetzung erfolgt außerhalb der Plattform", user["user_id"], ip, "warning")
     return {"ok": True, "applied": True,
             "message": "Freigabe protokolliert; die SOC-Plattform verändert keine externe Firewall."}
+
+
+@router.get("/p23/overview")
+def p23_overview(user: dict = Depends(security.require("network.read"))):
+    """Read-only P23 reference for the legacy network view; additive compatibility endpoint."""
+    try:
+        from .. import netintel
+    except Exception:
+        return {"available": False, "note": "P23-Modul nicht verfügbar"}
+    with db.session() as con:
+        try:
+            overview = netintel.overview(con)
+        except Exception as exc:
+            return {"available": False, "note": f"P23-Überblick nicht verfügbar: {exc}"}
+    return {"available": True, "overview": overview}

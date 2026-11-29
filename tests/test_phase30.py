@@ -271,8 +271,11 @@ def test_missing_data_never_positive_and_unavailable_modules(client, admin_heade
     assert cost["data_available"] == 0
     detections = client.get(BASE + "/detections", headers=admin_headers).json()
     p23 = _metric(detections, "p23_correlation")
-    assert p23["value"] is None and p23["sources"][0]["module"] == "P23"
-    assert "nicht implementiert" in " ".join(p23["limitations"])
+    assert p23["sources"][0]["module"] == "P23"
+    # P23 ist ab dieser Phase implementiert; Wert kann 0/missing je nach Datenstand sein,
+    # muss aber explizit als P23-Referenz ausgewiesen werden.
+    assert p23["value_kind"] in {"measured", "missing"}
+    assert "nicht implementiert" not in " ".join(p23.get("limitations") or [])
     risks = client.get(BASE + "/risks", headers=admin_headers).json()
     for uid, module in (("architecture_context", "P28"), ("supply_chain_context", "P29")):
         item = _metric(risks, uid)

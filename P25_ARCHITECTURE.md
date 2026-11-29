@@ -54,7 +54,7 @@ lokales, nicht vertrauenswürdiges JSON (oder vorhandene SOC-Datensätze)
 P25 nutzt P3 RBAC, P4 Detection, P6 Incidents, P7 TI, P10 SOAR, P11 Risk,
 P12 Governance, P13 AI-Guardrails, P14 Lagebild, P17 Forensics, P18 CMDB,
 P22 Cloud und P24 Data Security. Es werden keine zweiten Engines eingeführt.
-P23 ist nicht implementiert und wird nicht simuliert.
+P23 ist implementiert und wird nur lesend/optional referenziert; P25 simuliert keine P23-Daten.
 
 ## Integrationsstatus
 

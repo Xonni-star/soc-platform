@@ -15015,7 +15015,7 @@
     'und eigene Remediation-/Patch-Artefakte. Alle Deployments sind lokale Dry-Runs ' +
     'mit Vier-Augen-Freigabe: zwei verschiedene Freigaber, der Antragsteller ist ' +
     'ausgeschlossen. Keine echten Tickets, keine echten Benachrichtigungen, ' +
-    'keine externe KI und kein P23-Modul – P23 ist nicht implementiert.';
+    'keine externe KI; P23 wird nur lesend referenziert, wenn lokale Daten vorhanden sind.';
 
   // p27Api() ergänzt api() um die P27-spezifische Fehlerausgabe. Strikte
   // Pydantic-Modelle erlauben keine unbekannten Felder: Entity-Anlagen nutzen
@@ -16004,7 +16004,7 @@
           'Keine Exporte') + '</div>' +
         p27ListPanel('Lessons Learned', lessons, ['title', 'lesson', 'owner'],
           'Keine Erkenntnisse', 'p27_lessons_learned') +
-        p27Boundary('P23 ist nicht implementiert: es werden keine P23-Module simuliert und keine echten externen Korrelationen erfunden.'));
+        p27Boundary('P23 wird nur lesend referenziert; es werden keine externen Korrelationen erfunden.'));
   };
 
   VIEWS['patch-ai-assistant'] = async function () {
@@ -17005,6 +17005,148 @@
       await route();
     } catch (err) { if (!err.p30Reported) toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
   });
+
+  // ---------- P23 – NETWORK INTELLIGENCE & NETWORK SECURITY OPERATIONS ----------
+  const P23_API = '/api/network-intelligence';
+  const P23_BOUNDARY = 'P23 nutzt nur lokale Daten. Keine externen Scans, keine Live-Feeds, keine externe KI, keine automatischen Firewall-Änderungen. Fehlende Werte sind missing (value=null, value_kind=missing, data_available=0).';
+  const P23_VIEW_IDS = [
+    'netintel-command-center','netintel-assets','netintel-topology','netintel-traffic',
+    'netintel-dns-http','netintel-firewalls','netintel-firewall-rules','netintel-firewall-changes',
+    'netintel-detections','netintel-cases','netintel-reports','netintel-settings'
+  ];
+  const P23_VIEW_TITLES = [
+    'Network Command Center','Asset Inventory','Topology & Segments','Traffic & Flows',
+    'DNS & HTTP','Firewalls & Rules','Firewall Rules','Firewall Changes',
+    'Detections','Cases','Reports & Export','Settings'
+  ];
+  P23_VIEW_IDS.forEach((id,i)=>{ VIEW_ACCESS[id]='netintel.view'; TITLES[id]=P23_VIEW_TITLES[i]; });
+
+  function p23Text(v){ if(v==null) return '—'; if(typeof v==='string') return v; try{return JSON.stringify(v);}catch(_){return String(v);} }
+  function p23Items(d){ if(Array.isArray(d)) return d; if(d && Array.isArray(d.items)) return d.items; return []; }
+  function p23Esc(v){ return esc(p23Text(v)); }
+  function p23Btn(act,id,label,extra){ const cls=extra&&extra.cls?extra.cls:'secondary'; const dis=extra&&extra.disabled?' disabled':''; return `<button class="btn ${cls}" data-p23="${esc(act)}" data-id="${esc(id||'')}"${dis}>${esc(label)}</button>`; }
+  function p23Panel(title,body){ return `<div class="panel"><div class="panel-head"><h2>${esc(title)}</h2></div>${body||'<p class="muted">Keine Daten.</p>'}</div>`; }
+  function p23Note(obj,key){ const v=obj&&obj[key]; return v?`<p class="muted" style="margin-top:8px">${p23Esc(v)}</p>`:''; }
+  function p23Table(data,preferred){
+    const rows=p23Items(data); if(!rows.length) return '<p class="muted">Keine lokalen Daten vorhanden.</p>';
+    const keys=(preferred&&preferred.length?preferred:Object.keys(rows[0]||{})).filter(k=>k!=='id').slice(0,8);
+    return '<div class="table-wrap"><table class="data-table"><thead><tr>'+keys.map(k=>`<th>${esc(k)}</th>`).join('')+'</tr></thead><tbody>'+
+      rows.slice(0,100).map(r=>'<tr>'+keys.map(k=>{const v=r[k]; if(v===null||v===undefined) return '<td><span class="muted">missing</span></td>'; if(typeof v==='object') return `<td class="mono">${esc(JSON.stringify(v).slice(0,120))}</td>`; return `<td>${esc(String(v)).slice(0,160)}</td>`;}).join('')+'</tr>').join('')+
+      '</tbody></table></div>';
+  }
+  function p23Info(title,data,preferred){ return p23Panel(title,p23Table(data,preferred)+p23Note(data,'note')); }
+  async function p23Api(path,opts){ return api(path,opts); }
+  function p23ReasonField(){ return {id:'reason',label:'Begründung',type:'textarea',required:true}; }
+  function p23Form(title,fields,submitFn,sub){
+    const body=fields.map(f=>{ const id=f.id||f[0], label=f.label||f[1], type=f.type||f[2], req=f.required||f[3], val=f.value||f[4]||'';
+      if(type==='textarea'||type==='json') return `<label class="field"><span>${esc(label)}</span><textarea data-p23-field="${esc(id)}" rows="${type==='json'?6:3}" ${req?'required':''}>${esc(val)}</textarea></label>`;
+      return `<label class="field"><span>${esc(label)}</span><input data-p23-field="${esc(id)}" value="${esc(val)}" ${req?'required':''}></label>`;
+    }).join('');
+    openModal(modalHead(title, sub||P23_BOUNDARY)+`<form id="p23-form">${body}<div class="row-actions" style="margin-top:12px"><button class="btn primary" type="submit">Speichern</button><button class="btn secondary" type="button" data-act="close-modal">Abbrechen</button></div></form>`);
+    S.p23Submit=submitFn;
+  }
+  async function p23Render(title,sub,actions,paths,renderer){
+    const results=await Promise.allSettled(paths.map(p=>p23Api(p)));
+    const values=results.map(r=>r.status==='fulfilled'?r.value:{error:(r.reason&&r.reason.message)||String(r.reason)});
+    const err=results.find(r=>r.status==='rejected');
+    const errHtml=err?`<div class="notice critical">Teilweise Daten nicht verfügbar: ${esc(er(r.reason&&r.reason.message)||String(err.reason))}</div>`:'';
+    return `<div class="page-head"><div><h1>${esc(title)}</h1><p class="muted">${esc(sub||P23_BOUNDARY)}</p></div><div class="row-actions">${(actions||[]).join('')}</div></div>${errHtml}<div class="notice info">${esc(P23_BOUNDARY)}</div>${renderer(...values)}`;
+  }
+  async function p23DownloadReport(payload){
+    let res;
+    try { res=await fetch(P23_API+'/reports/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.token,'Content-Type':'application/json'},body:JSON.stringify(payload)}); }
+    catch(e){ toast('Bericht nicht verfügbar: '+e.message,'err'); return; }
+    if(!res.ok){ let detail='HTTP '+res.status; try{const b=await res.json(); detail=b.detail||detail;}catch(_){} toast(typeof detail==='string'?detail:JSON.stringify(detail),'err'); return; }
+    const uid=(res.headers.get('X-Report-Uid')||'p23-report'); const blob=await res.blob(); const href=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=href; a.download=uid+'.'+String(payload.format||'json'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(href),2000);
+    toast('P23-Bericht erstellt','ok');
+  }
+
+  const P23_SPECS = {
+    'netintel-command-center': { title:'Network Command Center', sub:'Lokale Netzwerk-Intelligence-Übersicht, keine Live-Scans.', paths:[P23_API+'/overview',P23_API+'/health',P23_API+'/detections?limit=50',P23_API+'/correlations',P23_API+'/audit?limit=50'],
+      actions:()=>[can('netintel.detection.manage')?p23Btn('recalculate','','Detections neu berechnen'):'', p23Btn('refresh','','Aktualisieren')],
+      render:(ov,health,det,corr,audit)=>p23Panel('Überblick',p23Table(ov.metrics||[],['metric_uid','category','value','value_kind','data_available','data_quality'])+p23Note(ov,'note'))+
+        '<div class="grid two">'+p23Info('Detections',det,['detection_uid','detection_type','severity','status','title'])+p23Info('Korrelationen',corr.detections||[],['detection_uid','detection_type','severity','status'])+'</div>'+p23Info('Audit',audit,['action','entity','actor','created_at']) },
+    'netintel-assets': { title:'Asset Inventory', sub:'Lokales Geräte-/IP-/MAC-/Subnetz-/VLAN-/Standort-Inventar.', paths:[P23_API+'/assets?limit=300',P23_API+'/interfaces?limit=300',P23_API+'/subnets?limit=300',P23_API+'/vlans?limit=300',P23_API+'/locations?limit=300'],
+      actions:()=>[can('netintel.asset.manage')?p23Btn('entity-create','','Asset anlegen',{cls:'primary'})+' '+p23Btn('entity-create','p23_interfaces','Interface anlegen'):'', can('netintel.topology.manage')?p23Btn('entity-create','p23_subnets','Subnetz anlegen')+' '+p23Btn('entity-create','p23_vlans','VLAN anlegen')+' '+p23Btn('entity-create','p23_locations','Standort anlegen'):''],
+      render:(a,i,sn,vl,loc)=>p23Info('Assets',a,['asset_uid','hostname','ip','mac','criticality','status'])+p23Info('Interfaces',i,['interface_uid','asset_uid','name','ip','mac'])+'<div class="grid three">'+p23Info('Subnetze',sn,['subnet_uid','cidr','gateway','criticality'])+p23Info('VLANs',vl,['vlan_uid','vlan_id','name','criticality'])+p23Info('Standorte',loc,['location_uid','site','building','region'])+'</div>' },
+    'netintel-topology': { title:'Topology & Segments', sub:'Topologie basiert ausschließlich auf lokalen P23-Daten.', paths:[P23_API+'/topology?limit=300',P23_API+'/subnets?limit=300',P23_API+'/vlans?limit=300'],
+      actions:()=>[can('netintel.topology.manage')?p23Btn('entity-create','p23_topology_links','Link anlegen',{cls:'primary'}):'',p23Btn('refresh','','Aktualisieren')],
+      render:(topo,sn,vl)=>p23Panel('Topologie-Links',p23Table(topo.links||[],['link_uid','src_ip','dst_ip','link_type','protocol','port'])+p23Note(topo,'note'))+'<div class="grid two">'+p23Info('Subnetze',sn,['subnet_uid','cidr','criticality'])+p23Info('VLANs',vl,['vlan_uid','vlan_id','name','criticality'])+'</div>' },
+    'netintel-traffic': { title:'Traffic & Flows', sub:'Lokale Traffic-/Flow-Beobachtungen, keine Live-Capture.', paths:[P23_API+'/traffic/flows?limit=300',P23_API+'/traffic/summary'],
+      actions:()=>[can('netintel.traffic.manage')?p23Btn('entity-create','p23_traffic_flows','Flow erfassen',{cls:'primary'}):'',p23Btn('refresh','','Aktualisieren')],
+      render:(flows,sum)=>p23Panel('Traffic-Zusammenfassung',`<div class="kpi-grid"><div class="kpi"><div class="kpi-label">Flows</div><div class="kpi-value">${esc(String((sum.flows!=null?sum.flows:'—')))}</div></div><div class="kpi"><div class="kpi-label">Bytes</div><div class="kpi-value">${sum.value===null||sum.value===undefined?'<span class="muted">missing</span>':esc(String(sum.value))}</div></div><div class="kpi"><div class="kpi-label">Data available</div><div class="kpi-value">${esc(String((sum.data_available!=null?sum.data_available:0)))}</div></div></div>`+p23Note(sum,'limitations'))+p23Info('Flows',flows,['flow_uid','src_ip','dst_ip','dst_port','protocol','bytes','action','status']) },
+    'netintel-dns-http': { title:'DNS & HTTP', sub:'Lokale DNS-/HTTP-Metadaten, keine Payload-Inhalte.', paths:[P23_API+'/dns?limit=300',P23_API+'/http?limit=300'],
+      actions:()=>[can('netintel.traffic.manage')?p23Btn('entity-create','p23_dns_observations','DNS erfassen',{cls:'primary'})+' '+p23Btn('entity-create','p23_http_observations','HTTP erfassen'):''],
+      render:(dns,http)=>p23Info('DNS-Beobachtungen',dns,['dns_uid','src_ip','query','query_type','entropy','status'])+p23Info('HTTP-Beobachtungen',http,['http_uid','src_ip','dst_ip','host','url','method','status_code']) },
+    'netintel-firewalls': { title:'Firewalls & Rules', sub:'Inventar, Regeln und Konflikte – Änderungen nur protokolliert, nie extern angewendet.', paths:[P23_API+'/firewalls?limit=300',P23_API+'/firewall-rules?limit=300',P23_API+'/firewall-conflicts?limit=300'],
+      actions:()=>[can('netintel.firewall.manage')?p23Btn('entity-create','p23_firewalls','Firewall anlegen',{cls:'primary'})+' '+p23Btn('entity-create','p23_firewall_rules','Regel anlegen')+' '+p23Btn('entity-create','p23_firewall_conflicts','Konflikt erfassen'):''],
+      render:(fw,rules,conf)=>p23Info('Firewalls',fw,['firewall_uid','name','vendor','management_ip','status'])+p23Info('Regeln',rules,['rule_uid','firewall_uid','direction','action','src','dst','port','status'])+p23Info('Konflikte',conf,['conflict_uid','firewall_uid','rule_a_uid','rule_b_uid','severity','status']) },
+    'netintel-firewall-rules': { title:'Firewall Rules', sub:'Regelbestand mit Änderungsstatus; keine automatische Anwendung.', paths:[P23_API+'/firewall-rules?limit=300',P23_API+'/firewalls?limit=300'],
+      actions:()=>[can('netintel.firewall.manage')?p23Btn('entity-create','p23_firewall_rules','Regel anlegen',{cls:'primary'}):''],
+      render:(rules,fw)=>p23Info('Firewalls',fw,['firewall_uid','name','status'])+p23Info('Firewall-Regeln',rules,['rule_uid','firewall_uid','direction','action','src','dst','port','protocol','status']) },
+    'netintel-firewall-changes': { title:'Firewall Changes', sub:'Änderungsprotokoll und Freigaben; externe Ausführung bleibt deaktiviert.', paths:[P23_API+'/firewall-changes?limit=300',P23_API+'/approvals?limit=300'],
+      actions:()=>[can('netintel.firewall.manage')?p23Btn('entity-create','p23_firewall_changes','Änderung erfassen',{cls:'primary'})+' '+p23Btn('approval-create','','Freigabe anlegen'):''],
+      render:(changes,appr)=>p23Info('Änderungen',changes,['change_uid','firewall_uid','rule_uid','change_type','approved_by','status'])+p23Info('Freigaben',appr,['approval_uid','action_uid','requested_action','approvals','required','status']) },
+    'netintel-detections': { title:'Detections', sub:'Deterministische lokale Erkennung; keine externen Quellen, keine Auto-Sanktionen.', paths:[P23_API+'/detections?limit=300',P23_API+'/correlations'],
+      actions:()=>[can('netintel.detection.manage')?p23Btn('recalculate','','Detections neu berechnen',{cls:'primary'})+' '+p23Btn('entity-create','p23_detections','Detection erfassen'):'',p23Btn('refresh','','Aktualisieren')],
+      render:(det,corr)=>p23Info('Detections',det,['detection_uid','detection_type','severity','confidence','status','source_module'])+p23Info('SIEM/Incident-Referenzen',corr.incidents||[],['incident_uid','title','severity','status']) },
+    'netintel-cases': { title:'Cases', sub:'Lokale Network-Intelligence-Fälle; SIEM/Incident-Referenzen nur lesend.', paths:[P23_API+'/cases?limit=300',P23_API+'/detections?limit=200'],
+      actions:()=>[can('netintel.detection.manage')?p23Btn('entity-create','p23_cases','Fall anlegen',{cls:'primary'}):''],
+      render:(cases,det)=>p23Info('Fälle',cases,['case_uid','title','severity','status','owner','linked_incident_uid'])+p23Info('Detections',det,['detection_uid','detection_type','severity','status']) },
+    'netintel-reports': { title:'Reports & Export', sub:'Reale CSV/PDF/JSON-Exporte aus lokalen P23-Daten.', paths:[P23_API+'/reports/catalog',P23_API+'/reports?limit=200',P23_API+'/export-audit?limit=200'],
+      actions:()=>[can('netintel.report.manage')?p23Btn('report-generate','','Bericht erzeugen',{cls:'primary'}):'',p23Btn('refresh','','Aktualisieren')],
+      render:(cat,reports,exp)=>p23Info('Berichtskatalog',cat,['type','description'])+p23Info('Berichte',reports,['report_uid','report_type','format','rows','status','created_at'])+p23Info('Export-Audit',exp,['export_uid','report_uid','format','rows','bytes','created_by']) },
+    'netintel-settings': { title:'Settings', sub:'Nur lokale, erlaubte Settings; externe/invasive Flags hart deaktiviert.', paths:[P23_API+'/settings',P23_API+'/audit?limit=200',P23_API+'/connectors?limit=200',P23_API+'/health'],
+      actions:()=>[can('netintel.firewall.manage')?p23Btn('settings-save','','Setting speichern',{cls:'primary'})+' '+p23Btn('connector-create','','Connector vorbereiten'):''],
+      render:(settings,audit,conns,health)=>p23Panel('Einstellungen',p23Table(settings, ['key','value','locked'])+'<pre class="mono" style="margin-top:8px;white-space:pre-wrap">'+p23Esc(settings.hard_disabled_flags||{})+'</pre>')+p23Info('Connectors',conns,['connector_uid','kind','provider','status','verified','enabled'])+p23Info('Audit',audit,['action','entity','actor','created_at'])+p23Panel('Health',`<pre class="mono" style="white-space:pre-wrap">${p23Esc(health)}</pre>`) }
+  };
+
+  P23_VIEW_IDS.forEach(id=>{ const spec=P23_SPECS[id]; VIEWS[id]=async function(){ return p23Render(spec.title,spec.sub,(spec.actions?spec.actions():[]).filter(Boolean),spec.paths,spec.render); }; });
+
+  const P23_ENTITY_FORMS = {
+    'p23_assets': {title:'Asset', fields:[['hostname','Hostname','text',true],['ip','IP','text',false],['mac','MAC','text',false],['device_type','Typ','text',false],['criticality','Kritikalität','text',false,'medium']]},
+    'p23_interfaces': {title:'Interface', fields:[['asset_uid','Asset UID','text',false],['name','Name','text',true],['ip','IP','text',false],['mac','MAC','text',false]]},
+    'p23_subnets': {title:'Subnetz', fields:[['title','Name','text',true],['cidr','CIDR','text',true],['gateway','Gateway','text',false],['criticality','Kritikalität','text',false,'medium']]},
+    'p23_vlans': {title:'VLAN', fields:[['title','Name','text',true],['vlan_id','VLAN ID','text',true],['segment_type','Segmenttyp','text',false],['criticality','Kritikalität','text',false,'medium']]},
+    'p23_locations': {title:'Standort', fields:[['title','Name','text',true],['site','Site','text',false],['building','Gebäude','text',false],['region','Region','text',false]]},
+    'p23_topology_links': {title:'Topologie-Link', fields:[['src_ip','Quelle IP','text',false],['dst_ip','Ziel IP','text',false],['link_type','Linktyp','text',false],['protocol','Protokoll','text',false],['port','Port','text',false]]},
+    'p23_traffic_flows': {title:'Traffic-Flow', fields:[['src_ip','Quelle IP','text',true],['dst_ip','Ziel IP','text',true],['dst_port','Zielport','text',false],['protocol','Protokoll','text',false],['bytes','Bytes','number',false,'0'],['action','Aktion','text',false]]},
+    'p23_dns_observations': {title:'DNS-Beobachtung', fields:[['src_ip','Quelle IP','text',true],['query','Query','text',true],['query_type','Typ','text',false],['entropy','Entropie','number',false,'0']]},
+    'p23_http_observations': {title:'HTTP-Beobachtung', fields:[['src_ip','Quelle IP','text',true],['dst_ip','Ziel IP','text',false],['host','Host','text',true],['url','URL','text',false],['method','Methode','text',false,'GET'],['user_agent','User-Agent','text',false]]},
+    'p23_firewalls': {title:'Firewall', fields:[['name','Name','text',true],['vendor','Hersteller','text',false],['management_ip','Management IP','text',false],['status','Status','text',false,'active']]},
+    'p23_firewall_rules': {title:'Firewall-Regel', fields:[['firewall_uid','Firewall UID','text',false],['direction','Richtung','text',false,'inbound'],['action','Aktion','text',true,'deny'],['src','Quelle','text',true],['dst','Ziel','text',false],['port','Port','text',false],['protocol','Protokoll','text',false]]},
+    'p23_firewall_changes': {title:'Firewall-Änderung', fields:[['firewall_uid','Firewall UID','text',false],['rule_uid','Rule UID','text',false],['change_type','Änderungstyp','text',true],['approved_by','Freigegeben durch','text',false]]},
+    'p23_firewall_conflicts': {title:'Firewall-Konflikt', fields:[['firewall_uid','Firewall UID','text',false],['rule_a_uid','Regel A','text',true],['rule_b_uid','Regel B','text',true],['conflict_type','Konflikttyp','text',true],['severity','Severity','text',false,'medium']]},
+    'p23_detections': {title:'Detection', fields:[['title','Titel','text',true],['detection_type','Typ','text',true,'suspicious_dns'],['severity','Severity','text',false,'medium'],['source_module','Quellmodul','text',false,'P23'],['source_ref','Quellreferenz','text',false]]},
+    'p23_cases': {title:'Case', fields:[['title','Titel','text',true],['severity','Severity','text',false,'medium'],['owner','Owner','text',false],['linked_incident_uid','Incident UID','text',false]]},
+  };
+
+  const P23_ACTION_PERMS = {
+    'refresh':'netintel.view','recalculate':'netintel.detection.manage','report-generate':'netintel.report.manage',
+    'entity-create':'netintel.asset.manage','settings-save':'netintel.firewall.manage','connector-create':'netintel.firewall.manage','approval-create':'netintel.firewall.manage'
+  };
+
+  async function handleP23Click(target){
+    const act=target.dataset.p23||''; const id=target.dataset.id||''; const table=id || target.dataset.table || '';
+    const required=P23_ACTION_PERMS[act]; if(required && !can(required)){ toast('Keine Berechtigung','err'); return; }
+    try{
+      if(act==='refresh'){ if(S.viewRefresh) await S.viewRefresh(); return; }
+      if(act==='recalculate'){ p23Form('Detections neu berechnen',[p23ReasonField()], async p=>p23Api(P23_API+'/detections/run',{method:'POST',body:JSON.stringify({reason:p.reason})}),'Nur lokale deterministische Heuristiken; keine Auto-Sanktionen.'); return; }
+      if(act==='report-generate'){ p23Form('P23-Bericht erzeugen',[['report_type','Berichtstyp','text',true,'network_overview'],['format','Format (json/csv/pdf/xlsx)','text',true,'json'],['period_from','Von','text',false],['period_to','Bis','text',false],p23ReasonField()], async p=>p23DownloadReport(p),'Export wird auditiert.'); return; }
+      if(act==='settings-save'){ p23Form('Setting speichern',[['key','Key','text',true],['value','Value','text',true],p23ReasonField()], async p=>p23Api(P23_API+'/settings',{method:'POST',body:JSON.stringify({updates:{[p.key]:p.value},reason:p.reason})}),'Nur erlaubte lokale Settings; externe Flags bleiben hart deaktiviert.'); return; }
+      if(act==='connector-create'){ p23Form('Connector vorbereiten',[['kind','Art (nms/firewall/dns/proxy/netflow/siem/ticket)','text',true,'nms'],['provider','Provider','text',true],['account_ref','Account/Ref','text',true],['auth_mode','Auth-Modus','text',false],['endpoint_hint','Endpoint-Hinweis','text',false],p23ReasonField()], async p=>p23Api(P23_API+'/connectors',{method:'POST',body:JSON.stringify(p)}),'Connector bleibt prepared_unverified; keine Netzwerkverbindung.'); return; }
+      if(act==='approval-create'){ p23Form('Freigabe anlegen',[['title','Titel','text',true],['requested_action','Aktion','text',true,'firewall_change_review'],['target_ref','Zielreferenz','text',false],['note','Notiz','textarea',false],p23ReasonField()], async p=>p23Api(P23_API+'/approvals',{method:'POST',body:JSON.stringify({data:{title:p.title,requested_action:p.requested_action,target_ref:p.target_ref,note:p.note},reason:p.reason})}),'Freigabe wird nur protokolliert; keine externe Firewall-Änderung.'); return; }
+      if(act==='entity-create'){
+        const tbl=P23_ENTITY_FORMS[id]?id:(P23_ENTITY_FORMS[table]?table:'p23_assets');
+        const spec=P23_ENTITY_FORMS[tbl]; if(!spec) throw new Error('Unbekannte Entität');
+        if(!can(tbl.startsWith('p23_firewall')||tbl.startsWith('p23_approvals')?'netintel.firewall.manage':tbl.startsWith('p23_traffic')||tbl.startsWith('p23_dns')||tbl.startsWith('p23_http')?'netintel.traffic.manage':tbl.startsWith('p23_subnet')||tbl.startsWith('p23_vlan')||tbl.startsWith('p23_location')||tbl.startsWith('p23_topology')?'netintel.topology.manage':tbl.startsWith('p23_detection')||tbl.startsWith('p23_case')?'netintel.detection.manage':'netintel.asset.manage')){ toast('Keine Berechtigung','err'); return; }
+        p23Form(spec.title+' anlegen', spec.fields.concat([p23ReasonField()]), async p=>{ const data={}; spec.fields.forEach(f=>{const k=f[0]; if(p[k]!==''&&p[k]!=null) data[k]=f[2]==='number'?Number(p[k]):p[k];}); return p23Api(P23_API+'/entities/'+encodeURIComponent(tbl),{method:'POST',body:JSON.stringify({data,reason:p.reason})}); }, 'Nur lokale P23-Daten; fehlende Werte explizit lassen.'); return;
+      }
+    }catch(err){ if(!err.p23Reported) toast(err.message||'Aktion fehlgeschlagen','err'); }
+  }
+  document.addEventListener('click', async e=>{ const t=e.target.closest('[data-p23]'); if(!t) return; e.preventDefault(); await handleP23Click(t); });
+  document.addEventListener('submit', async e=>{ if(!e.target||e.target.id!=='p23-form') return; e.preventDefault(); const payload={}; $$('#p23-form [data-p23-field]').forEach(f=>payload[f.dataset.p23Field]=f.value.trim()); const fn=S.p23Submit; if(typeof fn!=='function') return; try{ await fn(payload); closeModal(); S.p23Submit=null; toast('P23-Änderung gespeichert','ok'); await route(); }catch(err){ if(!err.p23Reported) toast(err.message||'Speichern fehlgeschlagen','err'); } });
 
   // ---------- P31 – GLOBAL THREAT INTELLIGENCE & GEOPOLITICAL RISK ----------
   const P31_API = '/api/global-threat-intelligence';
