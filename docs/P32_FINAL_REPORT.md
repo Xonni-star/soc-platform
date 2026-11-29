@@ -1,0 +1,72 @@
+# P32 – Abschlussbericht zum realen Stand
+
+Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`, Basis P31-Commit `541ec9e`. P32 umfasst ausschließlich Dokumentation und Abschlussbericht; es wurden keine Merges, Pushs oder Versionssprünge durchgeführt. Ein Git-Remote existiert nicht (`git remote -v` leer), `gh` ist nicht installiert.
+
+## 1. Scope und Branch-Commits
+
+Der vorliegende Stand wurde aus der Faktenbasis `/tmp/opencode/p32-staging/FACTS.md` und dem Repo erhoben. Für Import-, OpenAPI- und DB-Zählung wurde ein isoliertes `SOC_DATA_DIR` (`/tmp/opencode/p32-inventory`) verwendet.
+
+| Phase | Commit | Inhalt laut FACTS.md |
+|---|---|---|
+| P25 | `79c9248` | Business Continuity/DR/Krisenmanagement ohne Produktiv-Restore |
+| P26 | `4718762` | Security Awareness/Human Risk ohne externe Kommunikation |
+| P27 | `3b81f8f` | Vulnerability Remediation/Patch Operations ohne Deployment |
+| P30 | `b2ff1eb` | SOC Metrics/Performance/Executive Intelligence, 43 Tabellen, 55 Pfade |
+| P31 | `541ec9e` | Global Threat Intelligence/Geopolitical Risk, 43 Tabellen, 55 Pfade; Basis von P32 |
+| P32 | keine Hash in FACTS.md | in Arbeit; ausschließlich Dokumentation und Abschlussbericht |
+
+Weitere in FACTS.md erfasste frühere Commits: P24 `bc893ac`, P22 `13d47ea` (Erweiterung zu `4f0c052`), P21 `cd944a2`, P20 `db25b50`, P19 `8c390ff`, P18 `176926b`, P17 `591a9ae`, P16 `a9e414f`, P15 `85edac0`, P14 `e55ca37`, P13 `57d7143`, P12 `5d894d7`, P11 `5da1ecc`, P6 `5965b0a`, P5 `53e6ee0`, P4 `530da7e`, P3 `75d8e29`, P2 `630cad9`, P1 `2200c90`/`9fd6d85`.
+
+Es wird bewusst keine P32-Commit-Hash genannt: In der Faktenbasis ist keine erfasst.
+
+## 2. Phasenstatus (real)
+
+Implementiert sind P1–P6, P11–P22, P24–P27 und P30/P31. P7, P8 und P10 sind ohne eigenen Branch implementiert; P9 ist nur teilweise/implizit über P4/P5 abgedeckt (Marker ohne eigene Testdateien). **Nicht implementiert** sind P23, P28 und P29: kein Modul, kein Testmarker, keine API/Views. P32 ist in Arbeit (Dokumentation). Die Marker `phase7` bis `phase10` existieren in `pytest.ini`, eigene Testdateien `test_phase7.py` bis `test_phase10.py` fehlen.
+
+## 3. Zähler zum realen Stand
+
+| Bereich | Zähler |
+|---|---|
+| Datenbank | `SCHEMA_VERSION = 29`; 528 Tabellen ohne SQLite-interne Tabellen |
+| Tabellenverteilung | core 133, p16 12, p17 13, p18 11, p19 10, p20 17, p21 17, p22 51, p24 41, p25 51, p26 43, p27 43, p30 43, p31 43 |
+| Datenbankdatei | `data/soc.sqlite3`: 610304 Bytes, SHA-256 `3356c0d59acafe9eb1331e89af7b3433466ac09772b0d3392038f67c2b6a2af4`, Modus `0644` |
+| API | 889 eindeutige OpenAPI-Pfade; P30 55 `/api/secmetrics`, P31 55 `/api/global-threat-intelligence` |
+| Größte API-Gruppen | cloud 64, business-continuity 58, awareness 55, data-security 55, global-threat-intelligence 55, patch-operations 55, secmetrics 55, admin 47, command 35, forensics 32, identity 32, quality 31 |
+| RBAC | 288 Berechtigungen, acht Rollen (`admin`, `soc_admin`, `soc_manager`, `analyst_l1`–`l3`, `auditor`, `read_only`); `bc` 23, `awareness` 21, `patch` 21, `secmetrics` 13, `gtintel` 21, `cloud` 15, `data` 14, `incidents` 13, `quality` 11, `forensics` 9 |
+| Config | 64 boolesche Flags; 56 `False`, 8 `True` (`DEMO_ALLOWED`, `INCIDENT_AUTO_CORRELATE`, `INCIDENT_AUTO_CREATE`, `RANGE_SIMULATED_ONLY`, `SLA_AUTO_ESCALATE`, `SMTP_STARTTLS`, `SMTP_USE_TLS`, `WAZUH_VERIFY_TLS`); alle sechs P30- und alle sechs P31-Flags `False` |
+| Frontend | 346 eindeutige `data-view`-Einträge, 24 Navigationsgruppen; P30 24 Views, P31 24 Views, P27 21, P26 21, P25 20, P24 19, P22 21, P21 16, P20 22 |
+| Tests | 395 Testfunktionen (AST), parametrized 443 Fälle |
+
+SCHEMA28 und SCHEMA29 sind additiv; frühere Schemata bleiben unverändert.
+
+## 4. Tests und Prüfungen
+
+- Vollständige Suite (P31-Stand): **443 passed, 1 skipped, 3 warnings in 363.35s**; erneute Verifikation auf dem P32-Branch: **443 passed, 1 skipped, 3 warnings in 305.58s** (Exit-Code 0). Der Skip ist der optionale Demo-Readonly-Benutzer in `tests/test_phase30.py`. P30-Suite: 18 passed, 1 skipped; P31-Suite: 19 passed. P32 enthält keine Codeänderungen und keine eigenen Tests.
+- Keine Testdateien für P7–P10, P23, P28, P29. Zwei bekannte `UserWarning`s zu doppelten Operation-IDs in `soc/routers/intelligence.py` und `soc/routers/governance.py`; funktional ohne beobachtete 4xx/5xx, aber offen.
+- Zwei während P30 behobene Flakiness-Ursachen: P27-Schemaassert `>= 27` statt `== 27`; Ingestion-Test prüft das sichtbare Event statt nur `process_batch()`.
+- Browserprüfung: P30 24/24 Views, 0 Konsolenfehler, 108 `/api/secmetrics`-Anfragen ohne 4xx/5xx (Port 8445); P31 24/24 Views, 0 Konsolenfehler, 59 P31-API-Anfragen ohne 4xx/5xx (Port 8448); P27 21/21 Views, 0 Konsolenfehler, 76 `/api/patch-operations`-Aufrufe ohne 4xx/5xx.
+- Kleine lokale Performance-Messung (100 sequenzielle GETs je Pfad, isoliertes `SOC_DATA_DIR`, TestClient): `/api/health` 0 Fehler, 48,1 req/s, Ø 20,81 ms, p95 12,22 ms, max 1241,18 ms (Kaltstart der ersten Anfrage); `/api/system/health` 0 Fehler, 6,0 req/s, Ø 165,41 ms, p95 219,87 ms; `/api/global-threat-intelligence/overview` 0 Fehler, 8,7 req/s, Ø 114,35 ms, p95 164,93 ms. Dies ist kein Produktiv-Benchmark.
+
+## 5. Betrieb und Infrastruktur – realer Stand
+
+Lokaler Start: `.venv/bin/python -m uvicorn soc.app:app --host 127.0.0.1 --port 8443`; UI, API-Doku und `/api/health` auf Loopback. `docker compose config` endet mit Exit 0; der Host-Port ist ausschließlich `127.0.0.1:8443`. Ein Docker-Image-Build ist **nicht verifiziert** (kein Docker-Socket); es gibt keine Produktiv-Deployments. TLS-Terminierung ist nicht integriert, ein Reverse Proxy wäre nötig; `X-Forwarded-For` wird nicht vertraut.
+
+Secrets werden aus Env oder atomar erzeugten Dateien mit Modus `0600` gelesen (`admin-bootstrap.txt`, `emergency-recovery.txt`, `fernet.key`, `ingest-token.txt`, `jwt.secret`). `data/soc.sqlite3` hat Modus `0644` (`chmod 600` empfohlen). SQLite ist auf einen zentralen Writer ausgelegt; es gibt keine externen Backups und keinen verifizierten Restore.
+
+Demodaten sind immer gekennzeichnet (`is_demo=1`, `DEMO-FEED`, Anzeige `DEMODATEN`), der Standardfilter ist `demo=live`. Es gibt keine Verbindung zu `SecurityOps Platform`: kein Remote, keine DB-Links, keine API-Integration; P30/P31 enthalten keine Netzwerk-Clients. Connectoren bleiben `prepared_unverified`; P31 nutzt `credential_ref=[REDACTED]` und keine automatische Attribution.
+
+## 6. Offene Punkte
+
+1. P23, P28, P29 nicht implementiert; P7–P10 ohne eigene Testdateien, P9 nur implizit.
+2. DB-Zwischenfall aus P30: versehentliche additive Migration 27→28; Original-Hash `4595de21610c936d1cb74ba9ea099aa1a52b5be52f9854b397064b66d6e69154` nicht wiederherstellbar, kein Backup gefunden; P31 hat die Datei nicht verändert.
+3. Kein Remote, kein `gh`; Push/PR nicht möglich; keine Merges durchgeführt.
+4. Ein optionaler Test-Skip und drei Warnungen: zwei doppelte Operation-IDs in `intelligence.py`/`governance.py` und eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`.
+5. `data/soc.sqlite3` Modus `0644`.
+6. Kein Docker-Socket, kein verifizierter Image-Build; Compose nur konfigurationsgeprüft.
+7. SQLite single writer, DLQ nach drei Versuchen; keine Produktionslast geprüft.
+8. Keine externen Integrationen, keine TLS-Terminierung, keine externen Backups, keine Produktiv-Wiederherstellung; P25/P26/P27 ohne Produktivaktionen.
+9. Keine SLAs und kein Produktiv-Benchmark vorhanden; Browserprüfungen nur isoliert.
+
+## 7. Einordnung
+
+Die Einstufung lautet **nicht produktionsreif / with conditions für lokale Weiterentwicklung**. Begründung und Bedingungen stehen in `P32_PRODUCTION_READINESS.md`; einzelne Befunde in `P32_KNOWN_ISSUES.md`, `P32_DEPLOYMENT_GUIDE.md` und `P32_OPERATIONS_MANUAL.md`. Dieser Bericht behauptet keine Merges, Pushs, Produktiv-Deployments, erfundenen SLAs oder externen Integrationen.
