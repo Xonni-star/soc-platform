@@ -104,7 +104,8 @@
   const QUERY_ALIASES = {
     status_filter: 'status', inc_status: 'status', inc_sev: 'severity', inc_q: 'q',
     audit_actor: 'actor_filter', audit_action: 'action', audit_entity: 'entity',
-    src_ip: 'ip', stream_sort: '', stream_period: '', stream_demo: 'demo'
+    src_ip: 'ip', stream_sort: '', stream_period: '', stream_demo: 'demo',
+    intel_severity: 'severity', intel_category: 'category', case_status: 'status'
   };
   function query(keys) {
     const p = new URLSearchParams();
@@ -229,7 +230,8 @@
     command: 'analytics.view', monitoring: 'system.view', stream: 'events.view',
     health: 'system.view', collectors: 'sources.view', agents: 'events.view',
     'integration-logs': 'system.view', tasks: 'incidents.view', escalations: 'sla.view',
-    sla: 'sla.view', notifications: 'notifications.view', 'incident-reports': 'reports.view'
+    sla: 'sla.view', notifications: 'notifications.view', 'incident-reports': 'reports.view',
+    intelligence: 'intelligence.view', 'risk-cases': 'risk.view', executive: 'executive.view'
   };
 
   function applyNavPermissions() {
@@ -574,7 +576,8 @@
     stream: 'Event Stream', health: 'Ingestion Health', collectors: 'Collector',
     agents: 'Agenten', 'integration-logs': 'Integrationsprotokolle',
     tasks: 'Aufgaben', escalations: 'Eskalationen', sla: 'SLA-Übersicht',
-    notifications: 'Benachrichtigungen', 'incident-reports': 'Incident-Berichte'
+    notifications: 'Benachrichtigungen', 'incident-reports': 'Incident-Berichte',
+    intelligence: 'Intelligence Center', 'risk-cases': 'Risk Cases', executive: 'Management Overview'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -586,6 +589,8 @@
     queue: 'SECURITY OPERATIONS', intel: 'SECURITY OPERATIONS',
     network: 'SECURITY OPERATIONS', endpoints: 'SECURITY OPERATIONS', vulnerabilities: 'SECURITY OPERATIONS',
     soar: 'AUTOMATION', rules: 'AUTOMATION', playbooks: 'AUTOMATION',
+    intelligence: 'INTELLIGENCE & RISK', 'risk-cases': 'INTELLIGENCE & RISK',
+    executive: 'INTELLIGENCE & RISK',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -1278,6 +1283,224 @@
         { t: 'Erneut exportieren', r: r => can('reports.export') ? '<button class="btn small" data-report-export="' + r.incident_id + '">' + esc(r.format.toUpperCase()) + '</button>' : '–' }
       ], d.items, { empty: 'Noch keine Berichte exportiert' }));
   };
+
+  // Phase 11 – Intelligence & Risk Center. Alle Werte stammen aus eigenen
+  // Tabellen; nicht verfügbare Daten werden als unbekannt ausgewiesen.
+  const INTEL_ACTIONS = {
+    recalculate: ['/api/intelligence/recalculate', 'Neuberechnung aus aktuellen SOC-Daten ausgeführt'],
+    'feed-refresh': ['/api/intelligence/feed/refresh', 'Intelligence Feed aktualisiert'],
+    'correlations-run': ['/api/intelligence/correlations/run?window_minutes=1440', 'Korrelationen ausgeführt'],
+    'mitre-refresh': ['/api/intelligence/mitre/refresh', 'MITRE-Abdeckung aktualisiert'],
+    'recs-refresh': ['/api/intelligence/recommendations/refresh', 'Empfehlungen erzeugt']
+  };
+  async function handleIntelAction(act, btn) {
+    if (INTEL_ACTIONS[act]) {
+      const [path, message] = INTEL_ACTIONS[act];
+      try { await api(path, { method: 'POST' }); toast(message, 'ok'); }
+      catch (e) { toast(e.message, 'err'); }
+      await route();
+      return;
+    }
+    if (act === 'new-case') {
+      if (!can('risk_case.create')) return toast('Keine Berechtigung zum Anlegen von Risk Cases', 'err');
+      return openModal(modalHead('Neuer Risk Case', 'Manuelle Risikoerfassung mit Audit') +
+        '<div class="form-grid"><div><label>Titel</label><input id="rc-title" placeholder="Kurzbezeichnung"></div>' +
+        '<div><label>Owner</label><input id="rc-owner" placeholder="Verantwortlich"></div>' +
+        '<div><label>Priorität</label><select id="rc-priority"><option>Zeitnah</option><option>Sofort handeln</option>' +
+        '<option>Hohe Priorität</option><option>Beobachten</option></select></div>' +
+        '<div><label>Fällig (optional)</label><input id="rc-due" placeholder="2027-01-01"></div></div>' +
+        '<div style="margin-top:8px"><label>Beschreibung</label><textarea id="rc-desc"></textarea></div>' +
+        '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="rc-create">Risk Case anlegen</button></div>');
+    }
+  }
+
+  VIEWS.intelligence = async function () {
+    const [dash, score, posture, feed, corr, recs, mitre, cfg] = await Promise.all([
+      api('/api/intelligence/dashboard'), api('/api/intelligence/score'),
+      api('/api/intelligence/posture'),
+      api('/api/intelligence/feed?' + query(['intel_severity', 'intel_category'])),
+      api('/api/intelligence/correlations?limit=50'),
+      api('/api/intelligence/recommendations?limit=50'),
+      api('/api/intelligence/mitre/coverage'),
+      api('/api/intelligence/config')
+    ]);
+    const scoreText = score.available ? num(score.score) + '/100' : 'nicht berechnet';
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Intelligence Center</h1><div class="sub">' +
+      'Bewertungen aus echten SOC-Daten mit Faktoren, Quellen, Datenqualität und Einschränkungen. ' +
+      'Fehlende Daten werden nicht als sicher gewertet.</div></div>' +
+      (can('intelligence.manage') ? '<button class="btn primary" data-intel-act="recalculate">Neu berechnen</button>' : '') + '</div>' +
+      '<div class="grid four">' +
+      card('Security Score', scoreText, score.available ? short(score.ts) + ' · ' + esc(score.grade) : 'keine Berechnung', '--cyan') +
+      card('Kritische Incidents', num(dash.critical_incidents), 'offen', '--red') +
+      card('Kritische Schwachstellen', num(dash.critical_vulnerabilities), 'offen', '--orange') +
+      card('Datenqualität', score.available ? num(score.data_quality) + '%' : 'unbekannt', 'Score-Aussagekraft') + '</div>' +
+      '<div class="grid two" style="margin-top:12px">' +
+      panel('Security Posture', table([
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Score', r: r => num(r.score) },
+        { t: 'Stufe', r: r => esc(r.level) }, { t: 'Trend', r: r => esc(r.trend) },
+        { t: 'Datenqualität', r: r => num(r.data_quality) + '%' }
+      ], posture.items, { empty: 'Keine Posture-Bewertung vorhanden' })) +
+      panel('Settings & Modelle', (can('intelligence.manage') ? '<div class="row-actions">' +
+        '<button class="btn small" data-intel-act="feed-refresh">Feed</button>' +
+        '<button class="btn small" data-intel-act="correlations-run">Korrelationen</button>' +
+        '<button class="btn small" data-intel-act="mitre-refresh">MITRE</button>' +
+        '<button class="btn small" data-intel-act="recs-refresh">Empfehlungen</button></div>' : '') +
+        table([{ t: 'Parameter', r: r => esc(r.key) }, { t: 'Wert', r: r => esc(r.value) },
+          { t: 'Ändern', r: r => can('risk_config.manage') ?
+            '<button class="btn small" data-intel-config="' + esc(r.key) + '">Ändern</button>' : '–' }],
+        cfg.items, { empty: 'Keine Konfiguration hinterlegt' })) + '</div>' +
+      panel('Central Intelligence Feed', toolbar([
+        { key: 'intel_severity', label: 'Schwere', type: 'select', options: SEVERITY_OPTIONS },
+        { key: 'intel_category', label: 'Kategorie', type: 'select', options: [['', 'Alle'], ['Alert', 'Alert'],
+          ['Incident', 'Incident'], ['Schwachstelle', 'Schwachstelle'], ['SOAR', 'SOAR'], ['Datenquelle', 'Datenquelle']] }
+      ]) + table([
+        { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Schwere', r: r => sev(r.severity) },
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Modul', r: r => esc(r.source_module) },
+        { t: 'Referenz', r: r => esc(r.source_ref) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Status', r: r => statusBadge(r.status) }
+      ], feed.items, { empty: 'Keine verknüpften Funde in den Quellmodulen' })) +
+      '<div class="grid two" style="margin-top:12px">' +
+      panel('Korrelationen', table([
+        { t: 'Regel', r: r => esc(r.rule) }, { t: 'Objekt', r: r => esc(r.source_ref) },
+        { t: 'Konfidenz', r: r => esc(r.confidence) },
+        { t: 'Signale', r: r => esc((r.evidence && r.evidence.factors || []).join(', ')) }
+      ], corr.items, { empty: 'Keine Korrelation mit mehreren Signalen' })) +
+      panel('Empfehlungen', table([
+        { t: 'Priorität', r: r => esc(r.priority) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Ändern', r: r => can('recommendation.manage') ?
+          '<button class="btn small" data-intel-rec="' + r.id + '">Status</button>' : '–' }
+      ], recs.items, { empty: 'Keine Empfehlungen aus den Quelldaten' })) + '</div>' +
+      panel('MITRE ATT&amp;CK Abdeckung', table([
+        { t: 'Technik', r: r => esc(r.code) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Taktik', r: r => esc(r.tactic || '–') }, { t: 'Status', r: r => esc(r.status) },
+        { t: 'Regeln', r: r => esc((r.rules || []).join(', ') || '–') }
+      ], mitre.items, { empty: 'Keine MITRE-Techniken erfasst' }));
+      if (score.available && score.limitations && score.limitations.length) {
+        $('#main').innerHTML += panel('Einschränkungen der Bewertung',
+          '<ul class="muted">' + score.limitations.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>');
+      }
+    };
+
+  VIEWS['risk-cases'] = async function () {
+    const d = await api('/api/intelligence/risk-cases?' + query(['case_status']));
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Risk Cases</h1><div class="sub">' +
+      'Manuelle Risikovorfälle mit Verknüpfungen, Kommentaren, Abschlussbegründung und ' +
+      'genehmigungsbedürftiger Risikoakzeptanz.</div></div>' +
+      (can('risk_case.create') ? '<button class="btn primary" data-intel-act="new-case">Neuer Risk Case</button>' : '') + '</div>' +
+      toolbar([{ key: 'case_status', label: 'Status', type: 'select', options: [['', 'Alle']].concat(
+        ['Neu', 'Analyse', 'Maßnahme erforderlich', 'In Bearbeitung', 'Beobachtung', 'Akzeptiert', 'Behoben', 'Geschlossen']
+          .map(s => [s, s])) }]) +
+      panel('Risk Cases', table([
+        { t: 'UID', r: r => esc(r.case_uid) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Priorität', r: r => esc(r.priority) }, { t: 'Owner', r: r => esc(r.owner || '–') },
+        { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Angelegt', ts: true, r: r => short(r.ts) },
+        { t: 'Detail', r: r => '<button class="btn small" data-intel-case="' + r.id + '">Öffnen</button>' }
+      ], d.items, { empty: 'Keine Risk Cases erfasst' }));
+  };
+
+  async function openRiskCase(id) {
+    try {
+      const d = await api('/api/intelligence/risk-cases/' + id);
+      window.__riskCase = d.case;
+      const c = d.case;
+      const editable = can('risk_case.update');
+      openModal(modalHead('Risk Case ' + c.case_uid, c.title) +
+        '<div class="detail-grid">' + [
+          ['Status', c.status], ['Priorität', c.priority], ['Owner', c.owner || '–'],
+          ['Fällig', c.due_at ? short(c.due_at) : '–'], ['Angelegt von', c.created_by]
+        ].map(([k, v]) => '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' +
+        '<p class="muted">' + esc(c.description || 'Keine Beschreibung') + '</p>' +
+        (c.closure_reason ? '<div class="notice">Abschluss/ACCEPTANCE: ' + esc(c.closure_reason) + '</div>' : '') +
+        (editable ? '<div class="row-actions" style="margin-top:12px">' +
+          '<button class="btn small" data-intel-case-act="status" data-id="' + id + '">Status ändern</button>' +
+          '<button class="btn small" data-intel-case-act="comment" data-id="' + id + '">Kommentar</button>' +
+          '<button class="btn small" data-intel-case-act="link" data-id="' + id + '">Verknüpfung</button>' +
+          (can('risk_acceptance.approve') ?
+            '<button class="btn small" data-intel-case-act="accept" data-id="' + id + '">Risiko akzeptieren</button>' : '') +
+          '</div>' : '') +
+        U.tabs(['links', 'actions'], 'links') + '<div id="rc-tab-body"></div>');
+      window.__riskCaseDetail = d;
+      renderRiskCaseTab('links');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  function renderRiskCaseTab(tab) {
+    const d = window.__riskCaseDetail;
+    if (!d) return;
+    $$('#rc-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    const node = $('#rc-tab-body');
+    if (!node) return;
+    node.innerHTML = tab === 'links' ? table([
+      { t: 'Typ', r: r => esc(r.link_type) }, { t: 'Modul', r: r => esc(r.ref_module) },
+      { t: 'Referenz', r: r => esc(r.ref_id) }, { t: 'Hinzugefügt', ts: true, r: r => short(r.added_at) }
+    ], d.links, { empty: 'Keine Verknüpfungen' }) : table([
+      { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Aktion', r: r => esc(r.action) },
+      { t: 'Benutzer', r: r => esc(r.actor) }, { t: 'Detail', r: r => esc(r.detail) }
+    ], d.actions, { empty: 'Keine Aktionen protokolliert' });
+  }
+
+  VIEWS.executive = async function () {
+    const d = await api('/api/intelligence/executive');
+    const s = d.security_score || {};
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Management Overview</h1><div class="sub">' +
+      esc(d.statement) + '</div></div>' +
+      (can('reports.export') ? '<div class="row-actions">' +
+        ['json', 'csv', 'pdf'].map(f => '<button class="btn small" data-intel-export="' + f + '">' +
+          f.toUpperCase() + '</button>').join('') + '</div>' : '') + '</div>' +
+      '<div class="grid four">' +
+      card('Security Score', s.score == null ? 'unbekannt' : num(s.score) + '/100', esc(s.grade || 'unknown')) +
+      card('Posture-Kategorien', num((d.posture || []).length), 'ausgewertet') +
+      card('Top-Risiken', num((d.top_risks || []).length), 'Assets mit Bewertung') +
+      card('Datenqualität', s.data_quality == null ? 'unbekannt' : num(s.data_quality) + '%', 'Bewertungsgrundlage') + '</div>' +
+      '<div class="grid two" style="margin-top:12px">' +
+      panel('Security Posture', table([
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Score', r: r => num(r.score) },
+        { t: 'Stufe', r: r => esc(r.level) }, { t: 'Trend', r: r => esc(r.trend) }
+      ], d.posture, { empty: 'Keine Posture-Daten' })) +
+      panel('Top-Risiken', table([
+        { t: 'Asset', r: r => esc(r.asset_id) }, { t: 'Score', r: r => num(r.score) },
+        { t: 'Stufe', r: r => esc(r.level) }, { t: 'Zeit', ts: true, r: r => short(r.ts) }
+      ], d.top_risks, { empty: 'Keine Risikobewertungen' })) + '</div>' +
+      panel('Hinweis', '<p class="muted">Kennzahlen sind automatisch aus lokalen SOC-Daten abgeleitet ' +
+        'und keine zertifizierte Sicherheitsgarantie. Nicht vorhandene Datenquellen senken die Datenqualität.</p>');
+  };
+
+  async function intelCaseAction(act, id) {
+    const c = window.__riskCase;
+    if (!c) return;
+    let body;
+    if (act === 'status') {
+      const status = prompt('Neuer Status:\nNeu, Analyse, Maßnahme erforderlich, In Bearbeitung, ' +
+        'Beobachtung, Akzeptiert, Behoben, Geschlossen', c.status);
+      if (!status) return;
+      const reason = prompt('Begründung (bei Abschluss Pflicht):', '') || '';
+      body = { status: status, reason: reason };
+    } else if (act === 'comment') {
+      const comment = prompt('Kommentar:');
+      if (!comment) return;
+      await api('/api/intelligence/risk-cases/' + id + '/comment', { method: 'POST', body: JSON.stringify({ comment: comment }) });
+      toast('Kommentar gespeichert', 'ok'); openRiskCase(id); return;
+    } else if (act === 'link') {
+      const module = prompt('Quellmodul (z. B. risk_assessments):');
+      if (!module) return;
+      const ref = prompt('Referenz-ID:');
+      if (!ref) return;
+      body = { link_type: 'manuell', ref_module: module, ref_id: ref };
+    } else if (act === 'accept') {
+      const reason = prompt('Begründung der Risikoakzeptanz:');
+      if (!reason) return;
+      const approver = prompt('Genehmiger:', S.user ? S.user.username : '');
+      body = { reason: reason, approver: approver || '', expires_at: prompt('Ablaufdatum (optional):', '') || '' };
+    } else return;
+    try {
+      await api('/api/intelligence/risk-cases/' + id + (act === 'accept' ? '/accept' :
+        act === 'link' ? '/link' : '/status'), { method: 'POST', body: JSON.stringify(body) });
+      toast(act === 'accept' ? 'Risikoakzeptanz genehmigt und auditiert' : 'Risk Case aktualisiert', 'ok');
+      openRiskCase(id);
+    } catch (e) { toast(e.message, 'err'); }
+  }
 
   async function incidentDetail(id) {
     try {
@@ -3411,6 +3634,13 @@
         toast('Endpoint-Status aktualisiert', 'ok');
         closeModal(); route();
         return;
+      } else if (act === 'rc-create') {
+        await api('/api/intelligence/risk-cases', { method: 'POST', body: JSON.stringify({
+          title: val('rc-title'), owner: val('rc-owner'), priority: val('rc-priority'),
+          due_at: val('rc-due'), description: val('rc-desc')
+        }) });
+        closeModal(); toast('Risk Case angelegt', 'ok'); route();
+        return;
       } else return;
 
       if (act.indexOf('inc-') === 0 && inc) {
@@ -3624,12 +3854,53 @@
     if (notifOpen) { openNotificationRef(notifOpen.dataset.notifOpen, notifOpen.dataset.refId); return; }
     const iamBtn = e.target.closest('[data-iam]');
     if (iamBtn) { await handleIamAction(iamBtn); return; }
+    const intelAct = e.target.closest('[data-intel-act]');
+    if (intelAct) { await handleIntelAction(intelAct.dataset.intelAct, intelAct); return; }
+    const intelCfg = e.target.closest('[data-intel-config]');
+    if (intelCfg) {
+      if (!can('risk_config.manage')) return toast('Keine Berechtigung zur Konfigurationsänderung', 'err');
+      const value = prompt('Neuer numerischer Wert für ' + intelCfg.dataset.intelConfig + ':');
+      if (value == null) return;
+      try {
+        await api('/api/intelligence/config/' + encodeURIComponent(intelCfg.dataset.intelConfig),
+          { method: 'PUT', body: JSON.stringify({ value: String(value).trim() }) });
+        toast('Konfiguration geändert und auditiert', 'ok'); route();
+      } catch (err) { toast(err.message, 'err'); }
+      return;
+    }
+    const intelRec = e.target.closest('[data-intel-rec]');
+    if (intelRec) {
+      const status = prompt('Neuer Status: offen, in Bearbeitung, abgeschlossen, verworfen');
+      if (!status) return;
+      const reason = prompt('Begründung:', '') || '';
+      try {
+        await api('/api/intelligence/recommendations/' + intelRec.dataset.intelRec + '/status',
+          { method: 'POST', body: JSON.stringify({ status: status, reason: reason }) });
+        toast('Empfehlungsstatus geändert', 'ok'); route();
+      } catch (err) { toast(err.message, 'err'); }
+      return;
+    }
+    const intelCase = e.target.closest('[data-intel-case]');
+    if (intelCase) { await openRiskCase(intelCase.dataset.intelCase); return; }
+    const intelCaseAct = e.target.closest('[data-intel-case-act]');
+    if (intelCaseAct) { await intelCaseAction(intelCaseAct.dataset.intelCaseAct, intelCaseAct.dataset.id); return; }
+    const intelExport = e.target.closest('[data-intel-export]');
+    if (intelExport) {
+      const f = intelExport.dataset.intelExport;
+      download('/api/intelligence/reports/export?format=' + encodeURIComponent(f) + '&period_days=30',
+        'soc-intelligence.' + f);
+      return;
+    }
     const btn = e.target.closest('[data-act]');
     if (btn) { await doAction(btn); return; }
     const mb = e.target.closest('[data-mact]');
     if (mb) { await doModalAction(mb); return; }
     const tab = e.target.closest('[data-tab]');
-    if (tab) { renderIncidentTab(tab.dataset.tab); return; }
+    if (tab) {
+      if ($('#rc-tabs') && $('#rc-tabs').contains(tab)) renderRiskCaseTab(tab.dataset.tab);
+      else renderIncidentTab(tab.dataset.tab);
+      return;
+    }
     const inc = e.target.closest('[data-incident]');
     if (inc) { e.preventDefault(); incidentDetail(inc.dataset.incident); return; }
     const ev = e.target.closest('[data-event]');

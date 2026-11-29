@@ -80,7 +80,7 @@ def test_schema_v6_is_idempotent_and_seeds_real_defaults():
     db.init_db()
     db.init_db()
     with db.session() as con:
-        assert db.one(con, "SELECT value FROM schema_meta WHERE key='version'")["value"] == "6"
+        assert int(db.one(con, "SELECT value FROM schema_meta WHERE key='version'")["value"]) >= 6
         assert db.one(con, "SELECT COUNT(*) n FROM sla_policies")["n"] == 4
         assert db.one(con, "SELECT COUNT(*) n FROM incident_categories")["n"] >= 10
         assert db.one(con, "SELECT first_response_minutes,work_target_minutes,resolution_minutes "

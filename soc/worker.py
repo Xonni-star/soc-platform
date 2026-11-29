@@ -389,7 +389,7 @@ def _syslog_stream_loop(port: int, tls: bool = False):
 
 def _run():
     # Lokale Importe vermeiden zyklische Modulabhängigkeiten beim Start.
-    from . import incident_notifications, ingestion_health, siem_metrics, sla, wazuh
+    from . import incident_notifications, ingestion_health, risk_engine, siem_metrics, sla, wazuh
 
     next_hb = time.time() + 30
     next_cleanup = time.time() + 3600
@@ -398,6 +398,7 @@ def _run():
     next_wazuh = time.time() + 30
     next_metrics = time.time() + config.LIVE_METRICS_PUBLISH_SECONDS
     next_sla = time.time() + config.SLA_CHECK_INTERVAL_SECONDS
+    next_intelligence = time.time() + min(60, config.INTELLIGENCE_INTERVAL_SECONDS)
     next_delivery = time.time() + 30
     while not _stop.is_set():
         try:
@@ -452,6 +453,17 @@ def _run():
             except Exception:
                 log.exception("SLA-Prüfung fehlgeschlagen")
             next_sla = time.time() + max(30, config.SLA_CHECK_INTERVAL_SECONDS)
+        if time.time() >= next_intelligence:
+            try:
+                with db.session(write=True) as con:
+                    score = risk_engine.calculate_security_score(con)
+                    risk_engine.assess_posture(con)
+                    risk_engine.build_feed(con)
+                    risk_engine.generate_recommendations(con)
+                log.info("Intelligence-Zyklus: Score %s/%s", score["score"], score["grade"])
+            except Exception:
+                log.exception("Intelligence-Berechnung fehlgeschlagen")
+            next_intelligence = time.time() + max(60, config.INTELLIGENCE_INTERVAL_SECONDS)
         if time.time() >= next_delivery:
             try:
                 delivered = incident_notifications.deliver_pending()

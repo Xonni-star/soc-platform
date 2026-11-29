@@ -77,6 +77,7 @@ PRIORITY_P3_MIN = float(os.getenv("SOC_PRIORITY_P3_MIN", "35"))
 # Ein kritisches Asset darf nicht allein wegen niedriger Severity auf P4 fallen.
 PRIORITY_CRITICAL_ASSET_FLOOR = float(os.getenv("SOC_PRIORITY_CRITICAL_ASSET_FLOOR", "25"))
 SLA_CHECK_INTERVAL_SECONDS = int(os.getenv("SOC_SLA_CHECK_INTERVAL", "60"))
+INTELLIGENCE_INTERVAL_SECONDS = int(os.getenv("SOC_INTELLIGENCE_INTERVAL", "900"))
 SLA_AUTO_ESCALATE = os.getenv("SOC_SLA_AUTO_ESCALATE", "1") == "1"
 NOTIFICATION_EMAIL_ENABLED = os.getenv("SOC_NOTIFICATION_EMAIL_ENABLED", "0") == "1"
 SMTP_HOST = os.getenv("SOC_SMTP_HOST", "127.0.0.1")

@@ -79,6 +79,16 @@ PERMISSIONS: dict[str, str] = {
     "sources.manage": "Datenquellen verwalten",
     "system.view": "Systemstatus ansehen",
     "system.configure": "Systemkonfiguration ändern",
+    "intelligence.view": "Intelligence Center ansehen",
+    "intelligence.manage": "Intelligence-Berechnungen ausführen",
+    "risk.view": "Risikobewertungen ansehen",
+    "risk.manage": "Risikobewertungen neu berechnen",
+    "risk_config.manage": "Risikogewichtungen und Schwellen ändern",
+    "risk_case.create": "Risk Cases erstellen",
+    "risk_case.update": "Risk Cases bearbeiten",
+    "risk_acceptance.approve": "Risikoakzeptanzen genehmigen",
+    "recommendation.manage": "Sicherheitsempfehlungen verwalten",
+    "executive.view": "Management- und Executive-Übersicht ansehen",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -107,6 +117,9 @@ _READ_VIEW = {
     "dashboard.view", "analytics.view", "events.view", "alerts.view",
     "incidents.view", "reports.view",
 }
+_INTEL_VIEW = {"intelligence.view", "risk.view", "executive.view"}
+_INTEL_MANAGE = _INTEL_VIEW | {"intelligence.manage", "risk.manage", "risk_config.manage",
+                             "risk_case.create", "risk_case.update", "recommendation.manage"}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
@@ -121,7 +134,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "sla.configure", "notifications.view", "notifications.configure",
         "saved_filters.manage", "incident_categories.manage", "incident_rules.manage",
-    },
+    } | _INTEL_MANAGE,
     "soc_manager": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "alerts.update", "alerts.assign", "alerts.resolve",
@@ -133,14 +146,15 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "sessions.view", "system.view",
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
-    },
+    } | _INTEL_VIEW | {"risk_case.create", "risk_case.update", "recommendation.manage",
+                       "risk_acceptance.approve"},
     "analyst_l1": {
         "dashboard.view", "events.view", "events.search", "events.ack",
         "alerts.view", "alerts.update", "alerts.assign",
         "incidents.view", "incidents.create", "incidents.update", "incidents.comment",
         "reports.view", "alerts.prioritize", "incidents.tasks", "sla.view",
         "notifications.view", "saved_filters.manage",
-    },
+    } | _INTEL_VIEW,
     "analyst_l2": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -151,7 +165,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "reports.view", "reports.export",
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
-    },
+    } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"},
     "analyst_l3": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -163,7 +177,8 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "reports.view", "reports.export", "audit.view",
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
-    },
+    } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update",
+                       "recommendation.manage", "executive.view"},
     "auditor": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
@@ -172,14 +187,15 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "security_log.view", "users.view", "roles.view", "permissions.view",
         "policies.view", "sessions.view", "system.view", "sources.view",
         "sla.view", "notifications.view",
-    },
-    "read_only": set(_READ_VIEW),
+    } | _INTEL_VIEW,
+    "read_only": set(_READ_VIEW) | {"intelligence.view"},
 }
 
 # Berechtigungen, die nur ein Super Admin vergeben darf.
 CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "users.delete", "roles.manage", "permissions.manage", "system.configure",
-    "integrations.manage", "soar.execute", "sessions.revoke",
+    "integrations.manage", "soar.execute", "sessions.revoke", "risk_config.manage",
+    "risk_acceptance.approve",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

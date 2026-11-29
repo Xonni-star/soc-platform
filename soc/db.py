@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 11
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -1006,6 +1006,202 @@ CREATE TABLE IF NOT EXISTS incident_reports (
 CREATE INDEX IF NOT EXISTS idx_incident_reports_incident ON incident_reports(incident_id, id);
 """
 
+# Phase 11 – Intelligence & Risk Center.
+# Alle Bewertungen werden als Snapshots historisiert; Berechnungsregeln und
+# Gewichtungen liegen konfigurierbar in risk_config. Keine Demo- oder Fantasiewerte.
+SCHEMA11 = r"""
+CREATE TABLE IF NOT EXISTS risk_config (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS security_score_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT 'global',
+  asset_group TEXT NOT NULL DEFAULT '',
+  period TEXT NOT NULL DEFAULT 'current',
+  score REAL NOT NULL,
+  grade TEXT NOT NULL,
+  factors TEXT NOT NULL DEFAULT '[]',
+  data_quality REAL NOT NULL DEFAULT 0,
+  data_quality_level TEXT NOT NULL DEFAULT 'unknown',
+  sources TEXT NOT NULL DEFAULT '[]',
+  limitations TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE INDEX IF NOT EXISTS idx_score_snapshots_scope ON security_score_snapshots(scope, ts);
+CREATE TABLE IF NOT EXISTS risk_assessments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  assessment_uid TEXT NOT NULL UNIQUE,
+  ts TEXT NOT NULL,
+  asset_id TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL,
+  score REAL NOT NULL,
+  level TEXT NOT NULL,
+  inherent_score REAL NOT NULL DEFAULT 0,
+  residual_score REAL NOT NULL DEFAULT 0,
+  factors TEXT NOT NULL DEFAULT '[]',
+  evidence TEXT NOT NULL DEFAULT '[]',
+  recommendations TEXT NOT NULL DEFAULT '[]',
+  data_quality REAL NOT NULL DEFAULT 0,
+  data_quality_level TEXT NOT NULL DEFAULT 'unknown',
+  sources TEXT NOT NULL DEFAULT '[]',
+  limitations TEXT NOT NULL DEFAULT '[]',
+  model_version TEXT NOT NULL DEFAULT '1.0',
+  created_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE INDEX IF NOT EXISTS idx_risk_assessments_asset ON risk_assessments(asset_id, ts);
+CREATE INDEX IF NOT EXISTS idx_risk_assessments_category ON risk_assessments(category, level);
+CREATE TABLE IF NOT EXISTS risk_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  assessment_id INTEGER NOT NULL,
+  asset_id TEXT NOT NULL DEFAULT '',
+  ts TEXT NOT NULL,
+  event TEXT NOT NULL,
+  old_score REAL,
+  new_score REAL NOT NULL,
+  old_level TEXT,
+  new_level TEXT NOT NULL,
+  measures TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(assessment_id) REFERENCES risk_assessments(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_risk_history_asset ON risk_history(asset_id, ts);
+CREATE TABLE IF NOT EXISTS intelligence_feed (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  category TEXT NOT NULL,
+  severity TEXT NOT NULL DEFAULT 'info',
+  source_module TEXT NOT NULL,
+  source_ref TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  asset_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new',
+  link_view TEXT NOT NULL DEFAULT '',
+  link_param TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_intel_feed_ts ON intelligence_feed(ts DESC);
+CREATE INDEX IF NOT EXISTS idx_intel_feed_filters ON intelligence_feed(category, severity, status);
+CREATE TABLE IF NOT EXISTS intelligence_correlations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  rule TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  confidence TEXT NOT NULL,
+  source_module TEXT NOT NULL,
+  source_ref TEXT NOT NULL DEFAULT '',
+  related_module TEXT NOT NULL DEFAULT '',
+  related_ref TEXT NOT NULL DEFAULT '',
+  asset_id TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '[]',
+  window_seconds INTEGER NOT NULL DEFAULT 0,
+  false_positive INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE INDEX IF NOT EXISTS idx_intel_corr_asset ON intelligence_correlations(asset_id, ts);
+CREATE TABLE IF NOT EXISTS security_recommendations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rec_uid TEXT NOT NULL UNIQUE,
+  ts TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  rationale TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'general',
+  asset_id TEXT NOT NULL DEFAULT '',
+  risk_id INTEGER,
+  priority TEXT NOT NULL DEFAULT 'beobachten',
+  expected_effect TEXT NOT NULL DEFAULT '',
+  effort TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'offen',
+  source TEXT NOT NULL DEFAULT 'automatic',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(risk_id) REFERENCES risk_assessments(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_recommendations_status ON security_recommendations(status, priority);
+CREATE TABLE IF NOT EXISTS risk_cases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_uid TEXT NOT NULL UNIQUE,
+  ts TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'Neu',
+  owner TEXT NOT NULL DEFAULT '',
+  priority TEXT NOT NULL DEFAULT 'Zeitnah',
+  due_at TEXT,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  updated_at TEXT NOT NULL,
+  closed_at TEXT,
+  closure_reason TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_risk_cases_status ON risk_cases(status, due_at);
+CREATE TABLE IF NOT EXISTS risk_case_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id INTEGER NOT NULL,
+  link_type TEXT NOT NULL,
+  ref_module TEXT NOT NULL,
+  ref_id TEXT NOT NULL,
+  added_by TEXT NOT NULL DEFAULT 'system',
+  added_at TEXT NOT NULL,
+  FOREIGN KEY(case_id) REFERENCES risk_cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_risk_case_links_case ON risk_case_links(case_id, link_type);
+CREATE TABLE IF NOT EXISTS risk_case_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id INTEGER NOT NULL,
+  ts TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  action TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(case_id) REFERENCES risk_cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_risk_case_actions_case ON risk_case_actions(case_id, ts);
+CREATE TABLE IF NOT EXISTS posture_assessments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  category TEXT NOT NULL,
+  score REAL NOT NULL,
+  level TEXT NOT NULL,
+  affected_systems INTEGER NOT NULL DEFAULT 0,
+  open_issues INTEGER NOT NULL DEFAULT 0,
+  trend TEXT NOT NULL DEFAULT 'unknown',
+  data_quality REAL NOT NULL DEFAULT 0,
+  recommendations TEXT NOT NULL DEFAULT '[]',
+  sources TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE INDEX IF NOT EXISTS idx_posture_category ON posture_assessments(category, ts);
+CREATE TABLE IF NOT EXISTS detection_coverage (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  technique_code TEXT NOT NULL,
+  rule_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'unknown',
+  evidence_ref TEXT NOT NULL DEFAULT '',
+  last_detected TEXT,
+  updated_at TEXT NOT NULL,
+  UNIQUE(technique_code, rule_id)
+);
+CREATE INDEX IF NOT EXISTS idx_detection_coverage_technique ON detection_coverage(technique_code, status);
+CREATE TABLE IF NOT EXISTS asset_risk_profiles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_id TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  risk_score REAL NOT NULL,
+  risk_level TEXT NOT NULL,
+  factors TEXT NOT NULL DEFAULT '[]',
+  sources TEXT NOT NULL DEFAULT '[]',
+  data_quality REAL NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE INDEX IF NOT EXISTS idx_asset_risk_asset ON asset_risk_profiles(asset_id, ts);
+"""
+
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -1071,6 +1267,7 @@ def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
         con.executescript(SCHEMA6)
+        con.executescript(SCHEMA11)
         _ensure_columns(con, "raw_events", {
             "source_type": "TEXT NOT NULL DEFAULT ''", "is_demo": "INTEGER NOT NULL DEFAULT 0",
             "attempts": "INTEGER NOT NULL DEFAULT 0", "next_attempt_at": "TEXT",
@@ -1175,6 +1372,38 @@ def init_db():
         _seed_admin(con)
         _seed_sources(con)
         _seed_phase6(con)
+        _seed_phase11(con)
+
+
+def _seed_phase11(con):
+    """Idempotente, dokumentierte Standardgewichte für Risiko- und Score-Modell."""
+    ts = now()
+    defaults = {
+        "risk.weight.vulnerability": ("12", "GewichtCVSS-basierter Schwachstellenrisiken (0-20)"),
+        "risk.weight.criticality": ("10", "Gewicht der Asset-Kritikalität (0-15)"),
+        "risk.weight.threat": ("10", "Gewicht bestätigter IOC-Treffer (0-12)"),
+        "risk.weight.alert": ("8", "Gewicht offener Alerts je nach Severity (0-12)"),
+        "risk.weight.incident": ("10", "Gewicht offener Incidents (0-15)"),
+        "risk.weight.exposure": ("6", "Gewicht externer Exposition (0-8)"),
+        "risk.weight.endpoint": ("6", "Gewicht Endpoint-Sicherheitszustand (0-8)"),
+        "risk.weight.network": ("5", "Gewicht Netzwerkauffälligkeiten (0-8)"),
+        "risk.weight.data_quality": ("5", "Gewicht Datenqualität/ Aktualität (0-8)"),
+        "risk.threshold.critical": ("70", "Risikowert ab Critical"),
+        "risk.threshold.high": ("50", "Risikowert ab High"),
+        "risk.threshold.medium": ("30", "Risikowert ab Medium"),
+        "risk.stale_days": ("30", "Alter eines Datenpunkts in Tagen, ab dem er als veraltet gilt"),
+        "risk.floor.critical_asset_confirmed": ("50", "Untergrenze für kritische Assets mit bestätigtem Treffer"),
+        "score.penalty.critical_incident": ("12", "Score-Abzug je kritischem Incident (0-20)"),
+        "score.penalty.critical_vuln": ("8", "Score-Abzug je kritischer Schwachstelle (0-15)"),
+        "score.penalty.ioc_hit": ("5", "Score-Abzug je aktivem IOC-Treffer (0-10)"),
+        "score.penalty.sla_breach": ("6", "Score-Abzug je SLA-Verletzung (0-10)"),
+        "score.penalty.source_down": ("5", "Score-Abzug je ausgefallener Datenquelle (0-10)"),
+        "score.model_version": ("1.0", "Version des dokumentierten Bewertungsmodells"),
+    }
+    for key, (value, description) in defaults.items():
+        con.execute(
+            "INSERT OR IGNORE INTO risk_config(key,value,description,updated_by,updated_at) "
+            "VALUES(?,?,?,'system',?)", (key, value, description, ts))
 
 
 def _seed_phase6(con):
