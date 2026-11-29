@@ -321,6 +321,28 @@ def totp_counter() -> int:
     return int(_now().timestamp()) // 30
 
 
+def totp_matching_counter(secret: str, code: str, window: int = 1) -> int | None:
+    """Gibt den bestätigten TOTP-Zeitschritt zurück, nicht die aktuelle Uhrzeit.
+
+    Damit bleibt die Replay-Sperre auch dann wirksam, wenn ein Code am Ende
+    seines 30-Sekunden-Fensters eingegeben und im nächsten Fenster erneut
+    verwendet wird (pyotp erlaubt beide Fenster).
+    """
+    stripped = str(code or "").strip()
+    if not secret or not stripped:
+        return None
+    try:
+        totp = pyotp.TOTP(secret, digits=6, interval=30)
+        current = totp_counter()
+        for delta in range(-window, window + 1):
+            step = current + delta
+            if hmac.compare_digest(totp.at(step * totp.interval), stripped):
+                return step
+    except (ValueError, TypeError):
+        return None
+    return None
+
+
 def qr_svg(secret: str, username: str) -> str:
     import io
     import qrcode

@@ -313,6 +313,40 @@ td.ts{color:var(--muted);font-size:10px;white-space:nowrap;font-variant-numeric:
 .iam-tabs button{background:transparent;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:7px 10px;font-size:11px}
 .iam-tabs button.active{color:var(--cyan);border-bottom-color:var(--cyan)}
 
+/* Phase 14 – Mission Control */
+.cmd-status-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line2);border-left:3px solid var(--cyan);border-radius:8px;background:linear-gradient(90deg,#12212e,#101823);font-size:12px}
+.cmd-status-banner>div{display:flex;align-items:center;gap:8px}
+.cmd-status-banner.operational{border-left-color:var(--green)}
+.cmd-status-banner.degraded{border-left-color:var(--yellow)}
+.cmd-status-banner.critical{border-left-color:var(--red)}
+.cmd-status-banner.maintenance{border-left-color:var(--purple)}
+.cmd-status-banner.unknown{border-left-color:var(--muted)}
+.cmd-dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 3px #35d8ff22;flex:none}
+.cmd-status-banner.operational .cmd-dot{background:var(--green);box-shadow:0 0 0 3px #2ecc7122}
+.cmd-status-banner.degraded .cmd-dot{background:var(--yellow);box-shadow:0 0 0 3px #f2c94c22}
+.cmd-status-banner.critical .cmd-dot{background:var(--red);box-shadow:0 0 0 3px #ff4d6a22;animation:cmdPulse 1.8s infinite}
+@keyframes cmdPulse{50%{opacity:.35}}
+.cmd-note{margin:10px 0;padding:8px 11px;border-radius:7px;border:1px solid #f2c94c55;background:#f2c94c11;color:#e8d69a;font-size:11px}
+.cmd-note.info{border-color:#35d8ff55;background:#35d8ff11;color:#b7e8f6}
+.cmd-note.warn{border-color:#ff9f4355;background:#ff9f4311;color:#f4c99b}
+.cmd-wall-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px;font-size:11px;color:var(--muted)}
+.cmd-wall-meta .btn{margin-left:auto}
+.cmd-wall-meta .btn+.btn{margin-left:0}
+body.cmd-wall-full main{padding:8px 12px}
+body.cmd-wall-full .view-head{margin-bottom:6px}
+body.cmd-wall-full .toolbar{position:sticky;top:0;z-index:3;background:var(--bg)}
+body.cmd-wall-full .panel{padding:8px}
+body.cmd-wall-full td{font-size:11px}
+@media(max-width:820px){
+  .cmd-status-banner{align-items:flex-start}
+  .cmd-wall-meta{gap:6px}
+  .cmd-wall-meta .btn{margin-left:0}
+}
+@media(max-width:480px){
+  .cmd-status-banner{flex-direction:column}
+  .cmd-wall-meta span{font-size:10px}
+}
+
 /* Dichte / Responsive */
 body.compact{font-size:12px}
 body.compact main{padding:14px 18px 30px}

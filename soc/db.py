@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 
 
 SCHEMA = r"""
@@ -1587,6 +1587,125 @@ CREATE TABLE IF NOT EXISTS ai_settings (
 """
 
 
+# Phase 14 – Command Center: nur Daten, die in P1–P13 nicht vorhanden sind.
+# Events, Alerts, Incidents, Aufgaben, Teams, SLA, Benachrichtigungen und
+# Integrationen bleiben die einzigen Quellen; hier liegen nur operative
+# Zustände, Zuordnungen und Schichtinformationen.
+SCHEMA14 = r"""
+CREATE TABLE IF NOT EXISTS command_status (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  status TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  actor_id INTEGER,
+  ts TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_command_status_ts ON command_status(id DESC);
+CREATE TABLE IF NOT EXISTS command_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS analyst_status (
+  user_id INTEGER PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'unknown',
+  note TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS analyst_availability (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  starts_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'available',
+  reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CHECK(ends_at > starts_at)
+);
+CREATE INDEX IF NOT EXISTS idx_analyst_availability_user ON analyst_availability(user_id, starts_at, ends_at);
+CREATE TABLE IF NOT EXISTS operation_task_dependencies (
+  task_id INTEGER NOT NULL,
+  depends_on INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  PRIMARY KEY(task_id, depends_on),
+  FOREIGN KEY(task_id) REFERENCES incident_tasks(id) ON DELETE CASCADE,
+  FOREIGN KEY(depends_on) REFERENCES incident_tasks(id) ON DELETE CASCADE,
+  CHECK(task_id <> depends_on)
+);
+CREATE INDEX IF NOT EXISTS idx_task_dependencies_depends_on ON operation_task_dependencies(depends_on);
+CREATE TABLE IF NOT EXISTS incident_command_roles (
+  incident_id INTEGER NOT NULL,
+  role TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  assigned_by TEXT NOT NULL DEFAULT 'system',
+  assigned_at TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY(incident_id, role),
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE,
+  FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_incident_command_roles_user ON incident_command_roles(user_id, active);
+CREATE TABLE IF NOT EXISTS command_notification_routes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_type TEXT NOT NULL,
+  role TEXT NOT NULL,
+  channels TEXT NOT NULL DEFAULT '["in_app"]',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  updated_at TEXT NOT NULL,
+  UNIQUE(event_type, role)
+);
+CREATE TABLE IF NOT EXISTS shifts (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  team_id TEXT NOT NULL DEFAULT '',
+  starts_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  CHECK(ends_at > starts_at)
+);
+CREATE INDEX IF NOT EXISTS idx_shifts_time ON shifts(starts_at, ends_at);
+CREATE TABLE IF NOT EXISTS shift_assignments (
+  shift_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  role TEXT NOT NULL DEFAULT 'member',
+  assigned_at TEXT NOT NULL,
+  assigned_by TEXT NOT NULL DEFAULT 'system',
+  PRIMARY KEY(shift_id, user_id),
+  FOREIGN KEY(shift_id) REFERENCES shifts(id) ON DELETE CASCADE,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_shift_assignments_user ON shift_assignments(user_id, shift_id);
+CREATE TABLE IF NOT EXISTS shift_handovers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shift_id TEXT NOT NULL,
+  from_user_id INTEGER NOT NULL,
+  to_user_id INTEGER NOT NULL,
+  summary TEXT NOT NULL DEFAULT '',
+  open_items TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL,
+  confirmed_at TEXT,
+  confirmed_by INTEGER,
+  FOREIGN KEY(shift_id) REFERENCES shifts(id) ON DELETE CASCADE,
+  FOREIGN KEY(from_user_id) REFERENCES users(id),
+  FOREIGN KEY(to_user_id) REFERENCES users(id),
+  CHECK(from_user_id <> to_user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_shift_handovers_shift ON shift_handovers(shift_id, status, id);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -1594,6 +1713,13 @@ def init_db():
         con.executescript(SCHEMA11)
         con.executescript(SCHEMA12)
         con.executescript(SCHEMA13)
+        con.executescript(SCHEMA14)
+        _ensure_columns(con, "escalation_rules", {
+            "next_rule_id": "INTEGER",
+            "cooldown_minutes": "INTEGER NOT NULL DEFAULT 0",
+            "max_level": "INTEGER NOT NULL DEFAULT 3",
+            "updated_by": "TEXT NOT NULL DEFAULT 'system'",
+        })
         _ensure_columns(con, "raw_events", {
             "source_type": "TEXT NOT NULL DEFAULT ''", "is_demo": "INTEGER NOT NULL DEFAULT 0",
             "attempts": "INTEGER NOT NULL DEFAULT 0", "next_attempt_at": "TEXT",

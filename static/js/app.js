@@ -22,10 +22,14 @@
     streamRows: [], liveHealthSeq: 0, liveData: {
       command: {}, monitoring: {}, sources: [], collectors: [], agents: [],
       health: [], integrationLogs: [], connections: [], wazuh: null
-    }
+    },
+    // Phase 14: begrenzte Live-Wall; Signale werden zusammengefasst, nicht pro Event gerendert.
+    cmdWall: { items: [], total: 0, last_updated_at: null, generated_at: null, stale: true },
+    cmdWallSeq: 0, cmdLastSignal: null, cmdIncidents: []
   };
   const AUTO_VIEWS = ['command', 'monitoring', 'stream', 'health', 'sources',
-    'collectors', 'agents', 'integration-logs'];
+    'collectors', 'agents', 'integration-logs',
+    'cmd-dashboard', 'cmd-wall', 'cmd-situation'];
   const SYSTEM_SOURCES = ['soc-internal', 'ingest-api', 'syslog', 'wazuh'];
   const SEVERITY_OPTIONS = [['', 'Alle'], ['critical', 'Kritisch'], ['high', 'Hoch'],
     ['medium', 'Mittel'], ['low', 'Niedrig'], ['info', 'Info']];
@@ -106,7 +110,13 @@
     audit_actor: 'actor_filter', audit_action: 'action', audit_entity: 'entity',
     src_ip: 'ip', stream_sort: '', stream_period: '', stream_demo: 'demo',
     intel_severity: 'severity', intel_category: 'category', case_status: 'status',
-    control_framework: 'framework_id', control_status: 'status'
+    control_framework: 'framework_id', control_status: 'status',
+    cmd_wall_kind: 'kind', cmd_wall_severity: 'severity', cmd_wall_q: 'q',
+    cmd_wall_limit: 'limit', cmd_wall_since: 'since', cmd_wall_until: 'until',
+    cmd_wall_offset: 'offset',
+    cmd_task_status: 'status', cmd_task_priority: 'priority', cmd_task_q: 'q',
+    cmd_task_incident: 'incident_id', cmd_notif_role: 'role', cmd_notif_q: 'q',
+    cmd_analytics_days: 'days', cmd_shift_from: 'from_ts', cmd_shift_to: 'to_ts'
   };
   function query(keys) {
     const p = new URLSearchParams();
@@ -236,7 +246,13 @@
     governance: 'compliance.view', 'compliance-controls': 'compliance.view',
     'compliance-audits': 'compliance.view', 'compliance-policies': 'compliance.view',
     'ai-copilot': 'ai.view', 'ai-providers': 'ai.view', 'ai-knowledge': 'ai.view',
-    'ai-guardrails': 'ai.view'
+    'ai-guardrails': 'ai.view',
+    'cmd-dashboard': 'command_center.view', 'cmd-wall': 'operations.view',
+    'cmd-situation': 'command_center.view', 'cmd-analysts': 'analysts.view',
+    'cmd-planning': 'operations.view', 'cmd-incident': 'incidents.view',
+    'cmd-escalation': 'operations.view', 'cmd-infrastructure': 'infrastructure.view',
+    'cmd-analytics': 'command_center.view', 'cmd-notifications': 'notifications.view',
+    'cmd-settings': 'command_center.view'
   };
 
   function applyNavPermissions() {
@@ -540,10 +556,15 @@
       } else if (msg.kind === 'collector') {
         S.liveCollectorNotice = msg;
         renderCollectorHint();
+      } else if (msg.kind === 'command') {
+        S.cmdLastSignal = msg;
+        if (S.view === 'cmd-wall') scheduleCmdWallRefresh();
       } else if (msg.kind === 'hello') {
         const recent = (msg.recent || []).map(x => Object.assign({ kind: 'event' }, x));
         if (!S.feed.length && recent.length) S.feed = recent;
       }
+      if (S.view === 'cmd-wall' && ['event', 'alert', 'incident', 'task', 'notification',
+        'sla', 'health'].includes(msg.kind)) scheduleCmdWallRefresh();
       setLiveIndicator(S.wsConnected);
     };
     socket.onclose = () => {
@@ -558,9 +579,16 @@
 
   function setLiveIndicator(connected) {
     const el = $('#live-state');
-    if (!el) return;
-    el.classList.toggle('off', !connected);
-    el.title = connected ? 'WebSocket verbunden' : 'WebSocket getrennt';
+    if (el) {
+      el.classList.toggle('off', !connected);
+      el.title = connected ? 'WebSocket verbunden' : 'WebSocket getrennt';
+    }
+    const cmd = $('#cmd-ws-state');
+    if (cmd) {
+      cmd.classList.toggle('low', !!connected);
+      cmd.classList.toggle('high', !connected);
+      cmd.textContent = connected ? 'Live verbunden' : 'Verbindung getrennt – Wiederverbindung läuft';
+    }
   }
 
   // ---------- Navigation ----------
@@ -586,7 +614,13 @@
     governance: 'Governance Center', 'compliance-controls': 'Controls & Nachweise',
     'compliance-audits': 'Audits & Maßnahmen', 'compliance-policies': 'Compliance-Richtlinien',
     'ai-copilot': 'KI-Analyse', 'ai-providers': 'KI-Provider', 'ai-knowledge': 'Wissensbasis',
-    'ai-guardrails': 'KI-Guardrails'
+    'ai-guardrails': 'KI-Guardrails',
+    'cmd-dashboard': 'Command Dashboard', 'cmd-wall': 'Live Operations Wall',
+    'cmd-situation': 'Sicherheitslage', 'cmd-analysts': 'Analysten & Teams',
+    'cmd-planning': 'Einsatzplanung', 'cmd-incident': 'Incident Coordination',
+    'cmd-escalation': 'Eskalationsmanagement', 'cmd-infrastructure': 'Infrastrukturübersicht',
+    'cmd-analytics': 'Operations Analytics', 'cmd-notifications': 'Benachrichtigungen',
+    'cmd-settings': 'Command Center Einstellungen'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -605,6 +639,12 @@
     'compliance-policies': 'GOVERNANCE & COMPLIANCE',
     'ai-copilot': 'KI-ASSISTENT', 'ai-providers': 'KI-ASSISTENT',
     'ai-knowledge': 'KI-ASSISTENT', 'ai-guardrails': 'KI-ASSISTENT',
+    'cmd-dashboard': 'MISSION CONTROL', 'cmd-wall': 'MISSION CONTROL',
+    'cmd-situation': 'MISSION CONTROL', 'cmd-analysts': 'MISSION CONTROL',
+    'cmd-planning': 'MISSION CONTROL', 'cmd-incident': 'MISSION CONTROL',
+    'cmd-escalation': 'MISSION CONTROL', 'cmd-infrastructure': 'MISSION CONTROL',
+    'cmd-analytics': 'MISSION CONTROL', 'cmd-notifications': 'MISSION CONTROL',
+    'cmd-settings': 'MISSION CONTROL',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -4078,6 +4118,7 @@
     const val = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
     try {
       if (handleLiveModalAction(btn, val)) return;
+      if (String(act || '').indexOf('cmd-') === 0) { await handleCmdModal(btn, val); return; }
       if (act === 'inc-status') {
         await api('/api/incidents/' + inc.id + '/status', { method: 'POST', body: JSON.stringify({ status: val('inc-status'), reason: val('inc-status-reason') }) });
         toast('Status gespeichert', 'ok');
@@ -4435,6 +4476,932 @@
     }
   }
 
+  // ---------- Phase 14: Mission Control ----------
+
+  const CMD_KINDS = [['', 'Alle'], ['event', 'Ereignis'], ['alert', 'Alarm'],
+    ['incident', 'Incident'], ['task', 'Aufgabe'], ['notification', 'Benachrichtigung'],
+    ['audit', 'Audit'], ['handover', 'Übergabe']];
+  const CMD_SEVERITIES = [['', 'Alle'], ['critical', 'Kritisch'], ['high', 'Hoch'],
+    ['medium', 'Mittel'], ['low', 'Niedrig'], ['info', 'Info'], ['P1', 'P1'], ['P2', 'P2'],
+    ['P3', 'P3'], ['P4', 'P4']];
+  const CMD_TASK_STATUSES = [['', 'Alle'], ['open', 'Offen'], ['in_progress', 'In Arbeit'],
+    ['blocked', 'Blockiert'], ['done', 'Erledigt']];
+  const CMD_TASK_PRIORITIES = [['', 'Alle'], ['P1', 'P1'], ['P2', 'P2'], ['P3', 'P3'], ['P4', 'P4']];
+  const CMD_ANALYST_STATUSES = ['unknown', 'available', 'busy', 'on_incident', 'offline'];
+  const CMD_AVAILABILITY_STATUSES = ['available', 'unavailable', 'on_call', 'offline'];
+  const CMD_COMMAND_ROLES = ['incident_commander', 'operations_lead', 'planning_lead',
+    'logistics_lead', 'communications_lead', 'scribe'];
+  const CMD_RULE_TRIGGERS = ['response_warning', 'response_breach', 'work_warning',
+    'work_breach', 'resolution_warning', 'resolution_breach'];
+  const CMD_EVENT_TYPES = ['incident_created', 'incident_assigned', 'sla_warning', 'sla_breach',
+    'incident_escalated', 'incident_status', 'incident_closed', 'comment_mention', 'task_due',
+    'report_exported'];
+  const CMD_ROLES = ['admin', 'soc_admin', 'soc_manager', 'analyst_l1', 'analyst_l2',
+    'analyst_l3', 'auditor', 'read_only'];
+  const CMD_CHANNELS = ['in_app', 'email'];
+
+  function cmdIso(value) {
+    if (!value) return '';
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? '' : d.toISOString().replace(/\.\d{3}Z$/, '+00:00');
+  }
+  function cmdHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' +
+      esc(sub) + '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function cmdNote(items, kind) {
+    if (!items || !items.length) return '';
+    return '<div class="cmd-note ' + esc(kind || 'warn') + '">' +
+      items.map(x => '<div>' + esc(x) + '</div>').join('') + '</div>';
+  }
+  function cmdOptions(items, selected, valueKey, labelKey) {
+    return (items || []).map(x => {
+      let v, l;
+      if (Array.isArray(x) && !valueKey) { v = x[0]; l = x[1]; }
+      else {
+        v = valueKey ? x[valueKey] : x;
+        l = labelKey ? (typeof labelKey === 'function' ? labelKey(x) : x[labelKey]) : x;
+      }
+      return '<option value="' + esc(v) + '"' + (String(v) === String(selected) ? ' selected' : '') +
+        '>' + esc(l) + '</option>';
+    }).join('');
+  }
+  async function cmdUserOptions(selected) {
+    const d = await api('/api/command/analysts');
+    return cmdOptions(d.items || [], selected, 'id', 'username');
+  }
+  async function cmdIncidentOptions(selected) {
+    const d = await api('/api/incidents?limit=100');
+    S.cmdIncidents = d.items || [];
+    return '<option value="">Incident wählen …</option>' +
+      cmdOptions(S.cmdIncidents, selected, 'id', r => (r.incident_uid || r.id) + ' · ' + r.title);
+  }
+  function cmdRefresh() { return '<button class="btn" data-act="refresh">Neu laden</button>'; }
+  function cmdGuard(permission) { return can(permission) ? '' : ' disabled'; }
+  function scheduleCmdWallRefresh() {
+    const now = Date.now();
+    if (now - (S.cmdWallSeq || 0) < 1200) return;
+    S.cmdWallSeq = now;
+    clearTimeout(S.cmdTimer);
+    S.cmdTimer = setTimeout(() => { if (S.view === 'cmd-wall') refreshActiveView(); }, 300);
+  }
+  async function cmdToggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else {
+        document.body.classList.add('cmd-wall-full');
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {
+      document.body.classList.remove('cmd-wall-full');
+      toast('Vollbildmodus ist in diesem Browser nicht verfügbar', 'warn');
+    }
+  }
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) document.body.classList.remove('cmd-wall-full');
+  });
+
+  async function loadCmdDashboard() {
+    const node = $('#cmd-dash-content');
+    if (!node) return;
+    try {
+      const [o, s] = await Promise.all([
+        api('/api/command/overview'), api('/api/command/status')
+      ]);
+      const k = o.kpis || {};
+      const cards = [
+        card('Neue Alarme', num(k.alerts_new), 'aktuell offen', '#ff9f43'),
+        card('Offene Incidents', num(k.incidents_open), 'kritisch: ' + num(k.incidents_critical), '#ff5f56'),
+        card('Offene Aufgaben', num(k.tasks_open), 'überfällig: ' + num(k.tasks_overdue), '#35d8ff'),
+        card('SLA-Verletzungen', num(k.sla_breaches), 'aus sla_tracking', '#ff5f56'),
+        card('Ereignisse 24 h', num(k.events_24h), 'Gesamt: ' + num(k.events_total), '#4b8dff'),
+        card('Freigaben', num(k.pending_approvals), 'SOAR ausstehend', '#a98bff')
+      ].join('');
+      node.innerHTML = '<div class="cmd-status-banner ' + esc(s.status) + '">' +
+        '<div><span class="cmd-dot"></span><b>Lage: ' + esc(s.status) + '</b></div>' +
+        '<span>' + esc((s.reasons || []).join(' · ')) + '</span></div>' +
+        '<div class="grid kpi">' + cards + '</div>' +
+        '<div class="grid two" style="margin-top:14px">' +
+        panel('Datenbasis', '<div class="detail-grid">' + [
+          ['Letztes Ereignis', short(o.latest && o.latest.event)],
+          ['Letzter Incident', short(o.latest && o.latest.incident)],
+          ['Letztes Audit', short(o.latest && o.latest.audit)],
+          ['Verbindungen', (o.sources_connected || []).join(', ') || 'unbekannt']
+        ].map(([a, b]) => '<div class="detail-item"><span>' + esc(a) + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>' +
+          cmdNote(o.limitations)) +
+        panel('Regelprüfung', '<div class="detail-grid">' +
+          Object.keys(s.inputs || {}).map(x => '<div class="detail-item"><span>' + esc(x) +
+            '</span><b>' + num(s.inputs[x]) + '</b></div>').join('') + '</div>' +
+          '<p class="muted" style="margin-top:10px">Bewertet: ' + esc(short(s.evaluated_at)) + '</p>') +
+        '</div>';
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-dashboard'] = async function () {
+    const actions = [cmdRefresh()];
+    if (can('command_center.manage')) actions.unshift(
+      '<button class="btn" data-cmd="cmd-situation-set">Lage setzen</button>',
+      '<button class="btn" data-cmd="cmd-settings-open">Schwellenwerte</button>');
+    $('#main').innerHTML = cmdHead('Command Dashboard',
+      'Aktuelle Lage aus eigenen Event-, Incident-, Aufgaben- und SLA-Daten.', actions) +
+      '<div id="cmd-dash-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdDashboard;
+    await loadCmdDashboard();
+  };
+
+  async function loadCmdWall() {
+    const node = $('#cmd-wall-content');
+    if (!node) return;
+    try {
+      const d = await api('/api/command/wall?' + query([
+        'cmd_wall_kind', 'cmd_wall_severity', 'cmd_wall_q', 'cmd_wall_limit', 'cmd_wall_offset'
+      ]).toString());
+      S.cmdWall = d;
+      const offset = Number(S.filters.cmd_wall_offset || 0);
+      const pageSize = Number(S.filters.cmd_wall_limit || 50);
+      node.innerHTML = toolbar([
+        { key: 'cmd_wall_kind', label: 'Typ', type: 'select', options: CMD_KINDS },
+        { key: 'cmd_wall_severity', label: 'Schwere', type: 'select', options: CMD_SEVERITIES },
+        { key: 'cmd_wall_q', label: 'Suche', placeholder: 'Titel oder Referenz' },
+        { key: 'cmd_wall_limit', label: 'Zeilen', type: 'select',
+          options: [['25', '25'], ['50', '50'], ['100', '100'], ['250', '250'], ['500', '500']] }
+      ]) + '<div class="cmd-wall-meta">' +
+        '<span>' + num(d.total) + ' Einträge · ' + num(d.items.length) + ' geladen</span>' +
+        '<span>Letzter Eintrag: ' + esc(short(d.last_updated_at)) + '</span>' +
+        '<span>Erzeugt: ' + esc(short(d.generated_at)) + '</span>' +
+        '<span class="badge ' + (d.stale ? 'high' : 'low') + '">' +
+        (d.stale ? 'veraltet' : 'aktuell') + '</span>' +
+        '<span id="cmd-ws-state" class="badge ' + (S.wsConnected ? 'low' : 'high') + '">' +
+        (S.wsConnected ? 'Live verbunden' : 'Verbindung getrennt – Wiederverbindung läuft') + '</span>' +
+        '<button class="btn ghost small" data-cmd="cmd-wall-prev"' + (offset <= 0 ? ' disabled' : '') +
+        '>Zurück</button>' +
+        '<button class="btn ghost small" data-cmd="cmd-wall-next"' +
+        (offset + d.items.length >= d.total ? ' disabled' : '') + '>Weiter</button></div>' +
+        (d.stale ? '<div class="cmd-note warn">Keine aktuellen Signale innerhalb der letzten fünf Minuten. ' +
+          'Die Wall zeigt weiterhin echte, aber nicht mehr aktuelle Daten.</div>' : '') +
+        table([
+          { t: 'Zeit', ts: true, r: r => short(r.ts) },
+          { t: 'Typ', r: r => sev(r.kind) },
+          { t: 'Schwere', r: r => sev(r.severity) },
+          { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Status', r: r => statusBadge(r.status || '–') },
+          { t: 'Referenz', r: r => esc(r.ref_id || '–') },
+          { t: 'Detail', r: r => '<button class="btn ghost small" data-cmd="cmd-wall-open" data-id="' +
+            esc(r.id) + '" data-kind="' + esc(r.kind) + '">Öffnen</button>' }
+        ], d.items, { empty: 'Keine Einträge im Zeitfenster – echte Daten, keine Platzhalter.' });
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-wall'] = async function () {
+    $('#main').innerHTML = cmdHead('Live Operations Wall',
+      'Gebündelte operative Signale aus Events, Alarmen, Incidents, Aufgaben und Benachrichtigungen.',
+      ['<button class="btn" data-cmd="cmd-wall-fullscreen">Vollbild</button>', cmdRefresh()]) +
+      '<p class="muted">WebSocket-Signale werden gebündelt und höchstens alle 1,2 Sekunden nachgeladen; ' +
+      'die Verbindung verbindet sich automatisch erneut.</p><div id="cmd-wall-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdWall;
+    await loadCmdWall();
+  };
+
+  async function loadCmdSituation() {
+    const node = $('#cmd-situation-content');
+    if (!node) return;
+    try {
+      const [s, o] = await Promise.all([
+        api('/api/command/status'), api('/api/command/overview')
+      ]);
+      node.innerHTML = '<div class="cmd-status-banner ' + esc(s.status) + '">' +
+        '<div><span class="cmd-dot"></span><b>' + esc(s.status) + '</b></div>' +
+        '<span>' + esc((s.reasons || []).join(' · ')) + '</span></div>' +
+        '<div class="grid three">' +
+        panel('Manueller Status', s.manual_status ?
+          '<div class="detail-grid">' + [
+            ['Status', s.manual_status.status], ['Grund', s.manual_status.reason],
+            ['Benutzer', s.manual_status.actor], ['Zeit', short(s.manual_status.ts)]
+          ].map(([a, b]) => '<div class="detail-item"><span>' + esc(a) + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>' :
+          empty('Noch kein manueller Lagebericht erstellt')) +
+        panel('Systemprüfung', '<div class="detail-grid">' + [
+          ['Health', s.health && s.health.status], ['Befunde', s.health && s.health.findings]
+        ].map(([a, b]) => '<div class="detail-item"><span>' + esc(a) + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>') +
+        panel('Datenverfügbarkeit', '<p>' + (o.data_available ?
+          'Echte Daten aus Event-, Alarm- und Incident-Tabellen vorhanden.' :
+          'Keine Ereignisse, Alarme oder Incidents vorhanden – Nullwerte sind echte Werte.') + '</p>' +
+          cmdNote(o.limitations)) +
+        '</div>' +
+        panel('Eingangsgrößen der Regelprüfung', table([
+          { t: 'Größe', r: r => esc(r[0]) }, { t: 'Wert', num: true, r: r => num(r[1]) }
+        ], Object.entries(s.inputs || {})));
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-situation'] = async function () {
+    const actions = [cmdRefresh()];
+    if (can('command_center.manage')) actions.unshift(
+      '<button class="btn primary" data-cmd="cmd-situation-set">Lagebericht setzen</button>');
+    $('#main').innerHTML = cmdHead('Sicherheitslage',
+      'Regelbasierte Lagebewertung aus echten Kennzahlen; manuelle Bewertungen sind auditiert.', actions) +
+      '<div id="cmd-situation-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdSituation;
+    await loadCmdSituation();
+  };
+
+  async function loadCmdAnalysts() {
+    const node = $('#cmd-analysts-content');
+    if (!node) return;
+    try {
+      const [a, t] = await Promise.all([
+        api('/api/command/analysts'), api('/api/command/teams')
+      ]);
+      const analystRows = (a.items || []).map(x => [
+        esc(x.username), esc(x.full_name), statusBadge(x.status),
+        x.availability ? esc(x.availability.status) + ' · ' + esc(short(x.availability.starts_at)) : 'unbekannt',
+        num(x.open_incidents), num(x.open_tasks),
+        '<button class="btn ghost small" data-cmd="cmd-analyst-status" data-id="' + esc(x.id) + '">Status</button>' +
+        '<button class="btn ghost small" data-cmd="cmd-availability-add" data-id="' + esc(x.id) + '">Verfügbarkeit</button>' +
+        (x.availability ? '<button class="btn ghost small danger" data-cmd="cmd-availability-del" data-id="' +
+          esc(x.availability.id) + '">Entfernen</button>' : '')
+      ]);
+      node.innerHTML = panel('Analysten', table([
+        { t: 'Benutzer', r: r => r[0] }, { t: 'Name', r: r => r[1] },
+        { t: 'Status', r: r => r[2] }, { t: 'Verfügbarkeit', r: r => r[3] },
+        { t: 'Incidents', num: true, r: r => r[4] }, { t: 'Aufgaben', num: true, r: r => r[5] },
+        { t: 'Aktionen', r: r => r[6] }
+      ], analystRows, { empty: 'Keine aktiven Analysten mit SOC-Rolle vorhanden.' })) +
+        panel('Teams', (can('teams.manage') ?
+          '<div class="row-actions" style="margin-bottom:8px"><button class="btn" data-cmd="cmd-team-new">Team anlegen</button></div>' : '') +
+          table([
+            { t: 'Team', r: r => esc(r.name) + '<div class="muted">' + esc(r.id) + '</div>' },
+            { t: 'Mitglieder', r: r => (r.members || []).map(m => esc(m.username) + ' (' + esc(m.role) + ')').join(', ') || '–' },
+            { t: 'Offene Incidents', num: true, r: r => num(r.open_incidents) },
+            { t: 'Aktionen', r: r => can('teams.manage') ?
+              '<button class="btn ghost small" data-cmd="cmd-team-member" data-id="' + esc(r.id) + '">Mitglied</button>' +
+              (r.members || []).map(m => '<button class="btn ghost small danger" data-cmd="cmd-team-member-del" ' +
+                'data-id="' + esc(m.id) + '" data-value="' + esc(r.id) + '">− ' + esc(m.username) + '</button>').join('') : '–' }
+          ], t.items, { empty: 'Keine Teams angelegt.' }));
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-analysts'] = async function () {
+    $('#main').innerHTML = cmdHead('Analysten & Teams',
+      'Verfügbarkeit, Auslastung und Zuständigkeiten aus Benutzern, Teams und Incidents.', [cmdRefresh()]) +
+      '<div id="cmd-analysts-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdAnalysts;
+    await loadCmdAnalysts();
+  };
+
+  async function loadCmdPlanning() {
+    const node = $('#cmd-planning-content');
+    if (!node) return;
+    try {
+      const [t, s] = await Promise.all([
+        api('/api/command/tasks?' + query([
+          'cmd_task_status', 'cmd_task_priority', 'cmd_task_q', 'cmd_task_incident'
+        ]).toString()),
+        api('/api/command/shifts?' + query(['cmd_shift_from', 'cmd_shift_to']).toString())
+      ]);
+      node.innerHTML = panel('Einsatzaufgaben', toolbar([
+        { key: 'cmd_task_status', label: 'Status', type: 'select', options: CMD_TASK_STATUSES },
+        { key: 'cmd_task_priority', label: 'Priorität', type: 'select', options: CMD_TASK_PRIORITIES },
+        { key: 'cmd_task_q', label: 'Suche', placeholder: 'Titel' }
+      ]) + (can('tasks.manage') ?
+        '<div class="row-actions" style="margin-bottom:8px"><button class="btn primary" data-cmd="cmd-task-new">Aufgabe anlegen</button></div>' : '') +
+        table([
+          { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Incident', num: true, r: r => num(r.incident_id) },
+          { t: 'Priorität', r: r => sev(r.priority) },
+          { t: 'Status', r: r => statusBadge(r.status) },
+          { t: 'Zugewiesen', r: r => esc(r.assigned_to || '–') },
+          { t: 'Fällig', ts: true, r: r => short(r.due_at) },
+          { t: 'Abhängigkeiten', r: r => (r.depends_on || []).map(x => '#' + esc(x)).join(', ') || '–' },
+          { t: 'Aktionen', r: r => (can('tasks.manage') ?
+            '<button class="btn ghost small" data-cmd="cmd-task-edit" data-id="' + esc(r.id) + '">Bearbeiten</button>' +
+            '<button class="btn ghost small" data-cmd="cmd-task-complete" data-id="' + esc(r.id) + '">Abschließen</button>' +
+            '<button class="btn ghost small" data-cmd="cmd-task-dep-add" data-id="' + esc(r.id) + '">Abhängigkeit</button>' +
+            (r.depends_on || []).map(d => '<button class="btn ghost small danger" data-cmd="cmd-task-dep-del" ' +
+              'data-id="' + esc(r.id) + '" data-value="' + esc(d) + '">−#' + esc(d) + '</button>').join('') : '') +
+            (can('tasks.assign') ? '<button class="btn ghost small" data-cmd="cmd-task-assign" data-id="' +
+              esc(r.id) + '">Zuweisen</button>' : '') }
+        ], t.items, { empty: 'Keine Aufgaben für diese Filter vorhanden.' })) +
+        panel('Schichtplanung & Übergaben', (can('shift_management.manage') ?
+          '<div class="row-actions" style="margin-bottom:8px"><button class="btn" data-cmd="cmd-shift-new">Schicht anlegen</button></div>' : '') +
+          table([
+            { t: 'Schicht', r: r => esc(r.name) + '<div class="muted">' + esc(r.id) + '</div>' },
+            { t: 'Zeitraum', r: r => esc(short(r.starts_at)) + ' – ' + esc(short(r.ends_at)) },
+            { t: 'Team', r: r => esc(r.team_id || '–') },
+            { t: 'Besetzung', r: r => (r.assignments || []).map(x => esc(x.username) + ' (' + esc(x.role) + ')').join(', ') || '–' },
+            { t: 'Übergaben', r: r => (r.handovers || []).map(h => statusBadge(h.status) + ' ' +
+              esc(short(h.created_at)) + (can('shift_management.manage') && h.status === 'pending' ?
+                ' <button class="btn ghost small" data-cmd="cmd-handover-confirm" data-id="' +
+                esc(h.id) + '">Bestätigen</button>' : '')).join(' ') || '–' },
+            { t: 'Aktionen', r: r => can('shift_management.manage') ?
+              '<button class="btn ghost small" data-cmd="cmd-shift-assign" data-id="' + esc(r.id) + '">Besetzen</button>' +
+              '<button class="btn ghost small" data-cmd="cmd-handover-new" data-id="' + esc(r.id) + '">Übergabe</button>' : '–' }
+          ], s.items, { empty: 'Keine Schichten im Planungszeitraum.' }));
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-planning'] = async function () {
+    $('#main').innerHTML = cmdHead('Einsatzplanung',
+      'Aufgaben mit Abhängigkeiten sowie Schichten und Übergaben – alle Änderungen auditiert.', [cmdRefresh()]) +
+      '<div id="cmd-planning-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdPlanning;
+    await loadCmdPlanning();
+  };
+
+  async function loadCmdIncident() {
+    const node = $('#cmd-incident-content');
+    if (!node) return;
+    try {
+      const options = await cmdIncidentOptions(S.filters.cmd_task_incident);
+      const selected = S.filters.cmd_task_incident || (S.cmdIncidents[0] ? String(S.cmdIncidents[0].id) : '');
+      if (!selected) {
+        node.innerHTML = '<label class="field"><span>Incident</span><select data-filter="cmd_task_incident">' +
+          options + '</select></label>' + empty('Keine Incidents vorhanden.');
+        return;
+      }
+      const d = await api('/api/command/incidents/' + encodeURIComponent(selected) + '/command');
+      node.innerHTML = '<label class="field"><span>Incident</span><select data-filter="cmd_task_incident">' +
+        options + '</select></label>' +
+        panel('Kommandorollen', (can('incidents.coordinate') ?
+          '<div class="row-actions" style="margin-bottom:8px"><button class="btn" data-cmd="cmd-role-assign" data-id="' +
+          esc(selected) + '">Rolle besetzen</button></div>' : '') +
+          table([
+            { t: 'Rolle', r: r => esc(r.role) }, { t: 'Benutzer', r: r => esc(r.username) },
+            { t: 'Name', r: r => esc(r.full_name || '–') },
+            { t: 'Zugewiesen', ts: true, r: r => short(r.assigned_at) },
+            { t: 'Aktion', r: r => can('incidents.coordinate') ?
+              '<button class="btn ghost small danger" data-cmd="cmd-role-del" data-id="' + esc(selected) +
+              '" data-value="' + esc(r.role) + '">Freigeben</button>' : '–' }
+          ], d.roles, { empty: 'Noch keine Kommandorollen besetzt.' })) +
+        panel('Offene Rollen', d.unassigned && d.unassigned.length ?
+          d.unassigned.map(r => '<span class="badge">' + esc(r) + '</span>').join(' ') :
+          empty('Alle Rollen besetzt.'));
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-incident'] = async function () {
+    $('#main').innerHTML = cmdHead('Incident Coordination',
+      'Kommandorollen für bestehende Incidents aus der Incident-Verwaltung.', [cmdRefresh()]) +
+      '<div id="cmd-incident-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdIncident;
+    await loadCmdIncident();
+  };
+
+  async function loadCmdEscalation() {
+    const node = $('#cmd-escalation-content');
+    if (!node) return;
+    try {
+      const [r, e] = await Promise.all([
+        api('/api/command/escalation/rules'), api('/api/command/escalation/events?limit=100')
+      ]);
+      node.innerHTML = panel('Eskalationsregeln', (can('operations.manage') ?
+        '<div class="row-actions" style="margin-bottom:8px">' +
+        '<button class="btn" data-cmd="cmd-rule-new">Neue Regel</button>' +
+        '<button class="btn" data-cmd="cmd-rule-simulate">Regel prüfen</button></div>' : '') +
+        table([
+          { t: 'Name', r: r => esc(r.name) },
+          { t: 'Auslöser', r: r => esc(r.trigger_type) },
+          { t: 'Priorität', r: r => sev(r.priority_code || 'info') },
+          { t: 'Stufe', num: true, r: r => num(r.level) + ' / ' + num(r.max_level) },
+          { t: 'Cooldown', num: true, r: r => num(r.cooldown_minutes) + ' min' },
+          { t: 'Ziel', r: r => esc([r.target_team, r.target_role,
+            (JSON.parse(r.target_users || '[]') || []).join(', ')].filter(Boolean).join(' · ') || '–') },
+          { t: 'Status', r: r => statusBadge(r.active ? 'active' : 'disabled') },
+          { t: 'Aktionen', r: r => '<button class="btn ghost small" data-cmd="cmd-rule-simulate" data-id="' +
+            esc(r.id) + '">Simulation</button>' + (can('operations.manage') ?
+            '<button class="btn ghost small" data-cmd="cmd-rule-edit" data-id="' + esc(r.id) + '">Bearbeiten</button>' +
+            '<button class="btn ghost small" data-cmd="cmd-rule-toggle" data-id="' + esc(r.id) +
+            '" data-value="' + esc(r.active) + '">' + (r.active ? 'Deaktivieren' : 'Aktivieren') + '</button>' : '') }
+        ], r.items, { empty: 'Keine Eskalationsregeln vorhanden.' })) +
+        panel('Eskalationsereignisse', table([
+          { t: 'Zeit', ts: true, r: r => short(r.ts) },
+          { t: 'Incident', r: r => esc(r.incident_uid || r.incident_id) },
+          { t: 'Auslöser', r: r => esc(r.trigger_type) },
+          { t: 'Stufe', num: true, r: r => num(r.level) },
+          { t: 'Grund', r: r => esc(r.reason || '–') }
+        ], e.items, { empty: 'Keine Eskalationen protokolliert.' }));
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-escalation'] = async function () {
+    $('#main').innerHTML = cmdHead('Eskalationsmanagement',
+      'Bestehende SLA-Eskalationsregeln mit Zyklus-, Doppel- und Cooldown-Schutz.', [cmdRefresh()]) +
+      '<div id="cmd-escalation-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdEscalation;
+    await loadCmdEscalation();
+  };
+
+  async function loadCmdInfrastructure() {
+    const node = $('#cmd-infrastructure-content');
+    if (!node) return;
+    try {
+      const d = await api('/api/command/infrastructure');
+      node.innerHTML = '<div class="grid three">' +
+        panel('Systemzustand', '<div class="cmd-status-banner ' + esc(d.health.status) + '">' +
+          '<b>' + esc(d.health.status) + '</b><span>' + num((d.health.findings || []).length) + ' Befunde</span></div>' +
+          '<p class="muted">Verifizierte Integrationen: ' +
+          esc((d.integration_types || []).join(', ') || 'unbekannt') + '</p>') +
+        panel('Befunde', table([
+          { t: 'Schwere', r: r => sev(r.level || r.severity) },
+          { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Detail', r: r => esc(r.detail || '–') }
+        ], d.health.findings, { empty: 'Keine Befunde aus der regelbasierten Prüfung.' })) +
+        panel('Komponenten', table([
+          { t: 'Bereich', r: r => esc(r.label) },
+          { t: 'Gesamt', num: true, r: r => num(r.total) },
+          { t: 'Auffällig', num: true, r: r => num(r.issues) }
+        ], d.groups)) + '</div>' + cmdNote(d.limitations);
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-infrastructure'] = async function () {
+    $('#main').innerHTML = cmdHead('Infrastrukturübersicht',
+      'Technischer Zustand aus Quellen, Collectorn, Endpunkten, Assets und Healthprüfung.', [cmdRefresh()]) +
+      '<div id="cmd-infrastructure-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdInfrastructure;
+    await loadCmdInfrastructure();
+  };
+
+  async function loadCmdAnalytics() {
+    const node = $('#cmd-analytics-content');
+    if (!node) return;
+    try {
+      const d = await api('/api/command/analytics?' + query(['cmd_analytics_days']).toString());
+      const metric = (label, value) => card(label,
+        value.available ? num(value.average_minutes) + ' min' : 'unbekannt',
+        value.available ? 'Median ' + num(value.median_minutes) + ' min · n=' + num(value.sample) :
+          (value.reason || 'keine belastbaren Zeitpunkte'), '#35d8ff');
+      node.innerHTML = '<label class="field"><span>Zeitraum</span><select data-filter="cmd_analytics_days">' +
+        cmdOptions([['7', '7 Tage'], ['30', '30 Tage'], ['90', '90 Tage']], d.days) + '</select></label>' +
+        '<div class="grid kpi" style="margin-top:10px">' +
+        metric('MTTD', d.mtd) + metric('MTTA', d.mtta) + metric('MTTR', d.mttr) + metric('MTR', d.mtr) + '</div>' +
+        '<div class="grid two" style="margin-top:14px">' +
+        panel('SLA', '<div class="detail-grid">' + [
+          ['Erfasst', d.sla.tracked], ['Verletzungen', d.sla.breaches],
+          ['Einhaltung', d.sla.compliance_percent == null ? 'unbekannt' : num(d.sla.compliance_percent) + ' %'],
+          ['Incidents im Fenster', d.incidents_in_window]
+        ].map(([a, b]) => '<div class="detail-item"><span>' + esc(a) + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>') +
+        panel('Tagesverlauf', table([
+          { t: 'Tag', r: r => esc(r.day) }, { t: 'Ereignisse', num: true, r: r => num(r.events_n) },
+          { t: 'Alarme', num: true, r: r => num(r.alerts_n) },
+          { t: 'Incidents', num: true, r: r => num(r.incidents_n) }
+        ], d.trend, { empty: 'Keine Daten im gewählten Zeitraum.' })) + '</div>' +
+        cmdNote(d.limitations);
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-analytics'] = async function () {
+    $('#main').innerHTML = cmdHead('Operations Analytics',
+      'MTTD, MTTA, MTTR und MTR ausschließlich aus belegten Zeitpunkten bestehender Incidents.', [cmdRefresh()]) +
+      '<div id="cmd-analytics-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdAnalytics;
+    await loadCmdAnalytics();
+  };
+
+  async function loadCmdNotifications() {
+    const node = $('#cmd-notifications-content');
+    if (!node) return;
+    try {
+      const [n, r] = await Promise.all([
+        api('/api/command/notifications?' + query(['cmd_notif_role', 'cmd_notif_q']).toString()),
+        api('/api/command/notifications/routes')
+      ]);
+      node.innerHTML = panel('Benachrichtigungen', toolbar([
+        { key: 'cmd_notif_role', label: 'Rolle', type: 'select',
+          options: [['', 'Alle']].concat(CMD_ROLES.map(x => [x, x])) },
+        { key: 'cmd_notif_q', label: 'Suche', placeholder: 'Titel oder Empfänger' }
+      ]) + (can('notifications.manage') ?
+        '<div class="row-actions" style="margin-bottom:8px"><button class="btn primary" data-cmd="cmd-notify-send">Benachrichtigung senden</button></div>' : '') +
+        table([
+          { t: 'Zeit', ts: true, r: r => short(r.ts) },
+          { t: 'Empfänger', r: r => esc(r.recipient) },
+          { t: 'Titel', r: r => esc(r.title) },
+          { t: 'Priorität', r: r => sev(r.priority) },
+          { t: 'Typ', r: r => esc(r.event_type || r.ref_type || '–') }
+        ], n.items, { empty: 'Keine Benachrichtigungen für diese Filter.' })) +
+        panel('Rollenrouten', (can('notifications.manage') ?
+          '<div class="row-actions" style="margin-bottom:8px"><button class="btn" data-cmd="cmd-route-new">Route anlegen</button></div>' : '') +
+          table([
+            { t: 'Ereignis', r: r => esc(r.event_type) },
+            { t: 'Rolle', r: r => esc(r.role) },
+            { t: 'Kanäle', r: r => esc((JSON.parse(r.channels || '[]') || []).join(', ')) },
+            { t: 'Status', r: r => statusBadge(r.active ? 'active' : 'disabled') },
+            { t: 'Aktionen', r: r => can('notifications.manage') ?
+              '<button class="btn ghost small" data-cmd="cmd-route-edit" data-id="' + esc(r.id) + '">Bearbeiten</button>' +
+              '<button class="btn ghost small danger" data-cmd="cmd-route-del" data-id="' + esc(r.id) + '">Löschen</button>' : '–' }
+          ], r.items, { empty: 'Keine Rollenrouten konfiguriert.' }));
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-notifications'] = async function () {
+    $('#main').innerHTML = cmdHead('Benachrichtigungen',
+      'Zentrale Benachrichtigungen und rollenabhängige Routen der bestehenden Infrastruktur.', [cmdRefresh()]) +
+      '<div id="cmd-notifications-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdNotifications;
+    await loadCmdNotifications();
+  };
+
+  async function loadCmdSettings() {
+    const node = $('#cmd-settings-content');
+    if (!node) return;
+    try {
+      const [s, status] = await Promise.all([
+        api('/api/command/settings'), api('/api/command/status')
+      ]);
+      const fields = [
+        ['status.warning_new_alerts', 'Warnschwelle neue Alarme'],
+        ['status.critical_open_incidents', 'Kritische Incidents ab'],
+        ['wall.default_limit', 'Standardzeilen der Wall'],
+        ['shift.handover_required', 'Übergabe erforderlich (1/0)']
+      ];
+      node.innerHTML = panel('Command-Center-Schwellenwerte',
+        '<div class="form-grid">' + fields.map(([key, label]) =>
+          '<div><label>' + esc(label) + '</label><input type="number" min="0" max="100000" id="cmd-set-' +
+          esc(key) + '" value="' + esc(s[key]) + '"></div>').join('') + '</div>' +
+        (can('command_center.manage') ?
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-cmd="cmd-settings-save">Speichern</button>' +
+          '<button class="btn" data-cmd="cmd-situation-set">Lagebericht setzen</button></div>' : '')) +
+        panel('Aktuelle Lage', '<div class="detail-grid">' + [
+          ['Status', status.status], ['Letzter manueller Eintrag', status.manual_status ?
+            status.manual_status.actor + ' · ' + short(status.manual_status.ts) : '–'],
+          ['Health', status.health && status.health.status]
+        ].map(([a, b]) => '<div class="detail-item"><span>' + esc(a) + '</span><b>' + esc(b) + '</b></div>').join('') + '</div>');
+    } catch (e) { node.innerHTML = errorState(e.message); }
+  }
+  VIEWS['cmd-settings'] = async function () {
+    $('#main').innerHTML = cmdHead('Command Center Einstellungen',
+      'Nur explizit freigegebene Schwellenwerte; jede Änderung wird mit alt/neu und Grund auditiert.', [cmdRefresh()]) +
+      '<div id="cmd-settings-content">' + loading() + '</div>';
+    S.viewRefresh = loadCmdSettings;
+    await loadCmdSettings();
+  };
+
+  // ---------- Phase 14: Dialoge und Aktionen ----------
+
+  function cmdModal(title, sub, body, save) {
+    openModal(modalHead(title, sub) + body +
+      '<div class="row-actions" style="margin-top:14px">' +
+      '<button class="btn ghost" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary" data-mact="' + esc(save.act) + '"' +
+      (save.id ? ' data-id="' + esc(save.id) + '"' : '') +
+      (save.value ? ' data-value="' + esc(save.value) + '"' : '') + '>' + esc(save.label) + '</button></div>');
+  }
+  function cmdStatusModal() {
+    cmdModal('Lagebericht setzen', 'Manuelle Bewertung mit Begründung – wird im audit_log protokolliert.',
+      '<div class="form-grid"><div><label>Status</label><select id="cs-status">' +
+      cmdOptions(['operational', 'degraded', 'critical', 'maintenance', 'unknown']) + '</select></div>' +
+      '<div><label>Begründung</label><textarea id="cs-reason" placeholder="Mindestens 3 Zeichen"></textarea></div></div>',
+      { act: 'cmd-status-save', label: 'Lage setzen' });
+  }
+  function cmdRuleFields(rule, prefix) {
+    rule = rule || {};
+    const field = (id, label, value, type) => '<div><label>' + esc(label) + '</label><input ' +
+      (type ? 'type="' + type + '" ' : '') + 'id="' + prefix + '-' + id + '" value="' + esc(value == null ? '' : value) + '"></div>';
+    return '<div class="form-grid">' +
+      field('name', 'Name', rule.name) +
+      '<div><label>Auslöser</label><select id="' + prefix + '-trigger_type">' +
+      cmdOptions(CMD_RULE_TRIGGERS, rule.trigger_type) + '</select></div>' +
+      '<div><label>Priorität</label><select id="' + prefix + '-priority_code">' +
+      cmdOptions([['', 'Alle']].concat(['P1', 'P2', 'P3', 'P4'].map(x => [x, x])), rule.priority_code || '') +
+      '</select></div>' +
+      field('threshold_minutes', 'Schwelle (min)', rule.threshold_minutes == null ? 0 : rule.threshold_minutes, 'number') +
+      field('level', 'Stufe', rule.level == null ? 1 : rule.level, 'number') +
+      field('max_level', 'Maximale Stufe', rule.max_level == null ? 3 : rule.max_level, 'number') +
+      field('cooldown_minutes', 'Cooldown (min)', rule.cooldown_minutes == null ? 0 : rule.cooldown_minutes, 'number') +
+      field('target_team', 'Zielteam', rule.target_team) +
+      '<div><label>Zielrolle</label><select id="' + prefix + '-target_role">' +
+      cmdOptions([['', 'Keine']].concat(CMD_ROLES.map(x => [x, x])), rule.target_role || '') + '</select></div>' +
+      field('target_users', 'Zielbenutzer (kommagetrennt)',
+        (function () { try { return (JSON.parse(rule.target_users || '[]') || []).join(', '); } catch (_) { return ''; } } )()) +
+      field('next_rule_id', 'Folgeregel-ID', rule.next_rule_id || '', 'number') +
+      '</div>';
+  }
+  function cmdRulePayload(val, prefix) {
+    return {
+      name: val(prefix + '-name'), trigger_type: val(prefix + '-trigger_type'),
+      priority_code: val(prefix + '-priority_code'),
+      threshold_minutes: Number(val(prefix + '-threshold_minutes') || 0),
+      level: Number(val(prefix + '-level') || 1), max_level: Number(val(prefix + '-max_level') || 3),
+      cooldown_minutes: Number(val(prefix + '-cooldown_minutes') || 0),
+      target_team: val(prefix + '-target_team'), target_role: val(prefix + '-target_role'),
+      target_users: val(prefix + '-target_users').split(',').map(x => x.trim()).filter(Boolean),
+      next_rule_id: val(prefix + '-next_rule_id')
+    };
+  }
+  function cmdRouteFields(route) {
+    route = route || {};
+    let channels = [];
+    try { channels = JSON.parse(route.channels || '[]') || []; } catch (_) { channels = []; }
+    return '<div class="form-grid">' +
+      '<div><label>Ereignis</label><select id="cr-event_type">' +
+      cmdOptions(CMD_EVENT_TYPES, route.event_type) + '</select></div>' +
+      '<div><label>Rolle</label><select id="cr-role">' + cmdOptions(CMD_ROLES, route.role) + '</select></div>' +
+      '<div><label>Kanäle</label>' + CMD_CHANNELS.map(c =>
+        '<label><input type="checkbox" data-cmd-channel value="' + c + '"' +
+        (channels.indexOf(c) >= 0 ? ' checked' : '') + '> ' + c + '</label>').join('') + '</div></div>';
+  }
+  function cmdRoutePayload(val) {
+    const channels = $$('#modal-box [data-cmd-channel]:checked').map(x => x.value);
+    return { event_type: val('cr-event_type'), role: val('cr-role'), channels: channels, active: 1 };
+  }
+
+  async function handleCmdModal(btn, val) {
+    const act = btn.dataset.mact;
+    const id = btn.dataset.id;
+    if (act === 'cmd-status-save') {
+      await api('/api/command/status', { method: 'POST', body: JSON.stringify({
+        status: val('cs-status'), reason: val('cs-reason') }) });
+      toast('Lagebericht gespeichert und auditiert', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-analyst-status') {
+      await api('/api/command/analysts/' + encodeURIComponent(id) + '/status', { method: 'PATCH',
+        body: JSON.stringify({ status: val('as-status'), note: val('as-note') }) });
+      toast('Analystenstatus geändert', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-availability') {
+      await api('/api/command/analysts/' + encodeURIComponent(id) + '/availability', { method: 'POST',
+        body: JSON.stringify({ starts_at: cmdIso(val('av-start')), ends_at: cmdIso(val('av-end')),
+          status: val('av-status'), reason: val('av-reason') }) });
+      toast('Verfügbarkeit gespeichert', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-team-new') {
+      await api('/api/command/teams', { method: 'POST', body: JSON.stringify({
+        id: val('nt-id'), name: val('nt-name'), description: val('nt-desc') }) });
+      toast('Team angelegt', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-team-member') {
+      await api('/api/command/teams/' + encodeURIComponent(id) + '/members', { method: 'POST',
+        body: JSON.stringify({ user_id: Number(val('tm-user')), role: val('tm-role') }) });
+      toast('Teammitglied gespeichert', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-task-new') {
+      await api('/api/command/tasks', { method: 'POST', body: JSON.stringify({
+        incident_id: Number(val('nt-incident')), title: val('nt-title'), description: val('nt-desc'),
+        assigned_to: val('nt-assignee'), due_at: cmdIso(val('nt-due')), priority: val('nt-priority') }) });
+      toast('Aufgabe angelegt', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-task-edit') {
+      await api('/api/command/tasks/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({
+        updates: { title: val('et-title'), status: val('et-status'), priority: val('et-priority'),
+          due_at: cmdIso(val('et-due')) } }) });
+      toast('Aufgabe aktualisiert', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-task-assign') {
+      await api('/api/command/tasks/' + encodeURIComponent(id) + '/assign', { method: 'POST',
+        body: JSON.stringify({ assigned_to: val('ta-user') }) });
+      toast('Aufgabe zugewiesen', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-task-dependency') {
+      await api('/api/command/tasks/' + encodeURIComponent(id) + '/dependencies', { method: 'POST',
+        body: JSON.stringify({ depends_on: Number(val('td-depends')) }) });
+      toast('Abhängigkeit gespeichert', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-role-assign') {
+      await api('/api/command/incidents/' + encodeURIComponent(id) + '/command/roles', { method: 'POST',
+        body: JSON.stringify({ role: val('rr-role'), user_id: Number(val('rr-user')) }) });
+      toast('Kommandorolle besetzt', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-rule-save') {
+      const payload = cmdRulePayload(val, 'nr');
+      const url = id ? '/api/command/escalation/rules/' + encodeURIComponent(id) : '/api/command/escalation/rules';
+      await api(url, { method: id ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
+      toast(id ? 'Eskalationsregel aktualisiert' : 'Eskalationsregel angelegt', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-rule-simulate-run') {
+      const r = await api('/api/command/escalation/rules/simulate', { method: 'POST',
+        body: JSON.stringify(cmdRulePayload(val, 'nr')) });
+      openModal(modalHead('Simulationsergebnis', 'Keine Eskalation wurde ausgeführt') +
+        '<div class="cmd-status-banner ' + (r.valid ? 'operational' : 'critical') + '">' +
+        '<b>' + (r.valid ? 'Regel gültig' : 'Regel nicht gültig') + '</b></div>' +
+        panel('Hinweise', r.warnings && r.warnings.length ?
+          '<ul>' + r.warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>' :
+          empty('Keine Warnungen')) +
+        panel('Empfänger', '<p>' + esc((r.recipients || []).join(', ') || 'keine') + '</p>'));
+      return;
+    }
+    if (act === 'cmd-route-save') {
+      const payload = cmdRoutePayload(val);
+      const url = id ? '/api/command/notifications/routes/' + encodeURIComponent(id) : '/api/command/notifications/routes';
+      await api(url, { method: id ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
+      toast(id ? 'Route aktualisiert' : 'Route angelegt', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-notify-send') {
+      await api('/api/command/notifications/send', { method: 'POST', body: JSON.stringify({
+        event_type: val('sn-event'), title: val('sn-title'), body: val('sn-body'),
+        recipient: val('sn-recipient'), role: val('sn-role'), priority: val('sn-priority') }) });
+      toast('Benachrichtigung(en) erstellt und auditiert', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-shift-new') {
+      await api('/api/command/shifts', { method: 'POST', body: JSON.stringify({
+        id: val('ns-id'), name: val('ns-name'), team_id: val('ns-team'),
+        starts_at: cmdIso(val('ns-start')), ends_at: cmdIso(val('ns-end')), notes: val('ns-notes') }) });
+      toast('Schicht angelegt', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-shift-assign') {
+      await api('/api/command/shifts/' + encodeURIComponent(id) + '/assign', { method: 'POST',
+        body: JSON.stringify({ user_id: Number(val('sa-user')), role: val('sa-role') }) });
+      toast('Schicht besetzt', 'ok'); closeModal(); await route(); return;
+    }
+    if (act === 'cmd-handover') {
+      await api('/api/command/shifts/' + encodeURIComponent(id) + '/handovers', { method: 'POST',
+        body: JSON.stringify({ from_user_id: Number(val('ho-from')), to_user_id: Number(val('ho-to')),
+          summary: val('ho-summary'), open_items: val('ho-items').split('\n').map(x => x.trim()).filter(Boolean) }) });
+      toast('Schichtübergabe erstellt', 'ok'); closeModal(); await route(); return;
+    }
+  }
+
+  async function handleCmdClick(el) {
+    const act = el.dataset.cmd;
+    const id = el.dataset.id;
+    try {
+      if (act === 'cmd-situation-set' || act === 'cmd-status-set') cmdStatusModal();
+      else if (act === 'cmd-settings-open') navigate('cmd-settings');
+      else if (act === 'cmd-settings-save') {
+        const updates = {};
+        $$('#cmd-settings-content input[id^="cmd-set-"]').forEach(input => {
+          updates[input.id.replace('cmd-set-', '')] = Number(input.value);
+        });
+        await api('/api/command/settings', { method: 'POST', body: JSON.stringify({ updates: updates }) });
+        toast('Schwellenwerte gespeichert und auditiert', 'ok'); await route();
+      }
+      else if (act === 'cmd-wall-fullscreen') await cmdToggleFullscreen();
+      else if (act === 'cmd-wall-prev' || act === 'cmd-wall-next') {
+        const size = Number(S.filters.cmd_wall_limit || 50);
+        const current = Number(S.filters.cmd_wall_offset || 0);
+        const next = act === 'cmd-wall-next' ? current + size : Math.max(0, current - size);
+        S.filters.cmd_wall_offset = String(next);
+        await route();
+      }
+      else if (act === 'cmd-wall-open') {
+        const item = (S.cmdWall.items || []).find(x => String(x.id) === String(id));
+        if (!item) return toast('Eintrag nicht mehr verfügbar – bitte neu laden', 'warn');
+        openModal(modalHead('Wall-Eintrag ' + esc(item.kind), 'Direkt aus der API der Operations Wall') +
+          '<div class="detail-grid">' + Object.keys(item).map(k =>
+            '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(item[k]) + '</b></div>').join('') + '</div>');
+      }
+      else if (act === 'cmd-analyst-status') {
+        const d = await api('/api/command/analysts');
+        const user = (d.items || []).find(x => String(x.id) === String(id)) || {};
+        cmdModal('Analystenstatus', esc(user.username || ''),
+          '<div class="form-grid"><div><label>Status</label><select id="as-status">' +
+          cmdOptions(CMD_ANALYST_STATUSES, user.status) + '</select></div>' +
+          '<div><label>Notiz</label><input id="as-note" value="' + esc(user.note || '') + '"></div></div>',
+          { act: 'cmd-analyst-status', id: id, label: 'Speichern' });
+      }
+      else if (act === 'cmd-availability-add') {
+        cmdModal('Verfügbarkeit erfassen', 'Zeitraum und Grund werden auditiert.',
+          '<div class="form-grid"><div><label>Von</label><input id="av-start" type="datetime-local"></div>' +
+          '<div><label>Bis</label><input id="av-end" type="datetime-local"></div>' +
+          '<div><label>Status</label><select id="av-status">' +
+          cmdOptions(CMD_AVAILABILITY_STATUSES, 'on_call') + '</select></div>' +
+          '<div><label>Grund</label><input id="av-reason"></div></div>',
+          { act: 'cmd-availability', id: id, label: 'Speichern' });
+      }
+      else if (act === 'cmd-availability-del') {
+        await api('/api/command/analysts/availability/' + encodeURIComponent(id), { method: 'DELETE' });
+        toast('Verfügbarkeit entfernt', 'ok'); await route();
+      }
+      else if (act === 'cmd-team-new') {
+        cmdModal('Team anlegen', 'Neues Team in der bestehenden Teamverwaltung.',
+          '<div class="form-grid"><div><label>ID</label><input id="nt-id" placeholder="soc-alpha"></div>' +
+          '<div><label>Name</label><input id="nt-name"></div>' +
+          '<div><label>Beschreibung</label><input id="nt-desc"></div></div>',
+          { act: 'cmd-team-new', label: 'Anlegen' });
+      }
+      else if (act === 'cmd-team-member') {
+        cmdModal('Teammitglied hinzufügen', esc(id),
+          '<div class="form-grid"><div><label>Benutzer-ID</label><select id="tm-user">' +
+          await cmdUserOptions() + '</select></div><div><label>Rolle</label><select id="tm-role">' +
+          cmdOptions(['lead', 'member', 'backup'], 'member') + '</select></div></div>',
+          { act: 'cmd-team-member', id: id, label: 'Speichern' });
+      }
+      else if (act === 'cmd-team-member-del') {
+        await api('/api/command/teams/' + encodeURIComponent(el.dataset.value) + '/members/' +
+          encodeURIComponent(id), { method: 'DELETE' });
+        toast('Teammitglied entfernt', 'ok'); await route();
+      }
+      else if (act === 'cmd-task-new') {
+        cmdModal('Aufgabe anlegen', 'Aufgaben gehören zu bestehenden Incidents.',
+          '<div class="form-grid"><div><label>Incident</label><select id="nt-incident">' +
+          await cmdIncidentOptions() + '</select></div>' +
+          '<div><label>Titel</label><input id="nt-title"></div>' +
+          '<div><label>Priorität</label><select id="nt-priority">' +
+          cmdOptions(['P1', 'P2', 'P3', 'P4'], 'P3') + '</select></div>' +
+          '<div><label>Zugewiesen an</label><input id="nt-assignee" placeholder="Benutzername"></div>' +
+          '<div><label>Fällig</label><input id="nt-due" type="datetime-local"></div>' +
+          '<div><label>Beschreibung</label><textarea id="nt-desc"></textarea></div></div>',
+          { act: 'cmd-task-new', label: 'Anlegen' });
+      }
+      else if (act === 'cmd-task-edit') {
+        const d = await api('/api/command/tasks?limit=500');
+        const task = (d.items || []).find(x => String(x.id) === String(id)) || {};
+        cmdModal('Aufgabe bearbeiten', 'ID ' + esc(id),
+          '<div class="form-grid"><div><label>Titel</label><input id="et-title" value="' + esc(task.title || '') + '"></div>' +
+          '<div><label>Status</label><select id="et-status">' +
+          cmdOptions(['open', 'in_progress', 'blocked', 'done'], task.status) + '</select></div>' +
+          '<div><label>Priorität</label><select id="et-priority">' +
+          cmdOptions(['P1', 'P2', 'P3', 'P4'], task.priority) + '</select></div>' +
+          '<div><label>Fällig</label><input id="et-due" type="datetime-local"></div></div>',
+          { act: 'cmd-task-edit', id: id, label: 'Speichern' });
+      }
+      else if (act === 'cmd-task-assign') {
+        cmdModal('Aufgabe zuweisen', 'ID ' + esc(id),
+          '<div class="form-grid"><div><label>Benutzername</label><input id="ta-user"></div></div>',
+          { act: 'cmd-task-assign', id: id, label: 'Zuweisen' });
+      }
+      else if (act === 'cmd-task-complete') {
+        await api('/api/command/tasks/' + encodeURIComponent(id) + '/complete', { method: 'POST' });
+        toast('Aufgabe abgeschlossen – Abhängigkeiten geprüft', 'ok'); await route();
+      }
+      else if (act === 'cmd-task-dep-add') {
+        cmdModal('Abhängigkeit hinzufügen', 'Nur innerhalb desselben Incidents; Zyklen werden abgelehnt.',
+          '<div class="form-grid"><div><label>Vorausgehende Aufgabe-ID</label><input id="td-depends" type="number"></div></div>',
+          { act: 'cmd-task-dependency', id: id, label: 'Hinzufügen' });
+      }
+      else if (act === 'cmd-task-dep-del') {
+        await api('/api/command/tasks/' + encodeURIComponent(id) + '/dependencies/' +
+          encodeURIComponent(el.dataset.value), { method: 'DELETE' });
+        toast('Abhängigkeit entfernt', 'ok'); await route();
+      }
+      else if (act === 'cmd-role-assign') {
+        cmdModal('Kommandorolle besetzen', 'Incident ' + esc(id),
+          '<div class="form-grid"><div><label>Rolle</label><select id="rr-role">' +
+          cmdOptions(CMD_COMMAND_ROLES) + '</select></div><div><label>Benutzer-ID</label><select id="rr-user">' +
+          await cmdUserOptions() + '</select></div></div>',
+          { act: 'cmd-role-assign', id: id, label: 'Besetzen' });
+      }
+      else if (act === 'cmd-role-del') {
+        await api('/api/command/incidents/' + encodeURIComponent(id) + '/command/roles/' +
+          encodeURIComponent(el.dataset.value), { method: 'DELETE' });
+        toast('Kommandorolle freigegeben', 'ok'); await route();
+      }
+      else if (act === 'cmd-rule-new' || act === 'cmd-rule-simulate') {
+        cmdModal(act === 'cmd-rule-new' ? 'Eskalationsregel anlegen' : 'Eskalationsregel prüfen',
+          'Zyklus-, Doppel- und Zielprüfung erfolgen serverseitig.', cmdRuleFields(null, 'nr'),
+          { act: act === 'cmd-rule-new' ? 'cmd-rule-save' : 'cmd-rule-simulate-run',
+            label: act === 'cmd-rule-new' ? 'Anlegen' : 'Prüfen' });
+      }
+      else if (act === 'cmd-rule-edit') {
+        const d = await api('/api/command/escalation/rules');
+        const rule = (d.items || []).find(x => String(x.id) === String(id)) || {};
+        cmdModal('Eskalationsregel bearbeiten', 'ID ' + esc(id), cmdRuleFields(rule, 'nr'),
+          { act: 'cmd-rule-save', id: id, label: 'Speichern' });
+      }
+      else if (act === 'cmd-rule-toggle') {
+        await api('/api/command/escalation/rules/' + encodeURIComponent(id) + '/toggle', { method: 'POST',
+          body: JSON.stringify({ active: el.dataset.value !== '1' }) });
+        toast('Regelstatus geändert', 'ok'); await route();
+      }
+      else if (act === 'cmd-route-new') {
+        cmdModal('Benachrichtigungsroute anlegen', 'Rollenabhängige Zustellung über die bestehende Infrastruktur.',
+          cmdRouteFields(null), { act: 'cmd-route-save', label: 'Anlegen' });
+      }
+      else if (act === 'cmd-route-edit') {
+        const d = await api('/api/command/notifications/routes');
+        const route = (d.items || []).find(x => String(x.id) === String(id)) || {};
+        cmdModal('Route bearbeiten', 'ID ' + esc(id), cmdRouteFields(route),
+          { act: 'cmd-route-save', id: id, label: 'Speichern' });
+      }
+      else if (act === 'cmd-route-del') {
+        await api('/api/command/notifications/routes/' + encodeURIComponent(id), { method: 'DELETE' });
+        toast('Route gelöscht', 'ok'); await route();
+      }
+      else if (act === 'cmd-notify-send') {
+        cmdModal('Benachrichtigung senden', 'Empfänger oder Rolle ist erforderlich.',
+          '<div class="form-grid"><div><label>Ereignis</label><select id="sn-event">' +
+          cmdOptions(CMD_EVENT_TYPES) + '</select></div>' +
+          '<div><label>Priorität</label><select id="sn-priority">' +
+          cmdOptions(['info', 'low', 'medium', 'high', 'critical'], 'info') + '</select></div>' +
+          '<div><label>Titel</label><input id="sn-title"></div>' +
+          '<div><label>Benutzer (optional)</label><input id="sn-recipient"></div>' +
+          '<div><label>Rolle (optional)</label><select id="sn-role">' +
+          cmdOptions([['', 'Keine']].concat(CMD_ROLES.map(x => [x, x]))) + '</select></div>' +
+          '<div><label>Text</label><textarea id="sn-body"></textarea></div></div>',
+          { act: 'cmd-notify-send', label: 'Senden' });
+      }
+      else if (act === 'cmd-shift-new') {
+        cmdModal('Schicht anlegen', 'Planungsfenster und Teamzuordnung werden validiert.',
+          '<div class="form-grid"><div><label>ID</label><input id="ns-id" placeholder="shift-2026-11-30"></div>' +
+          '<div><label>Name</label><input id="ns-name"></div>' +
+          '<div><label>Team (optional)</label><input id="ns-team"></div>' +
+          '<div><label>Von</label><input id="ns-start" type="datetime-local"></div>' +
+          '<div><label>Bis</label><input id="ns-end" type="datetime-local"></div>' +
+          '<div><label>Notizen</label><textarea id="ns-notes"></textarea></div></div>',
+          { act: 'cmd-shift-new', label: 'Anlegen' });
+      }
+      else if (act === 'cmd-shift-assign') {
+        cmdModal('Schicht besetzen', esc(id),
+          '<div class="form-grid"><div><label>Benutzer-ID</label><select id="sa-user">' +
+          await cmdUserOptions() + '</select></div><div><label>Rolle</label><select id="sa-role">' +
+          cmdOptions(['lead', 'member', 'backup'], 'member') + '</select></div></div>',
+          { act: 'cmd-shift-assign', id: id, label: 'Speichern' });
+      }
+      else if (act === 'cmd-handover-new') {
+        cmdModal('Schichtübergabe erfassen', esc(id),
+          '<div class="form-grid"><div><label>Von (Benutzer-ID)</label><select id="ho-from">' +
+          await cmdUserOptions() + '</select></div><div><label>An (Benutzer-ID)</label><select id="ho-to">' +
+          await cmdUserOptions() + '</select></div>' +
+          '<div><label>Zusammenfassung</label><textarea id="ho-summary"></textarea></div>' +
+          '<div><label>Offene Punkte (eine pro Zeile)</label><textarea id="ho-items"></textarea></div></div>',
+          { act: 'cmd-handover', id: id, label: 'Erstellen' });
+      }
+      else if (act === 'cmd-handover-confirm') {
+        await api('/api/command/handovers/' + encodeURIComponent(id) + '/confirm', { method: 'POST' });
+        toast('Übergabe bestätigt', 'ok'); await route();
+      }
+    } catch (e) { toast(e.message || 'Aktion fehlgeschlagen', 'err'); }
+  }
+
   // ---------- Event-Details & globale Handler ----------
 
   async function showEventDetail(eventId) {
@@ -4506,6 +5473,8 @@
     }
     const liveTarget = e.target.closest('[data-live-act],[data-live-conn],[data-act="stream-export"]');
     if (liveTarget) { await handleLiveClick(liveTarget); return; }
+    const cmdTarget = e.target.closest('[data-cmd]');
+    if (cmdTarget) { await handleCmdClick(cmdTarget); return; }
     const siemAction = e.target.closest('[data-siem-action]');
     if (siemAction) {
       const action = siemAction.dataset.siemAction;

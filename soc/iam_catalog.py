@@ -102,6 +102,21 @@ PERMISSIONS: dict[str, str] = {
     "ai.write": "KI-Schreibwerkzeuge vorschlagen und freigeben",
     "ai.execute": "KI-Ausführungswerkzeuge freigeben",
     "ai.approve": "KI-Werkzeugaufrufe freigeben",
+    "command_center.view": "SOC Command Center ansehen",
+    "command_center.manage": "Command-Center-Konfiguration und Lagebild ändern",
+    "operations.view": "Live-Operations-Wall und operative Vorgänge ansehen",
+    "operations.manage": "Operative Steuerung und Freigaben ausüben",
+    "analysts.view": "Analystenverfügbarkeit und Auslastung ansehen",
+    "analysts.manage": "Analystenstatus und Verfügbarkeit ändern",
+    "teams.view": "SOC-Teams und Zuständigkeiten ansehen",
+    "teams.manage": "SOC-Teams und Mitgliedschaften ändern",
+    "incidents.coordinate": "Incident-Leitung und Koordination ausüben",
+    "tasks.assign": "Operative Aufgaben zuweisen",
+    "tasks.manage": "Operative Aufgaben verwalten",
+    "infrastructure.view": "Kritische Infrastrukturübersicht ansehen",
+    "notifications.manage": "Zentrale Benachrichtigungen verwalten",
+    "shift_management.view": "Schicht- und Bereitschaftsplanung ansehen",
+    "shift_management.manage": "Schichten und Übergaben verwalten",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -140,6 +155,17 @@ _AI_VIEW = {"ai.view"}
 _AI_CHAT = _AI_VIEW | {"ai.chat", "ai.read"}
 _AI_WRITE = _AI_CHAT | {"ai.write"}
 _AI_ADMIN = _AI_WRITE | {"ai.manage", "ai.execute", "ai.approve"}
+_COMMAND_VIEW = {
+    "command_center.view", "operations.view", "analysts.view", "teams.view",
+    "infrastructure.view", "shift_management.view",
+}
+_COMMAND_COORDINATE = _COMMAND_VIEW | {
+    "tasks.assign", "incidents.coordinate", "notifications.manage",
+}
+_COMMAND_MANAGE = _COMMAND_COORDINATE | {
+    "operations.manage", "analysts.manage", "teams.manage", "tasks.manage",
+    "shift_management.manage",
+}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
@@ -154,7 +180,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "sla.configure", "notifications.view", "notifications.configure",
         "saved_filters.manage", "incident_categories.manage", "incident_rules.manage",
-    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN,
+    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | {"command_center.manage"},
     "soc_manager": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "alerts.update", "alerts.assign", "alerts.resolve",
@@ -167,14 +193,14 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk_case.create", "risk_case.update", "recommendation.manage",
-                       "risk_acceptance.approve"} | _COMPLIANCE_MANAGE | _AI_WRITE,
+                       "risk_acceptance.approve"} | _COMPLIANCE_MANAGE | _AI_WRITE | _COMMAND_COORDINATE,
     "analyst_l1": {
         "dashboard.view", "events.view", "events.search", "events.ack",
         "alerts.view", "alerts.update", "alerts.assign",
         "incidents.view", "incidents.create", "incidents.update", "incidents.comment",
         "reports.view", "alerts.prioritize", "incidents.tasks", "sla.view",
         "notifications.view", "saved_filters.manage",
-    } | _INTEL_VIEW | _COMPLIANCE_VIEW | _AI_CHAT,
+    } | _INTEL_VIEW | _COMPLIANCE_VIEW | _AI_CHAT | _COMMAND_VIEW,
     "analyst_l2": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -185,7 +211,8 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "reports.view", "reports.export",
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
-    } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"} | _COMPLIANCE_VIEW | _AI_WRITE,
+    } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"} | _COMPLIANCE_VIEW | _AI_WRITE |
+      _COMMAND_VIEW | {"tasks.assign"},
     "analyst_l3": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -198,7 +225,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update",
-                       "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW | _AI_WRITE,
+                       "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW | _AI_WRITE | _COMMAND_COORDINATE,
     "auditor": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
@@ -207,8 +234,8 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "security_log.view", "users.view", "roles.view", "permissions.view",
         "policies.view", "sessions.view", "system.view", "sources.view",
         "sla.view", "notifications.view",
-    } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"} | _AI_VIEW,
-    "read_only": set(_READ_VIEW) | {"intelligence.view"},
+    } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"} | _AI_VIEW | _COMMAND_VIEW,
+    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW,
 }
 
 # Berechtigungen, die nur ein Super Admin vergeben darf.
@@ -217,6 +244,7 @@ CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "integrations.manage", "soar.execute", "sessions.revoke", "risk_config.manage",
     "risk_acceptance.approve", "compliance.approve",
     "ai.manage", "ai.execute", "ai.approve",
+    "command_center.manage", "operations.manage", "shift_management.manage",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

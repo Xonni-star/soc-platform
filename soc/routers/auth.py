@@ -98,7 +98,8 @@ def _verify_second_factor(con, row: dict, data, ip: str, ua: str, cid: str,
         return False, "recovery_code", "Recovery-Code ungültig"
     code = getattr(data, "mfa_code", "") or getattr(data, "code", "")
     secret = security.decrypt_secret(row["mfa_secret"] or "")
-    if not secret or not security.verify_totp(secret, code):
+    counter = security.totp_matching_counter(secret, code)
+    if counter is None:
         threshold = int(iam.get_policy(con, "mfa_failed_threshold"))
         failed = int(row["failed_mfa"] or 0) + 1
         locked = None
@@ -111,7 +112,6 @@ def _verify_second_factor(con, row: dict, data, ip: str, ua: str, cid: str,
                      user_id=row["id"], username=row["username"], ip=ip, ua=ua, cid=cid,
                      severity="warning")
         return False, "totp", "MFA-Code ungültig oder fehlt"
-    counter = security.totp_counter()
     if consume and int(row["totp_last_counter"] or 0) >= counter:
         iam.log_auth(con, "mfa_replay_rejected", "failure", "MFA-Code bereits verwendet",
                      user_id=row["id"], username=row["username"], ip=ip, ua=ua, cid=cid,

@@ -110,6 +110,16 @@ INCIDENT_REPORT_MAX_ROWS = int(os.getenv("SOC_INCIDENT_REPORT_MAX_ROWS", "5000")
 INCIDENT_TIMELINE_LIMIT = int(os.getenv("SOC_INCIDENT_TIMELINE_LIMIT", "1000"))
 SAVED_FILTERS_MAX_PER_VIEW = int(os.getenv("SOC_SAVED_FILTERS_MAX", "20"))
 
+# Phase 14: Command Center und operative Mission-Control-Funktionen.
+# Alle Limits begrenzen Antwortgrößen und Live-Streams; es werden keine
+# zusätzlichen Hintergrunddienste oder zweiten Datenquellen gestartet.
+COMMAND_WALL_MAX_ITEMS = int(os.getenv("SOC_COMMAND_WALL_MAX_ITEMS", "500"))
+COMMAND_WALL_DEFAULT_LIMIT = int(os.getenv("SOC_COMMAND_WALL_DEFAULT_LIMIT", "50"))
+COMMAND_WALL_STREAM_LIMIT = int(os.getenv("SOC_COMMAND_WALL_STREAM_LIMIT", "100"))
+COMMAND_SNAPSHOT_CACHE_SECONDS = int(os.getenv("SOC_COMMAND_SNAPSHOT_CACHE", "3"))
+COMMAND_ANALYTICS_MAX_DAYS = int(os.getenv("SOC_COMMAND_ANALYTICS_MAX_DAYS", "90"))
+COMMAND_SHIFT_PLAN_MAX_DAYS = int(os.getenv("SOC_COMMAND_SHIFT_PLAN_MAX_DAYS", "90"))
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():
