@@ -30,9 +30,9 @@ Diese Zahlen belegen implementierte Funktionalität und lokale Prüfbarkeit, nic
 3. **Technische Grenzen.** SQLite mit einem zentralen Writer; Queue-Tiefe 20000, Batch 200, Ratenlimit 600/min, drei Versuche vor DLQ. Kein verteilter Betrieb, keine Lastannahme für Produktion.
 4. **Fehlende Phasen.** P23, P28 und P29 sind nicht implementiert (kein Modul, kein Testmarker, keine API/Views); P7–P10 haben Marker ohne eigene Testdateien, P9 ist nur implizit abgedeckt.
 5. **Bekannte Warnungen und Skip.** Zwei `UserWarning`s zu doppelten Operation-IDs in `soc/routers/intelligence.py` und `soc/routers/governance.py` (funktional ohne beobachtete 4xx/5xx, aber offen), eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient` sowie ein optionaler Test-Skip in `tests/test_phase30.py`; insgesamt drei Warnungen in der Suite.
-6. **Keine externen Integrationen.** Kein Remote, kein `gh`, keine Verbindung zu `SecurityOps Platform`, keine DB-Links, keine API-Integration. P30/P31 haben keine Netzwerk-Clients, Connectoren `prepared_unverified`, keine Live-Feeds, keine externe KI und keine automatische Attribution. P25/P26/P27 ohne Produktiv-Restore, externe Kommunikation oder echte Deployments.
+6. **Keine Fachintegration nachgewiesen.** Keine Verbindung zu `SecurityOps Platform`, keine DB-Links, keine API-Integration. Der GitHub-Remote (Nachtrag 2026-11-29) ist ausschließlich Quellcode-Verwaltung. P30/P31 haben keine Netzwerk-Clients, Connectoren `prepared_unverified`, keine Live-Feeds, keine externe KI und keine automatische Attribution. P25/P26/P27 ohne Produktiv-Restore, externe Kommunikation oder echte Deployments.
 7. **Keine belastbaren Leistungszusagen.** Die kleine Messung (100 GETs je Pfad) ist kein Produktiv-Benchmark; `/api/health` p95 12,22 ms, max 1241,18 ms durch Kaltstart; `/api/system/health` Ø 165,41 ms; `/api/global-threat-intelligence/overview` Ø 114,35 ms. Es werden keine SLAs erfunden.
-8. **Keine Release-Infrastruktur.** Kein Git-Remote, Push/PR nicht möglich; keine Merges. P32 ist Dokumentation auf dem P31-Basisbranch; in der Faktenbasis ist keine P32-Commit-Hash erfasst.
+8. **Keine Release-Infrastruktur.** Zum Erstellungszeitpunkt fehlte ein Remote; **Nachtrag 2026-11-29:** öffentliches GitHub-Repo `Xonni-star/soc-platform` mit allen 27 Branches, aber ohne Tags, PRs oder Merges; kein Deployment und keine Release-Zusage. P32 ist Dokumentation auf dem P31-Basisbranch; der Dokumentationscommit `33b6161` wurde mitgepusht.
 
 ## Bedingungen für lokale Weiterentwicklung
 
@@ -43,7 +43,7 @@ Die folgenden Bedingungen gelten ausdrücklich nur für lokale Entwicklung, Prü
 - Demodaten nur mit `SOC_DEMO_ALLOWED=1` und sichtbarer `DEMODATEN`-Kennzeichnung (`is_demo=1`, Quelle `DEMO-FEED`); für Live-freie Ansichten `SOC_DEMO_ALLOWED=0` und Filter `demo=live`.
 - P30/P31-Flags bleiben hart `False`; keine externen Feeds, keine externe KI, keine automatischen Entscheidungen aktivieren.
 - Vor Änderungen Tests mit isoliertem Datenverzeichnis ausführen; bekannte Warnungen, Skip und fehlende Phasen nicht als erledigt melden.
-- Keine Merges, Pushs, Versionssprünge, Produktiv-Deployments oder externen Integrationen behaupten.
+- Keine Merges, PRs, Versionssprünge, Produktiv-Deployments oder Fachintegration mit `SecurityOps Platform` behaupten; der dokumentierte GitHub-Push ist Quellcode-Verwaltung.
 
 ## Entscheidung
 

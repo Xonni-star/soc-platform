@@ -6,7 +6,7 @@ Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`
 
 Dieser Guide beschreibt ausschließlich den lokalen Start und die lokale Validierung der Anwendung `SecurityOps SOC` (Version `1.1.0`). Es gibt **kein verifiziertes Docker-Image-Build**, **keine Produktiv-Deployments**, **keine externen Integrationen** und **keine Verbindung zu `SecurityOps Platform`**. TLS-Terminierung ist nicht integriert; für einen nicht-lokalen Zugriff wäre ein Reverse Proxy erforderlich. `X-Forwarded-For` wird nicht vertraut, Audit-IPs stammen aus der direkten Verbindung.
 
-Es werden keine Merges, Pushs oder Versionssprünge durchgeführt. Ein Git-Remote ist nicht vorhanden (`git remote -v` leer), `gh` ist nicht installiert.
+Es werden keine Merges, PRs oder Versionssprünge durchgeführt. Zum Erstellungszeitpunkt gab es kein Remote und kein `gh`. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert; `origin = https://github.com/Xonni-star/soc-platform.git`; alle 27 Branches wurden gepusht. `data/` und `.env` bleiben via `.gitignore` lokal. Details: `P32_FINAL_REPORT.md`, Abschnitt 8.
 
 ## 2. Voraussetzungen und virtuelle Umgebung
 
@@ -89,4 +89,6 @@ Erwarteter Stand: `443 passed, 1 skipped, 3 warnings`. Die P31-Suite benötigte 
 - keine Produktiv-Installation, kein Rollout, kein Reverse-Proxy-Setup, kein TLS-Zertifikatsmanagement;
 - keine externen Feeds, keine echten Collector-/Wazuh-/Cloud-Ziele, keine Kommunikation mit `SecurityOps Platform`;
 - keine echte Wiederherstellung, keine externen Backups, keine SLAs oder Produktiv-Benchmarks;
-- keine Merges, Pushs, Pull Requests oder automatischen Versionsänderungen.
+- keine Merges, Pull Requests oder automatischen Versionsänderungen; der
+  Quellcode-Push aller Branches ist im `P32_FINAL_REPORT.md` (Abschnitt 8)
+  dokumentiert.

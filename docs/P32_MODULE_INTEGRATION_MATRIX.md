@@ -70,9 +70,11 @@ im Modulcode als `source_module` und in den P31-Grenzdokumenten festgehalten.
 
 ## 5. Abwesenheit externer Verbindungen
 
-- Kein Git-Remote, keine Datenbank-Links, keine API-Integration und keine
-  Verbindung zu `SecurityOps Platform`. Eine Quelltextsuche in `*.py` liefert
-  keine Treffer für `SecurityOps-Platform` oder `securityops.platform`.
+- Keine Datenbank-Links, keine API-Integration und keine Verbindung zu
+  `SecurityOps Platform`. Eine Quelltextsuche in `*.py` liefert keine Treffer
+  für `SecurityOps-Platform` oder `securityops.platform`. Der GitHub-Remote
+  `origin` (Nachtrag 2026-11-29, siehe `P32_FINAL_REPORT.md`) ist ausschließlich
+  Quellcode-Verwaltung, keine Fachintegration.
 - P30/P31 enthalten keine Netzwerk-Clients (`requests`, `httpx`, `urllib`,
   `socket`, `aiohttp`). Connectoren sind ausschließlich
   `prepared_unverified` mit `network_calls=0` und

@@ -52,5 +52,9 @@ folgenden Tabelle sind unverändert aus `FACTS.md` übernommen.
 - **P32** ist der Dokumentationsbranch auf Basis des P31-Commits `541ec9e`.
   Er umfasst ausschließlich Dokumentation und Abschlussbericht, keine neue
   Fachfunktionalität.
-- Es gibt kein Git-Remote und kein `gh`; Push/Pull-Request sind nicht möglich.
-  Es werden keine Merges durchgeführt.
+- Zum Zeitpunkt der P32-Erstellung gab es kein Git-Remote und kein `gh`; es
+  wurden keine Merges durchgeführt. **Nachtrag 2026-11-29:** GitHub CLI
+  `2.23.0` wurde installiert, `origin` auf
+  `https://github.com/Xonni-star/soc-platform.git` gesetzt und alle 27 lokalen
+  Branches dorthin gepusht. Es wurden keine Pull Requests erstellt und keine
+  Branches gemergt. Details: `P32_FINAL_REPORT.md`.

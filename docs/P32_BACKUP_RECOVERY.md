@@ -24,8 +24,10 @@ Die Datenbankdatei hat abweichend davon Modus `0644` (Befund, Empfehlung
 
 - Im Repo wurde neben `data/soc.sqlite3` keine weitere Datenbank-, `.bak`-,
   `.dump`- oder Backup-Datei gefunden.
-- Es gibt **kein Git-Remote**; damit existiert auch keine externe
-  Versionierung der Datenbank über ein Remote.
+- Zum Erstellungszeitpunkt gab es **kein Git-Remote**. **Nachtrag 2026-11-29:**
+  `origin = https://github.com/Xonni-star/soc-platform.git`; die Datenbank
+  `data/soc.sqlite3` ist jedoch via `.gitignore` ausgeschlossen und wurde
+  **nicht** gepusht. Ein Remote ist damit kein Datenbank-Backup.
 - Es wurde **kein externes Backup** gefunden oder eingerichtet. Über Systeme
   außerhalb dieses Repos liegen keine Erkenntnisse vor; es wird nicht
   behauptet, dass Backups existieren.

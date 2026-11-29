@@ -1,6 +1,6 @@
 # P32 – Known Issues und offene Punkte
 
-Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`. Alle Einträge stammen aus der erhobenen Faktenbasis (`/tmp/opencode/p32-staging/FACTS.md`) bzw. aus dem Repo. Es werden keine Merges, Pushs oder Produktiv-Deployments durchgeführt.
+Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`. Alle Einträge stammen aus der erhobenen Faktenbasis (`/tmp/opencode/p32-staging/FACTS.md`), aus dem Repo bzw. aus dem GitHub-Nachtrag im `P32_FINAL_REPORT.md`. Es werden keine Merges, PRs oder Produktiv-Deployments durchgeführt.
 
 ## 1. Nicht implementierte Phasen und fehlende Testmarker
 
@@ -22,11 +22,11 @@ Auswirkung: Funktionalität dieser Phasen darf nicht behauptet werden. Die 889 O
 
 Auswirkung: Kein verifizierbarer Restore auf den ursprünglichen Zustand, keine externen Backups. Wiederherstellung nur lokal. Siehe `P32_DATABASE_AUDIT.md` und `P32_BACKUP_RECOVERY.md`.
 
-## 3. Kein Remote, kein `gh`, keine Merges/Pushs
+## 3. Remote und Publishing (ursprünglich fehlend, jetzt nachgeholt)
 
-`git remote -v` ist leer, `gh` ist nicht installiert. Push und Pull Request sind nicht möglich. Es werden keine Merges durchgeführt. P32 bleibt auf dem Branch `feature/p32-system-integration-production-readiness` mit Basis P31-Commit `541ec9e`; in der Faktenbasis ist keine P32-Commit-Hash erfasst.
+Zum Erstellungszeitpunkt waren `git remote -v` leer und `gh` nicht installiert. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert und als `Xonni-star` angemeldet; `origin = https://github.com/Xonni-star/soc-platform.git`; alle 27 lokalen Branches gepusht. Es gibt weiterhin keine PRs und keine Merges. P32 bleibt auf dem Branch `feature/p32-system-integration-production-readiness` mit Basis P31-Commit `541ec9e`; der Dokumentationscommit `33b6161` ist Teil des Pushes. Die Faktenbasis erfasste ursprünglich keine P32-Commit-Hash.
 
-Auswirkung: Keine Integration in andere Branches, kein Release-Push, kein PR. Dies ist ein organisatorischer Stand, kein technischer Fehler.
+Auswirkung: Quellcode ist öffentlich auf GitHub verfügbar; weiterhin keine Integration in andere Branches, kein Release-Tag und kein PR. Das Repo ist keine Fachintegration und kein Backup.
 
 ## 4. Optionale Test-Skips und Warnungen
 
@@ -55,7 +55,7 @@ SQLite ist auf einen zentralen Writer ausgelegt. Es gibt keinen externen Broker;
 
 ## 9. Keine externen Integrationen verifiziert
 
-- Keine Verbindung zu `SecurityOps Platform`: kein Git-Remote, keine DB-Links, keine API-Integration. Quelltextsuche in `*.py` ohne Treffer für `SecurityOps-Platform`/`securityops.platform`.
+- Keine Verbindung zu `SecurityOps Platform`: keine DB-Links, keine API-Integration. Quelltextsuche in `*.py` ohne Treffer für `SecurityOps-Platform`/`securityops.platform`. Der GitHub-Remote aus Abschnitt 3 ist reine Quellcode-Verwaltung.
 - P30 und P31 enthalten keine Netzwerk-Clients (`requests`, `httpx`, `urllib`, `socket`, `aiohttp`). P30: sechs harte Flags, lokale deterministische KI mit Injection-Audit, keine HR-/Kosten-Feeds, keine automatischen Personal-/Sanktionsentscheidungen. P31: sechs harte Flags, Connectoren `prepared_unverified`, keine Live-Feeds, keine externe KI, keine automatische Attribution, `credential_ref=[REDACTED]`.
 - P25 (BC/DR) ohne Produktiv-Restore, P26 (Awareness) ohne externe Kommunikation, P27 (Patch Operations) ohne echtes Deployment; keine externen Backups.
 - Keine integrierte TLS-Terminierung; Reverse Proxy erforderlich. `X-Forwarded-For` wird nicht vertraut; Audit-IPs stammen aus der direkten Verbindung.

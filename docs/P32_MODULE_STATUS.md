@@ -3,8 +3,10 @@
 Stand: 2026-11-29. Grundlage: `/tmp/opencode/p32-staging/FACTS.md` sowie die
 im Repo vorhandenen Branches. Die Spalte „Phasen-Commit“ übernimmt die in
 `FACTS.md` festgehaltenen Phasenabschlüsse; sie ist nicht zwingend der aktuelle
-Tip des jeweiligen Branches. Es gibt kein Remote, kein `gh`, keine Merges und
-keine Pushs.
+Tip des jeweiligen Branches. Zum Erstellungszeitpunkt gab es kein Remote, kein
+`gh`, keine Merges und keine Pushs. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert,
+`origin = https://github.com/Xonni-star/soc-platform.git`, alle 27 lokalen
+Branches gepusht, keine PRs, keine Merges.
 
 ## Branch- und Commitstatus
 
@@ -105,6 +107,7 @@ daraus wird kein Negativbefund abgeleitet.
 ## P32 selbst
 
 P32 ist kein Implementierungsphase, sondern der Dokumentationsbranch auf Basis
-des finalen P31-Standes. In diesem Dokumentationsschritt werden ausschließlich
-die vorgesehenen P32-Dokumente erstellt; es werden keine Merges, Pushs oder
-Versionssprünge vorgenommen.
+des finalen P31-Standes. In diesem Dokumentationsschritt wurden ausschließlich
+die vorgesehenen P32-Dokumente erstellt; es gibt keine Merges, PRs oder
+Versionssprünge. Der Quellcode-Push aller Branches ist im Nachtrag in
+`P32_FINAL_REPORT.md` (Abschnitt 8) dokumentiert.

@@ -47,10 +47,12 @@ Prüfungen – nicht um einen Penetrationstest und nicht um eine Produktivbewert
   und keine automatische Attribution.
 - P30 nutzt eine **lokale deterministische KI** mit Injection-Audit; keine
   HR-/Kosten-Feeds, keine automatischen Personal- oder Sanktionsentscheidungen.
-- **Keine Verbindung zu `SecurityOps Platform`:** kein Git-Remote, keine
-  DB-Links, keine API-Integration. Eine Quelltextsuche in `*.py` ergab keine
-  Treffer für `SecurityOps-Platform` bzw. `securityops.platform`. Der App-Titel
-  `SecurityOps SOC` ist lediglich eine Bezeichnung und keine Integration.
+- **Keine Verbindung zu `SecurityOps Platform`:** keine DB-Links, keine
+  API-Integration. Eine Quelltextsuche in `*.py` ergab keine Treffer für
+  `SecurityOps-Platform` bzw. `securityops.platform`. Der App-Titel
+  `SecurityOps SOC` ist lediglich eine Bezeichnung und keine Integration. Der
+  GitHub-Remote `origin` (Nachtrag 2026-11-29) dient ausschließlich der
+  Quellcode-Verwaltung und ist keine Verbindung zu `SecurityOps Platform`.
 
 ## 4. Injection-Audit und Redaction
 

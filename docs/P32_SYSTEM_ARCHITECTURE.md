@@ -13,9 +13,12 @@ Die installierten Bibliotheken sind FastAPI `0.165.0` und Uvicorn `0.55.0`
 (`requirements.txt`, `.venv`). Alle Fachmodule laufen in **einem Prozess**;
 P30 und P31 sind Router/Service-Module in diesem Prozess, keine eigenen Dienste.
 
-Es gibt kein Git-Remote, keine Datenbank-Links, keine API-Integration und keine
-Verbindung zu `SecurityOps Platform`. Es gibt keinen externen Broker, keinen
-zweiten Datenbankserver und keinen separaten Worker-Prozess.
+Es gibt keine Datenbank-Links, keine API-Integration und keine Verbindung zu
+`SecurityOps Platform`. Zum Erstellungszeitpunkt gab es kein Git-Remote;
+**Nachtrag 2026-11-29:** `origin` zeigt auf
+`https://github.com/Xonni-star/soc-platform.git` (reine Quellcode-Verwaltung,
+keine Fachintegration). Es gibt keinen externen Broker, keinen zweiten
+Datenbankserver und keinen separaten Worker-Prozess.
 
 ## 2. Start- und Prozessmodell
 
@@ -143,7 +146,8 @@ zweiten Datenbankserver und keinen separaten Worker-Prozess.
 
 - Ein Prozess, eine SQLite-Datei, ein zentraler Writer; keine verifizierte
   horizontale Skalierung.
-- Kein Git-Remote, kein `gh`, keine Merges und Pushs.
+- `origin` auf GitHub (siehe Nachtrag oben), keine PRs und keine Merges; Push
+  aller 27 Branches am 2026-11-29.
 - Kein Docker-Image-Build verifiziert; TLS-Terminierung nicht integriert;
   `X-Forwarded-For` nicht vertraut.
 - Keine externen Feeds, keine externe KI, keine HR-/Kosten-Feeds, keine

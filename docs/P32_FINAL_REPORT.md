@@ -1,6 +1,6 @@
 # P32 – Abschlussbericht zum realen Stand
 
-Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`, Basis P31-Commit `541ec9e`. P32 umfasst ausschließlich Dokumentation und Abschlussbericht; es wurden keine Merges, Pushs oder Versionssprünge durchgeführt. Ein Git-Remote existiert nicht (`git remote -v` leer), `gh` ist nicht installiert.
+Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`, Basis P31-Commit `541ec9e`. P32 umfasst ausschließlich Dokumentation und Abschlussbericht; es wurden keine Merges, PRs oder Versionssprünge durchgeführt. Zum Erstellungszeitpunkt existierte kein Git-Remote und kein `gh`. **Nachtrag 2026-11-29:** GitHub CLI installiert, Remote gesetzt, alle 27 Branches gepusht (siehe Abschnitt 8).
 
 ## 1. Scope und Branch-Commits
 
@@ -53,13 +53,13 @@ Lokaler Start: `.venv/bin/python -m uvicorn soc.app:app --host 127.0.0.1 --port 
 
 Secrets werden aus Env oder atomar erzeugten Dateien mit Modus `0600` gelesen (`admin-bootstrap.txt`, `emergency-recovery.txt`, `fernet.key`, `ingest-token.txt`, `jwt.secret`). `data/soc.sqlite3` hat Modus `0644` (`chmod 600` empfohlen). SQLite ist auf einen zentralen Writer ausgelegt; es gibt keine externen Backups und keinen verifizierten Restore.
 
-Demodaten sind immer gekennzeichnet (`is_demo=1`, `DEMO-FEED`, Anzeige `DEMODATEN`), der Standardfilter ist `demo=live`. Es gibt keine Verbindung zu `SecurityOps Platform`: kein Remote, keine DB-Links, keine API-Integration; P30/P31 enthalten keine Netzwerk-Clients. Connectoren bleiben `prepared_unverified`; P31 nutzt `credential_ref=[REDACTED]` und keine automatische Attribution.
+Demodaten sind immer gekennzeichnet (`is_demo=1`, `DEMO-FEED`, Anzeige `DEMODATEN`), der Standardfilter ist `demo=live`. Es gibt keine Verbindung zu `SecurityOps Platform`: keine DB-Links, keine API-Integration; P30/P31 enthalten keine Netzwerk-Clients. Der GitHub-Remote aus Abschnitt 8 ist ausschließlich Quellcode-Verwaltung. Connectoren bleiben `prepared_unverified`; P31 nutzt `credential_ref=[REDACTED]` und keine automatische Attribution.
 
 ## 6. Offene Punkte
 
 1. P23, P28, P29 nicht implementiert; P7–P10 ohne eigene Testdateien, P9 nur implizit.
 2. DB-Zwischenfall aus P30: versehentliche additive Migration 27→28; Original-Hash `4595de21610c936d1cb74ba9ea099aa1a52b5be52f9854b397064b66d6e69154` nicht wiederherstellbar, kein Backup gefunden; P31 hat die Datei nicht verändert.
-3. Kein Remote, kein `gh`; Push/PR nicht möglich; keine Merges durchgeführt.
+3. Zum Erstellungszeitpunkt kein Remote und kein `gh`; keine PRs und keine Merges. Nachtrag: GitHub-Anbindung und Push aller 27 Branches wie in Abschnitt 8 beschrieben.
 4. Ein optionaler Test-Skip und drei Warnungen: zwei doppelte Operation-IDs in `intelligence.py`/`governance.py` und eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`.
 5. `data/soc.sqlite3` Modus `0644`.
 6. Kein Docker-Socket, kein verifizierter Image-Build; Compose nur konfigurationsgeprüft.
@@ -69,4 +69,23 @@ Demodaten sind immer gekennzeichnet (`is_demo=1`, `DEMO-FEED`, Anzeige `DEMODATE
 
 ## 7. Einordnung
 
-Die Einstufung lautet **nicht produktionsreif / with conditions für lokale Weiterentwicklung**. Begründung und Bedingungen stehen in `P32_PRODUCTION_READINESS.md`; einzelne Befunde in `P32_KNOWN_ISSUES.md`, `P32_DEPLOYMENT_GUIDE.md` und `P32_OPERATIONS_MANUAL.md`. Dieser Bericht behauptet keine Merges, Pushs, Produktiv-Deployments, erfundenen SLAs oder externen Integrationen.
+Die Einstufung lautet **nicht produktionsreif / with conditions für lokale Weiterentwicklung**. Begründung und Bedingungen stehen in `P32_PRODUCTION_READINESS.md`; einzelne Befunde in `P32_KNOWN_ISSUES.md`, `P32_DEPLOYMENT_GUIDE.md` und `P32_OPERATIONS_MANUAL.md`. Dieser Bericht behauptet keine Merges, PRs, Produktiv-Deployments, erfundenen SLAs oder Fachintegration mit `SecurityOps Platform`. Der tatsächliche Quellcode-Push ist in Abschnitt 8 dokumentiert.
+
+## 8. Nachtrag: GitHub-Anbindung (2026-11-29)
+
+- Installiert: GitHub CLI `gh 2.23.0` (via apt), angemeldet als `Xonni-star`,
+  Git-Protokoll `https`, Token-Scopes `repo`, `read:org`, `gist`.
+- Öffentliches Repo: `https://github.com/Xonni-star/soc-platform`,
+  erstellt `2026-11-29T21:25:23Z`, Default-Branch `main`.
+- Remote: `origin = https://github.com/Xonni-star/soc-platform.git`.
+- Gepusht: **alle 27 lokalen Branches**, keine Tags. Die getrennten Branches
+  `feature/p27-vulnerability-remediation-patch-management`,
+  `feature/p30-soc-metrics-performance-executive-intelligence`,
+  `feature/p31-global-threat-intelligence-geopolitical-risk` und
+  `feature/p32-system-integration-production-readiness` bleiben getrennt.
+- Keine Pull Requests, keine Merges, keine Force-Pushes.
+- `data/` und `.env` sind via `.gitignore` ausgeschlossen; keine Secrets,
+  Tokens oder `data/soc.sqlite3` wurden übertragen. Der GitHub-Remote ist keine
+  Verbindung zu `SecurityOps Platform` und kein Backup.
+- Der P32-Dokumentationscommit `33b6161` wurde mitgepusht; dieser Nachtrag wird
+  in einem separaten Follow-up-Commit erfasst und ebenfalls gepusht.
