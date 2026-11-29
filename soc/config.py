@@ -274,6 +274,26 @@ SECMETRICS_TREND_WINDOW_DAYS = int(os.getenv("SOC_SECMETRICS_TREND_WINDOW_DAYS",
 SECMETRICS_FORECAST_DAYS = int(os.getenv("SOC_SECMETRICS_FORECAST_DAYS", "30"))
 SECMETRICS_CONNECTOR_KINDS = ("source", "cost", "hr", "ai", "notification", "executive")
 
+# Phase 31: Global Threat Intelligence & Geopolitical Risk. P31 referenziert
+# ausschließlich lokal vorhandene Daten aus P7 (System of Record für IOCs,
+# Actors, Campaigns, MITRE und Feeds) und P8 (Owner von Vulnerabilities/Assets).
+# Externe Feeds, Live-Collection, externe KI, externe Benachrichtigungen und
+# automatische Attribution sind hart deaktiviert – auch per Environment.
+GTINTEL_EXTERNAL_FEED_ENABLED = False
+GTINTEL_CONNECTOR_VERIFICATION_ENABLED = False
+GTINTEL_EXTERNAL_AI_ENABLED = False
+GTINTEL_EXTERNAL_NOTIFICATIONS_ENABLED = False
+GTINTEL_LIVE_COLLECTION_ENABLED = False
+GTINTEL_AUTO_ATTRIBUTION_ENABLED = False
+GTINTEL_REQUIRED_APPROVALS = 2
+GTINTEL_MAX_DOC_BYTES = int(os.getenv("SOC_GTINTEL_MAX_DOC_BYTES", "524288"))
+GTINTEL_MAX_ITEMS = int(os.getenv("SOC_GTINTEL_MAX_ITEMS", "500"))
+GTINTEL_MAX_REPORT_ROWS = int(os.getenv("SOC_GTINTEL_REPORT_MAX_ROWS", "5000"))
+GTINTEL_MAX_INLINE_CHARS = int(os.getenv("SOC_GTINTEL_INLINE_CHARS", "512"))
+GTINTEL_TREND_WINDOW_DAYS = int(os.getenv("SOC_GTINTEL_TREND_WINDOW_DAYS", "30"))
+GTINTEL_CONNECTOR_KINDS = ("source", "feed", "ti", "actor", "campaign", "geo",
+                           "ai", "notification", "executive")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

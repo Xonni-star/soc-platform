@@ -1285,6 +1285,35 @@
     GROUPS[id] = 'SOC METRICS, PERFORMANCE & EXECUTIVE INTELLIGENCE';
   });
 
+  // ---------- P31 – NAVIGATION: GLOBAL THREAT INTELLIGENCE & GEOPOLITICAL RISK ----------
+  // Alle Ansichten benötigen gtintel.view. Mutationen prüfen zusätzlich das jeweilige
+  // gtintel.*-Recht serverseitig. P31 referenziert nur lokale Daten aus P7/P8 und
+  // erzeugt keine erfundenen Actors, Campaigns oder Attributionen.
+  const P31_VIEW_IDS = [
+    'gtintel-command-center', 'gtintel-sources', 'gtintel-connectors',
+    'gtintel-connector-tests', 'gtintel-indicators', 'gtintel-feeds',
+    'gtintel-actors', 'gtintel-campaigns', 'gtintel-observations',
+    'gtintel-signals', 'gtintel-correlations', 'gtintel-scoring',
+    'gtintel-mitre', 'gtintel-exposure', 'gtintel-vulnerabilities',
+    'gtintel-assets', 'gtintel-remediation', 'gtintel-risk',
+    'gtintel-watchlist', 'gtintel-hunt-queue', 'gtintel-metrics',
+    'gtintel-ai-analyst', 'gtintel-reports', 'gtintel-settings'
+  ];
+  const P31_VIEW_TITLES = [
+    'Global Threat Command Center', 'Sources & Local References', 'Connectors',
+    'Connector Tests', 'Indicators', 'Feeds', 'Actors', 'Campaigns',
+    'Observations', 'Signals & Correlations', 'Correlation Graph', 'Scoring & Trends',
+    'MITRE ATT&CK Coverage', 'Exposure Assessment', 'Vulnerability Context',
+    'Asset Context', 'Remediation Priorities', 'Geopolitical Risk',
+    'Watchlist', 'Hunt Queue', 'Metrics & Data Points', 'AI Threat Analyst',
+    'Reporting & Export', 'Settings'
+  ];
+  P31_VIEW_IDS.forEach((id, i) => {
+    VIEW_ACCESS[id] = 'gtintel.view';
+    TITLES[id] = P31_VIEW_TITLES[i];
+    GROUPS[id] = 'GLOBAL THREAT INTELLIGENCE & GEOPOLITICAL RISK';
+  });
+
   function navigate(view, filters) {
     if (filters) S.filters = Object.assign({}, filters);
     if (location.hash === '#' + view) route();
@@ -16975,6 +17004,555 @@
       toast('P30-Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { if (!err.p30Reported) toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
+  });
+
+  // ---------- P31 – GLOBAL THREAT INTELLIGENCE & GEOPOLITICAL RISK ----------
+  const P31_API = '/api/global-threat-intelligence';
+  const P31_BOUNDARY = 'P31 referenziert ausschließlich lokal vorhandene Daten. P7 bleibt System of Record für IOCs, Feeds, Actors und MITRE-Techniken; P8 bleibt Owner von Schwachstellen und Assets. Es gibt keine Live-Feeds, keine Netzwerkzugriffe, keine externe KI, keine automatische Attribution und keine erfundenen Bedrohungsdaten. Fehlende Daten sind missing, niemals eine gute Sicherheitslage.';
+  const P31_ENTITY_FORMS = {
+    'p31_indicators': { perm: 'gtintel.indicator.manage', title: 'Indikator-Referenz',
+      fields: [['indicator_type', 'Typ', 'text', true], ['indicator_value', 'Wert', 'text', true],
+        ['p7_ioc_ref', 'P7-IOC-Referenz', 'text', false], ['confidence', 'Konfidenz', 'text', false]] },
+    'p31_actors': { perm: 'gtintel.actor.manage', title: 'Actor-Referenz',
+      fields: [['actor_name', 'Name', 'text', true], ['p7_actor_ref', 'P7-Actor-Referenz', 'text', false],
+        ['attribution_status', 'Attributionsstatus', 'text', false, 'unverified']] },
+    'p31_campaigns': { perm: 'gtintel.campaign.manage', title: 'Campaign-Referenz',
+      fields: [['campaign_name', 'Name', 'text', true],
+        ['attribution_status', 'Attributionsstatus', 'text', false, 'unverified']] },
+    'p31_observations': { perm: 'gtintel.observation.manage', title: 'Beobachtung',
+      fields: [['observation_type', 'Typ', 'text', true], ['subject_uid', 'Subjekt-UID', 'text', true],
+        ['observed_at', 'Beobachtet am', 'text', false]] },
+    'p31_signals': { perm: 'gtintel.signal.manage', title: 'Signal',
+      fields: [['signal_type', 'Typ', 'text', true], ['strength', 'Stärke', 'number', false]] },
+    'p31_geopolitical_events': { perm: 'gtintel.risk.manage', title: 'Geopolitisches Ereignis',
+      fields: [['country', 'Land', 'text', false], ['region', 'Region', 'text', false],
+        ['topic', 'Thema', 'text', true], ['event_date', 'Datum', 'text', false]] },
+    'p31_remediation_actions': { perm: 'gtintel.remediation.manage', title: 'Sanierungsaktion',
+      fields: [['vulnerability_uid', 'Schwachstellen-UID', 'text', true],
+        ['priority', 'Priorität', 'text', false, 'unknown'], ['due_at', 'Fällig', 'text', false]] },
+    'p31_watchlist': { perm: 'gtintel.watchlist.manage', title: 'Watchlist',
+      fields: [['watch_name', 'Name', 'text', true], ['scope', 'Scope', 'text', false]] },
+    'p31_hunt_queue': { perm: 'gtintel.hunt.manage', title: 'Hunt-Eintrag',
+      fields: [['title', 'Titel', 'text', true], ['priority', 'Priorität', 'text', false, 'unknown'],
+        ['status', 'Status', 'text', false, 'queued']] }
+  };
+  const P31_REPORT_TYPES = [
+    'daily_threat_brief', 'weekly_threat_brief', 'monthly_threat_brief',
+    'geopolitical_risk', 'actor_profile', 'campaign_tracking', 'indicator_trends',
+    'exposure_assessment', 'mitre_coverage', 'remediation_priorities',
+    'executive_threat_brief'
+  ];
+
+  function p31Text(value) {
+    return value == null || value === '' ? '–' : String(value);
+  }
+  function p31Items(data) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.items)) return data.items;
+    return [];
+  }
+  function p31Object(data) {
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  }
+  function p31Head(title, sub, actions) {
+    return '<div class="page-head"><div><h1>' + esc(title) + '</h1><p class="muted">' + esc(sub) + '</p></div>' +
+      '<div class="row-actions">' + (actions || []).join('') + '</div></div>';
+  }
+  function p31Panel(title, body) {
+    return '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
+  }
+  function p31Note(data, key) {
+    const value = p31Object(data)[key || 'note'];
+    return value ? '<div class="cmd-note">' + esc(value) + '</div>' : '';
+  }
+  function p31Boundary() {
+    return '<div class="notice critical">' + esc(P31_BOUNDARY) + '</div>';
+  }
+  function p31Btn(act, id, title, extra) {
+    return '<button class="btn ghost small" type="button" data-p31="' + esc(act) + '"' +
+      (id ? ' data-id="' + esc(id) + '"' : '') + (extra || '') + '>' + esc(title) + '</button>';
+  }
+  function p31Refresh() {
+    return p31Btn('refresh', '', 'Aktualisieren');
+  }
+  function p31Kpis(pairs) {
+    return '<div class="grid four">' + pairs.map(pair =>
+      card(pair[0], p31Text(pair[1]), '', 'cyan')).join('') + '</div>';
+  }
+  function p31Overview(data) {
+    const o = p31Object(data);
+    return p31Kpis([
+      ['Schema', p31Text(o.schema_version)], ['P31-Tabellen', p31Text(o.p31_tables)],
+      ['Views', p31Text(o.views)], ['Berichtstypen', p31Text(o.report_types)],
+      ['Indikatoren', p31Text(o.indicators)], ['Actors', p31Text(o.actors)],
+      ['Campaigns', p31Text(o.campaigns)], ['Risiken', p31Text(o.risks_open)]
+    ]) + p31Note(data);
+  }
+  function p31Table(data, preferred) {
+    const rows = p31Items(data);
+    let keys = (preferred || []).slice();
+    rows.slice(0, 8).forEach(r => Object.keys(r || {}).forEach(k => {
+      if (keys.length < 8 && keys.indexOf(k) < 0 && ['id', 'created_at', 'updated_at'].indexOf(k) < 0) keys.push(k);
+    }));
+    if (!keys.length) keys = rows.length ? Object.keys(rows[0]).slice(0, 8) : ['status'];
+    const cols = keys.map(k => ({ t: k.replace(/_/g, ' '),
+      r: row => esc(p31Text(row[k]).slice(0, 120)) }));
+    return table(cols, rows, { empty: 'Keine Einträge' });
+  }
+  function p31Metrics(data) {
+    const rows = p31Items(data).filter(r => r && (r.metric_uid || r.value_kind));
+    const cols = [
+      { t: 'Kennzahl', r: r => esc(p31Text(r.metric_uid || r.key)) },
+      { t: 'Wert', r: r => esc(p31Text(r.value == null ? r.value_text : r.value).slice(0, 60)) },
+      { t: 'Wertart', r: r => esc(p31Text(r.value_kind)) },
+      { t: 'Datenqualität', r: r => esc(p31Text(r.data_quality)) },
+      { t: 'Quelle', r: r => esc((r.sources || []).map(s => p31Text(s.module || s.source_module)).join(', ')) },
+      { t: 'Limitationen', r: r => esc((r.limitations || []).map(x => p31Text(x)).join(' ').slice(0, 90)) }
+    ];
+    return table(cols, rows, { empty: 'Keine Kennzahlen' }) +
+      (p31Object(data).missing_metrics && p31Object(data).missing_metrics.length ?
+        '<div class="cmd-note">missing: ' + esc(p31Object(data).missing_metrics.join(', ')) + '</div>' : '') +
+      p31Note(data);
+  }
+  function p31DataPanel(title, data, preferred) {
+    const rows = p31Items(data);
+    const isMetrics = rows.length > 0 && rows.some(r => r && (r.metric_uid || r.value_kind));
+    return p31Panel(title, isMetrics ? p31Metrics(data) : p31Table(data, preferred) + p31Note(data));
+  }
+  function p31Form(title, fields, submitFn, sub) {
+    S.p31Submit = submitFn;
+    const body = fields.map(f => {
+      const id = Array.isArray(f) ? f[0] : f.id;
+      const label = Array.isArray(f) ? f[1] : f.label;
+      const type = Array.isArray(f) ? f[2] : f.type;
+      const required = Array.isArray(f) ? !!f[3] : !!f.required;
+      const value = (Array.isArray(f) ? f[4] : f.value) == null ? '' : String(Array.isArray(f) ? f[4] : f.value);
+      let input;
+      if (type === 'textarea' || type === 'json') {
+        input = '<textarea data-p31-field="' + esc(id) + '" rows="4"' + (required ? ' required' : '') + '>' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + (type === 'number' ? 'number' : 'text') + '" data-p31-field="' + esc(id) +
+          '" value="' + esc(value) + '"' + (required ? ' required' : '') + '>';
+      }
+      return '<label class="field"><span>' + esc(label) + (required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2>' +
+      (sub ? '<p class="muted">' + esc(sub) + '</p>' : '') + '</div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="p31-form" class="qa-form">' + body +
+      '<div class="notice">Alle Änderungen werden begründet und auditiert. Es gibt keine automatische Attribution, keine externen Empfänger und keine Live-Feeds.</div>' +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function p31ReasonField() {
+    return ['reason', 'Begründung', 'textarea', true];
+  }
+  async function p31Render(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(path => api(path)));
+        const node = $('#p31-content');
+        if (node) node.innerHTML = renderer.apply(null, values) + p31Boundary();
+      } catch (e) {
+        const node = $('#p31-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = p31Head(title, sub, [p31Refresh()].concat(actions || [])) +
+      '<div id="p31-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  function p31EntityBtn(table, title) {
+    const spec = P31_ENTITY_FORMS[table];
+    if (!spec || !can(spec.perm)) return '';
+    return p31Btn('entity-create', table, title, ' data-table="' + esc(table) + '"');
+  }
+  function p31Info(title, data, preferred) {
+    return p31DataPanel(title, data, preferred);
+  }
+
+  const P31_SPECS = {
+    'gtintel-command-center': {
+      title: 'Global Threat Command Center',
+      sub: 'Lokaler Lageüberblick mit Quellen, Risiken und Audit ohne Live-Feeds.',
+      paths: [P31_API + '/overview', P31_API + '/metrics', P31_API + '/risks',
+        P31_API + '/geopolitics', P31_API + '/audit?limit=100'],
+      actions: () => [can('gtintel.score.manage') ? p31Btn('recalculate', '', 'Kennzahlen neu berechnen') : ''],
+      render: (overview, metrics, risks, geo, audit) =>
+        p31Overview(overview) + '<div class="grid two">' +
+        p31Info('Kennzahlen', metrics) + p31Info('Risiken', risks) + '</div>' +
+        '<div class="grid two">' + p31Info('Geopolitischer Kontext', geo) +
+        p31Info('Audit', audit, ['action', 'actor', 'entity', 'created_at']) + '</div>'
+    },
+    'gtintel-sources': {
+      title: 'Sources & Local References', sub: 'Lokale Quellen und P7/P8-Referenzen ohne Verbindungsversuch.',
+      paths: [P31_API + '/sources?limit=300', P31_API + '/feeds?limit=300'],
+      actions: () => [can('gtintel.source.manage') ? p31Btn('source-import', '', 'Lokales Dokument importieren') : ''],
+      render: (sources, feeds) => '<div class="grid two">' +
+        p31Info('Quellen', sources, ['title', 'source_module', 'status', 'data_quality']) +
+        p31Info('Feeds als Referenz', feeds, ['title', 'source_module', 'status', 'freshness_hours']) + '</div>'
+    },
+    'gtintel-connectors': {
+      title: 'Connectors', sub: 'Connectoren bleiben vorbereitet und unverifiziert.',
+      paths: [P31_API + '/connectors?limit=300', P31_API + '/settings/hard-boundaries'],
+      actions: () => [can('gtintel.connector.manage') ? p31Btn('connector-create', '', 'Connector vorbereiten') : '',
+        can('gtintel.connector.manage') ? p31Btn('connector-test', '', 'Status dokumentieren') : ''],
+      render: (connectors, boundaries) => p31Info('Connectoren', connectors,
+        ['kind', 'provider', 'status', 'verified']) + p31Info('Harte Grenzen', boundaries)
+    },
+    'gtintel-connector-tests': {
+      title: 'Connector Tests', sub: 'Lokale Statusprüfung ohne Netzwerkzugriff.',
+      paths: [P31_API + '/connector-tests?limit=300'],
+      actions: () => [can('gtintel.connector.manage') ? p31Btn('connector-retry', '', 'Status erneut dokumentieren') : ''],
+      render: tests => p31Info('Tests', tests, ['connector_uid', 'result', 'checked', 'created_at'])
+    },
+    'gtintel-indicators': {
+      title: 'Indicators', sub: 'Indikator-Referenzen auf P7; keine neuen IOCs erfunden.',
+      paths: [P31_API + '/indicators?limit=300', P31_API + '/catalog?limit=300'],
+      actions: () => [p31EntityBtn('p31_indicators', 'Indikator-Referenz anlegen')],
+      render: (indicators, catalog) => '<div class="grid two">' +
+        p31Info('Indikatoren', indicators, ['indicator_type', 'indicator_value', 'p7_ioc_ref', 'confidence']) +
+        p31Info('Katalog', catalog, ['title', 'category', 'unit']) + '</div>'
+    },
+    'gtintel-feeds': {
+      title: 'Feeds', sub: 'Feed-Metadaten als Referenz; keine Live-Ingestion.',
+      paths: [P31_API + '/feeds?limit=300', P31_API + '/sources?limit=200'],
+      actions: () => [can('gtintel.feed.manage') ? p31Btn('feed-import', '', 'Lokale Feed-Referenz dokumentieren') : ''],
+      render: (feeds, sources) => '<div class="grid two">' + p31Info('Feeds', feeds,
+        ['title', 'source_module', 'freshness_hours', 'status']) + p31Info('Quellen', sources) + '</div>'
+    },
+    'gtintel-actors': {
+      title: 'Actors', sub: 'Actor-Referenzen auf P7; Attribution bleibt unverifiziert.',
+      paths: [P31_API + '/actors?limit=300', P31_API + '/catalog?limit=200'],
+      actions: () => [p31EntityBtn('p31_actors', 'Actor-Referenz anlegen')],
+      render: (actors, catalog) => '<div class="grid two">' + p31Info('Actors', actors,
+        ['actor_name', 'p7_actor_ref', 'attribution_status', 'attribution_confidence']) +
+        p31Info('Katalog', catalog) + '</div>'
+    },
+    'gtintel-campaigns': {
+      title: 'Campaigns', sub: 'Campaign-Referenzen ohne erfundene Zuordnung.',
+      paths: [P31_API + '/campaigns?limit=300', P31_API + '/correlations?limit=200'],
+      actions: () => [p31EntityBtn('p31_campaigns', 'Campaign-Referenz anlegen')],
+      render: (campaigns, correlations) => '<div class="grid two">' + p31Info('Campaigns', campaigns,
+        ['campaign_name', 'attribution_status', 'first_seen_at', 'last_seen_at']) +
+        p31Info('Lokale Korrelationen', correlations) + '</div>'
+    },
+    'gtintel-observations': {
+      title: 'Observations', sub: 'Lokal dokumentierte Beobachtungen mit Quellreferenz.',
+      paths: [P31_API + '/observations?limit=300'],
+      actions: () => [p31EntityBtn('p31_observations', 'Beobachtung anlegen')],
+      render: observations => p31Info('Beobachtungen', observations,
+        ['observation_type', 'subject_uid', 'observed_at', 'sources'])
+    },
+    'gtintel-signals': {
+      title: 'Signals & Correlations', sub: 'Signale und lokale Korrelationen ohne Attribution.',
+      paths: [P31_API + '/signals?limit=300', P31_API + '/correlations?limit=300'],
+      actions: () => [p31EntityBtn('p31_signals', 'Signal anlegen')],
+      render: (signals, correlations) => '<div class="grid two">' +
+        p31Info('Signale', signals, ['signal_type', 'strength', 'observed_at']) +
+        p31Info('Korrelationen', correlations, ['left_uid', 'right_uid', 'basis', 'score']) + '</div>'
+    },
+    'gtintel-correlations': {
+      title: 'Correlation Graph', sub: 'Rein lesende UID-Korrelationen; kein automatisches Schreiben.',
+      paths: [P31_API + '/correlations?limit=500', P31_API + '/metrics'],
+      actions: () => [],
+      render: (correlations, metrics) => '<div class="grid two">' +
+        p31Info('Korrelationen', correlations, ['left_uid', 'right_uid', 'basis', 'score']) +
+        p31Info('Kennzahlen', metrics) + '</div>'
+    },
+    'gtintel-scoring': {
+      title: 'Scoring & Trends', sub: 'Lokale Scores mit getrennten Wertarten und Historie.',
+      paths: [P31_API + '/scores?limit=300', P31_API + '/scores/history?limit=300'],
+      actions: () => [can('gtintel.score.manage') ? p31Btn('recalculate', '', 'Neu bewerten') : ''],
+      render: (scores, history) => '<div class="grid two">' +
+        p31Info('Scores', scores) + p31Info('Historie', history, ['score_uid', 'score', 'observed_at']) + '</div>'
+    },
+    'gtintel-mitre': {
+      title: 'MITRE ATT&CK Coverage', sub: 'Techniken als P7-Referenz; keine neue MITRE-Kopie.',
+      paths: [P31_API + '/mitre?limit=300', P31_API + '/mitre/coverage'],
+      actions: () => [],
+      render: (mitre, coverage) => '<div class="grid two">' +
+        p31Info('Techniken', mitre, ['technique_id', 'p7_technique_ref', 'title']) +
+        p31Info('Abdeckung', coverage) + '</div>'
+    },
+    'gtintel-exposure': {
+      title: 'Exposure Assessment', sub: 'Exposition aus lokalen Referenzen; keine Live-Scan-Ergebnisse.',
+      paths: [P31_API + '/exposure?limit=300', P31_API + '/vulnerabilities?limit=300'],
+      actions: () => [can('gtintel.exposure.manage') ? p31Btn('assess', '', 'Exposition dokumentieren') : ''],
+      render: (exposure, vulnerabilities) => '<div class="grid two">' +
+        p31Info('Exposition', exposure) + p31Info('Schwachstellen-Kontext', vulnerabilities) + '</div>'
+    },
+    'gtintel-vulnerabilities': {
+      title: 'Vulnerability Context', sub: 'P8 bleibt Owner; P31 verknüpft nur lokal.',
+      paths: [P31_API + '/vulnerabilities?limit=300', P31_API + '/assets?limit=300'],
+      actions: () => [],
+      render: (vulnerabilities, assets) => '<div class="grid two">' +
+        p31Info('Schwachstellen', vulnerabilities, ['cve', 'p8_vuln_ref', 'severity']) +
+        p31Info('Assets', assets, ['asset_name', 'p8_asset_ref', 'criticality']) + '</div>'
+    },
+    'gtintel-assets': {
+      title: 'Asset Context', sub: 'Asset-Referenzen auf P8 ohne neue Bestandsdaten.',
+      paths: [P31_API + '/assets?limit=300', P31_API + '/exposure?limit=200'],
+      actions: () => [],
+      render: (assets, exposure) => '<div class="grid two">' +
+        p31Info('Assets', assets, ['asset_name', 'p8_asset_ref', 'criticality']) +
+        p31Info('Exposition', exposure) + '</div>'
+    },
+    'gtintel-remediation': {
+      title: 'Remediation Priorities', sub: 'Lokale Priorisierung ohne automatische Maßnahmen.',
+      paths: [P31_API + '/remediation?limit=300', P31_API + '/approvals?limit=200'],
+      actions: () => [p31EntityBtn('p31_remediation_actions', 'Sanierungsaktion anlegen')],
+      render: (remediation, approvals) => '<div class="grid two">' +
+        p31Info('Sanierung', remediation, ['vulnerability_uid', 'priority', 'due_at', 'status']) +
+        p31Info('Freigaben', approvals, ['action_uid', 'approver', 'status']) + '</div>'
+    },
+    'gtintel-risk': {
+      title: 'Geopolitical Risk', sub: 'Lokale Risikobewertung ohne Ereignis-Feeds oder Prognosezusage.',
+      paths: [P31_API + '/risks?limit=300', P31_API + '/scores?limit=300', P31_API + '/geopolitics?limit=300'],
+      actions: () => [p31EntityBtn('p31_geopolitical_events', 'Ereignis dokumentieren'),
+        can('gtintel.risk.manage') ? p31Btn('score', '', 'Risiko neu bewerten') : ''],
+      render: (risks, scores, geo) => p31Info('Lokale Scores', scores) +
+        '<div class="grid two">' + p31Info('Risiken', risks, ['risk_level', 'likelihood', 'impact', 'scope']) +
+        p31Info('Ereignisse', geo, ['country', 'region', 'topic', 'event_date']) + '</div>'
+    },
+    'gtintel-watchlist': {
+      title: 'Watchlist', sub: 'Lokale Beobachtungsliste ohne automatisierte Verfolgung.',
+      paths: [P31_API + '/watchlist?limit=300', P31_API + '/notifications?limit=200'],
+      actions: () => [p31EntityBtn('p31_watchlist', 'Watchlist anlegen')],
+      render: (watchlist, notifications) => '<div class="grid two">' +
+        p31Info('Watchlists', watchlist, ['watch_name', 'scope', 'status']) +
+        p31Info('Benachrichtigungsstatus', notifications) + '</div>'
+    },
+    'gtintel-hunt-queue': {
+      title: 'Hunt Queue', sub: 'Manuell dokumentierte Hunt-Aufträge; keine automatische Zuweisung.',
+      paths: [P31_API + '/hunt-queue?limit=300'],
+      actions: () => [p31EntityBtn('p31_hunt_queue', 'Hunt-Eintrag anlegen')],
+      render: queue => p31Info('Hunt Queue', queue, ['title', 'priority', 'status', 'assignee'])
+    },
+    'gtintel-metrics': {
+      title: 'Metrics & Data Points', sub: 'Versionierte Kennzahlen und Snapshots aus lokalen Daten.',
+      paths: [P31_API + '/metrics?limit=300', P31_API + '/data-points?limit=300',
+        P31_API + '/snapshots?limit=300', P31_API + '/baseline'],
+      actions: () => [can('gtintel.score.manage') ? p31Btn('recalculate', '', 'Neu berechnen') : ''],
+      render: (metrics, points, snapshots, baseline) => p31Info('Kennzahlen', metrics) +
+        '<div class="grid three">' + p31Info('Data Points', points) +
+        p31Info('Snapshots', snapshots) + p31Info('Baseline', baseline) + '</div>'
+    },
+    'gtintel-ai-analyst': {
+      title: 'AI Threat Analyst', sub: 'Lokal deterministische Analyse mit Injection-Prüfung.',
+      paths: [P31_API + '/ai-analyses?limit=200', P31_API + '/overview'],
+      actions: () => [can('gtintel.ai.analyze') ? p31Btn('ai-ask', '', 'Analyse anfordern') : ''],
+      render: (analyses, overview) => p31Overview(overview) +
+        p31Info('Analysen', analyses, ['title', 'question', 'answer', 'created_at'])
+    },
+    'gtintel-reports': {
+      title: 'Reporting & Export', sub: '11 Berichtstypen in JSON, CSV, XLSX und PDF mit Audit.',
+      paths: [P31_API + '/reports/catalog', P31_API + '/reports?limit=200',
+        P31_API + '/export-audit?limit=200'],
+      actions: () => [can('gtintel.export') ? p31Btn('report-generate', '', 'Bericht erstellen') : ''],
+      render: (catalog, reports, audit) => '<div class="grid two">' +
+        p31Info('Berichtstypen', catalog, ['type', 'description']) +
+        p31Info('Berichte', reports, ['title', 'report_type', 'format', 'rows']) + '</div>' +
+        p31Info('Export-Audit', audit, ['report_uid', 'format', 'rows', 'bytes', 'created_at'])
+    },
+    'gtintel-settings': {
+      title: 'Settings', sub: 'Hart deaktivierte Integrationsgrenzen und auditierbare Konfiguration.',
+      paths: [P31_API + '/settings', P31_API + '/settings/hard-boundaries',
+        P31_API + '/audit?limit=200', P31_API + '/connectors?limit=200'],
+      actions: () => [can('gtintel.policy.manage') ? p31Btn('settings-save', '', 'Einstellungen speichern') : '',
+        can('gtintel.connector.manage') ? p31Btn('connector-create', '', 'Connector vorbereiten') : ''],
+      render: (settings, boundaries, audit, connectors) => p31Panel('Konfiguration',
+        p31Table(settings, ['key', 'value', 'locked']) + p31Note(boundaries, 'note')) +
+        '<div class="grid two">' + p31Info('Audit', audit, ['action', 'actor', 'entity', 'created_at']) +
+        p31Info('Connectoren', connectors, ['kind', 'provider', 'status', 'verified']) + '</div>'
+    }
+  };
+
+  P31_VIEW_IDS.forEach(id => {
+    const spec = P31_SPECS[id];
+    VIEWS[id] = async function () {
+      const actions = (spec.actions() || []).filter(Boolean);
+      return p31Render(spec.title, spec.sub, actions, spec.paths, spec.render);
+    };
+  });
+
+  const P31_ACTION_PERMS = {
+    'refresh': 'gtintel.view', 'recalculate': 'gtintel.score.manage',
+    'ai-ask': 'gtintel.ai.analyze', 'report-generate': 'gtintel.export',
+    'source-import': 'gtintel.source.manage', 'feed-import': 'gtintel.feed.manage',
+    'connector-create': 'gtintel.connector.manage', 'connector-test': 'gtintel.connector.manage',
+    'connector-retry': 'gtintel.connector.manage', 'settings-save': 'gtintel.policy.manage',
+    'assess': 'gtintel.exposure.manage', 'score': 'gtintel.risk.manage'
+  };
+
+  async function p31DownloadReport(payload) {
+    let res;
+    try {
+      res = await fetch(P31_API + '/reports/generate', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + S.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {
+      toast('Bericht nicht verfügbar: ' + e.message, 'err');
+      return;
+    }
+    if (!res.ok) {
+      let detail = 'HTTP ' + res.status;
+      try { const body = await res.json(); detail = body.detail || detail; } catch (_) {}
+      toast(typeof detail === 'string' ? detail : JSON.stringify(detail), 'err');
+      return;
+    }
+    const uid = res.headers.get('X-Report-Uid') || 'report';
+    const blob = await res.blob();
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = uid + '.' + String(payload.format || 'json');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 2000);
+    toast('Bericht erstellt und exportiert', 'ok');
+  }
+
+  async function handleP31Click(target) {
+    const act = target.dataset.p31 || '';
+    const id = target.dataset.id || '';
+    const table = target.dataset.table || '';
+    const required = P31_ACTION_PERMS[act];
+    if (required && !can(required)) {
+      toast('Keine Berechtigung für diese Aktion', 'err');
+      return;
+    }
+    try {
+      if (act === 'refresh') {
+        if (S.viewRefresh) await S.viewRefresh();
+        return;
+      }
+      if (act === 'recalculate' || act === 'score' || act === 'assess') {
+        const title = act === 'score' ? 'Risiko neu bewerten' : act === 'assess' ? 'Exposition dokumentieren' : 'Kennzahlen neu berechnen';
+        const endpoint = act === 'score' ? '/risk/score' : act === 'assess' ? '/exposure/assess' : '/recalculate';
+        p31Form(title, [p31ReasonField()], async p =>
+          p31Api(P31_API + endpoint, { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+          'Es werden ausschließlich lokal vorhandene Referenzen verarbeitet.');
+        return;
+      }
+      if (act === 'ai-ask') {
+        p31Form('Lokale Bedrohungsanalyse', [
+          ['question', 'Frage', 'textarea', true], p31ReasonField()
+        ], async p => {
+          const result = await p31Api(P31_API + '/ai-analyses', { method: 'POST',
+            body: JSON.stringify({ question: p.question, reason: p.reason }) });
+          openModal(modalHead('Lokale Analyse', 'Deterministisch und quellenbasiert') +
+            '<div class="panel"><h2>Antwort</h2><p>' + esc(p31Text(result.answer)) + '</p>' +
+            '<h3>Quellen</h3><pre>' + esc(JSON.stringify(result.citations || [], null, 2)) + '</pre>' +
+            '<h3>Unsicherheiten</h3><pre>' + esc(JSON.stringify(result.uncertainties || [], null, 2)) + '</pre></div>');
+        }, 'Keine externe KI; Prompt-Injection wird geprüft und auditiert.');
+        return;
+      }
+      if (act === 'report-generate') {
+        p31Form('Bericht erstellen', [
+          ['report_type', 'Berichtstyp', 'text', true, 'daily_threat_brief'],
+          ['format', 'Format (json/csv/xlsx/pdf)', 'text', true, 'json'],
+          ['period_from', 'Von', 'text', false], ['period_to', 'Bis', 'text', false],
+          p31ReasonField()
+        ], async p => p31DownloadReport({ report_type: p.report_type, format: p.format,
+          period_from: p.period_from, period_to: p.period_to, reason: p.reason }),
+          'Der Export wird mit X-Report-Uid protokolliert und als Anhang heruntergeladen.');
+        return;
+      }
+      if (act === 'source-import' || act === 'feed-import') {
+        p31Form('Lokales Dokument importieren', [
+          ['source', 'Quelle', 'text', true, 'manual'], ['source_ref', 'Quellreferenz', 'text', false],
+          ['document', 'Dokument (JSON)', 'json', true, '{"items":[]}'], p31ReasonField()
+        ], async p => {
+          let doc;
+          try { doc = JSON.parse(p.document); } catch (e) { throw new Error('Ungültiges JSON'); }
+          return p31Api(P31_API + '/sources/import', { method: 'POST',
+            body: JSON.stringify({ source: p.source, source_ref: p.source_ref, document: doc, reason: p.reason }) });
+        }, 'Nur lokale Referenzen; keine Live-Feeds und keine erfundenen Actors oder Campaigns.');
+        return;
+      }
+      if (act === 'connector-create') {
+        p31Form('Connector vorbereiten', [
+          ['kind', 'Art', 'text', true, 'source'], ['provider', 'Anbieter', 'text', false],
+          ['account_ref', 'Kontoreferenz', 'text', true], ['auth_mode', 'Auth-Modus', 'text', false, 'unbekannt'],
+          ['endpoint_hint', 'Endpunkt-Hinweis', 'text', false], p31ReasonField()
+        ], async p => p31Api(P31_API + '/connectors', { method: 'POST',
+          body: JSON.stringify({ kind: p.kind, provider: p.provider, account_ref: p.account_ref,
+            auth_mode: p.auth_mode, endpoint_hint: p.endpoint_hint, reason: p.reason }) }),
+          'Der Connector bleibt prepared_unverified und führt keinen Netzwerkaufruf aus.');
+        return;
+      }
+      if (act === 'connector-test' || act === 'connector-retry') {
+        const uid = id || (p31Items(await p31Api(P31_API + '/connectors?limit=300'))[0] || {}).connector_uid;
+        if (!uid) throw new Error('Kein Connector vorhanden');
+        p31Form(act === 'connector-test' ? 'Connector-Status dokumentieren' : 'Connector-Status erneut dokumentieren',
+          [p31ReasonField()], async p => p31Api(P31_API + '/connectors/' + encodeURIComponent(uid) +
+            '/' + (act === 'connector-test' ? 'test' : 'retry'), { method: 'POST',
+            body: JSON.stringify({ reason: p.reason }) }),
+          'Test und Retry prüfen ausschließlich den lokalen Status; keine Verbindung wird aufgebaut.');
+        return;
+      }
+      if (act === 'settings-save') {
+        p31Form('Einstellungen speichern', [
+          ['key', 'Schlüssel', 'text', true], ['value', 'Wert', 'text', true], p31ReasonField()
+        ], async p => p31Api(P31_API + '/settings', { method: 'POST',
+          body: JSON.stringify({ updates: { [p.key]: p.value }, reason: p.reason }) }),
+          'Hart deaktivierte Flags bleiben schreibgeschützt.');
+        return;
+      }
+      if (act === 'entity-create') {
+        const spec = P31_ENTITY_FORMS[table];
+        if (!spec) throw new Error('Unbekannte Entitätsart');
+        p31Form(spec.title + ' anlegen', spec.fields.concat([p31ReasonField()]), async p => {
+          const data = {};
+          spec.fields.forEach(f => {
+            const key = Array.isArray(f) ? f[0] : f.id;
+            if (p[key] === '' || p[key] == null) return;
+            data[key] = (Array.isArray(f) ? f[2] : f.type) === 'number' ? p31Int(p[key], 0) : p[key];
+          });
+          return p31Api(P31_API + '/entities/' + encodeURIComponent(table), { method: 'POST',
+            body: JSON.stringify({ data: data, reason: p.reason }) });
+        }, 'Nur P31-Eigendaten; fremde Fachdaten werden nicht dupliziert.');
+      }
+    } catch (err) {
+      if (!err.p31Reported) toast(err.message || 'Aktion fehlgeschlagen', 'err');
+    }
+  }
+  async function p31Api(path, opts) {
+    return api(path, opts);
+  }
+  function p31Int(value, fallback) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  document.addEventListener('click', async e => {
+    const target = e.target.closest('[data-p31]');
+    if (!target) return;
+    e.preventDefault();
+    await handleP31Click(target);
+  });
+
+  document.addEventListener('submit', async e => {
+    if (!e.target || e.target.id !== 'p31-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#p31-form [data-p31-field]').forEach(field => {
+      payload[field.dataset.p31Field] = field.value.trim();
+    });
+    const fn = S.p31Submit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.p31Submit = null;
+      toast('P31-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { if (!err.p31Reported) toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
   });
 
   document.addEventListener('keydown', e => {
