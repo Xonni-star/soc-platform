@@ -11,8 +11,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import bridge, config, db, security, worker
-from .routers import (admin, alerts, analytics, auth, endpoints, events, incidents, intel, live,
-                      network, rules, search, siem, soar, vulnerabilities)
+from .routers import (admin, alerts, analytics, auth, endpoints, events, incidents, incident_ops,
+                      intel, live, network, rules, search, siem, soar, vulnerabilities)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("soc.app")
@@ -68,6 +68,11 @@ app.include_router(siem.system_router)
 app.include_router(rules.router)
 app.include_router(alerts.router)
 app.include_router(incidents.router)
+app.include_router(incident_ops.center_router)
+app.include_router(incident_ops.workflow_router)
+app.include_router(incident_ops.sla_router)
+app.include_router(incident_ops.notification_router)
+app.include_router(incident_ops.report_router)
 app.include_router(intel.router)
 app.include_router(network.router)
 app.include_router(endpoints.router)
@@ -91,7 +96,10 @@ def _ws_visible(payload: dict, message: dict) -> bool:
     """Live-Nachrichten nur an Rollen senden, die die Ansicht öffnen dürfen."""
     kind = str(message.get("kind", ""))
     permission = {"health": "system.view", "metrics": "analytics.view",
-                  "collector": "sources.view"}.get(kind, "events.view")
+                  "collector": "sources.view", "alert": "alerts.view",
+                  "incident": "incidents.view", "task": "incidents.view",
+                  "sla": "sla.view", "notification": "notifications.view",
+                  "intel": "intel.read", "hunt": "hunting.view"}.get(kind, "events.view")
     return security.has_permission(payload, permission)
 
 

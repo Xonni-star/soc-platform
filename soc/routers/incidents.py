@@ -103,10 +103,21 @@ def create_incident(data: IncidentCreate, request: Request,
         rid = con.execute("SELECT last_insert_rowid()").fetchone()[0]
         con.execute("INSERT INTO incident_actions(incident_id,ts,author,action,result) VALUES(?,?,?,?,?)",
                     (rid, db.now(), who, "incident_created", "Manuell angelegt"))
+        con.execute("INSERT INTO incident_status_history(incident_id,from_status,to_status,reason,actor,ts) "
+                    "VALUES(?,?,?,?,?,?)", (rid, "", "Neu", "Manuell angelegt", who, db.now()))
+        con.execute("UPDATE incidents SET priority_code=?,priority_source='manual',last_activity_at=? WHERE id=?",
+                    ({"critical": "P1", "high": "P2", "medium": "P3", "low": "P4"}.get(data.severity, "P3"),
+                     db.now(), rid))
         db.audit(con, who, "incident_created", "incidents", uid, data.title[:200], user["user_id"], ip)
         priority = data.severity if data.severity in notifications.PRIORITIES else "medium"
         notifications.create(con, f"Neuer Incident {uid}", data.title[:200], priority=priority,
                              ref_type="incident", ref_id=uid)
+        from .. import incident_notifications, sla
+        code = db.one(con, "SELECT priority_code FROM incidents WHERE id=?", (rid,))["priority_code"]
+        sla.start(con, rid, code, who)
+        incident_notifications.notify(
+            con, "incident_created", f"Neuer Incident {uid}", data.title[:300], priority=priority,
+            ref_type="incident", ref_id=uid, priority_code=code, incident_id=rid, actor=who)
     return {"ok": True, "id": rid, "incident_uid": uid}
 
 
@@ -156,7 +167,8 @@ def update_incident(incident_id: int, data: IncidentPatch, request: Request,
 def change_status(incident_id: int, data: StatusChange, request: Request,
                   user: dict = Depends(security.current_user)):
     who, ip = actor(user, request)
-    if data.status not in detection.INCIDENT_STATUSES:
+    if data.status not in detection.INCIDENT_STATUSES and \
+            data.status not in detection.LEGACY_INCIDENT_STATUSES:
         fail(http_status.HTTP_400_BAD_REQUEST, "Ungültiger Incident-Status")
     needed = ("incidents.resolve" if data.status in ("Gelöst", "Geschlossen")
               else "incidents.escalate" if data.status == "Eskaliert" else "incidents.update")

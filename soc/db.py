@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -736,6 +736,276 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
 );
 """
 
+# Phase 6 – Alarmzentrale, Incident-Management, SLA, Eskalation und Benachrichtigungen.
+# Die Tabellen werden in init_db() idempotent angelegt; bestehende Daten bleiben erhalten.
+SCHEMA6 = r"""
+CREATE TABLE IF NOT EXISTS teams (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS team_members (
+  team_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  role TEXT NOT NULL DEFAULT 'member',
+  added_at TEXT NOT NULL,
+  PRIMARY KEY(team_id, user_id),
+  FOREIGN KEY(team_id) REFERENCES teams(id) ON DELETE CASCADE,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS alert_priority_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  alert_id INTEGER NOT NULL,
+  old_code TEXT NOT NULL DEFAULT '',
+  new_code TEXT NOT NULL,
+  old_score REAL NOT NULL DEFAULT 0,
+  new_score REAL NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  ts TEXT NOT NULL,
+  FOREIGN KEY(alert_id) REFERENCES alerts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_alert_priority_hist ON alert_priority_history(alert_id, id);
+CREATE TABLE IF NOT EXISTS alert_status_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  alert_id INTEGER NOT NULL,
+  old_status TEXT NOT NULL DEFAULT '',
+  new_status TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  ts TEXT NOT NULL,
+  FOREIGN KEY(alert_id) REFERENCES alerts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_alert_status_hist ON alert_status_history(alert_id, id);
+CREATE TABLE IF NOT EXISTS incident_status_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  incident_id INTEGER NOT NULL,
+  from_status TEXT NOT NULL DEFAULT '',
+  to_status TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  ts TEXT NOT NULL,
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_incident_status_hist ON incident_status_history(incident_id, id);
+CREATE TABLE IF NOT EXISTS incident_assignment_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  incident_id INTEGER NOT NULL,
+  field TEXT NOT NULL,
+  old_value TEXT NOT NULL DEFAULT '',
+  new_value TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  ts TEXT NOT NULL,
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS incident_alerts (
+  incident_id INTEGER NOT NULL,
+  alert_id INTEGER NOT NULL,
+  added_by TEXT NOT NULL DEFAULT 'system',
+  added_at TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY(incident_id, alert_id),
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE,
+  FOREIGN KEY(alert_id) REFERENCES alerts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_incident_alerts_alert ON incident_alerts(alert_id);
+CREATE TABLE IF NOT EXISTS incident_tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  incident_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  assigned_to TEXT NOT NULL DEFAULT '',
+  due_at TEXT,
+  priority TEXT NOT NULL DEFAULT 'P3',
+  status TEXT NOT NULL DEFAULT 'open',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  completed_at TEXT,
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_incident_tasks_status ON incident_tasks(status, due_at);
+CREATE TABLE IF NOT EXISTS incident_categories (
+  key TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  mitre_tactics TEXT NOT NULL DEFAULT '[]',
+  mitre_techniques TEXT NOT NULL DEFAULT '[]',
+  active INTEGER NOT NULL DEFAULT 1,
+  system INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS incident_creation_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  trigger_type TEXT NOT NULL,
+  conditions TEXT NOT NULL DEFAULT '{}',
+  category TEXT NOT NULL DEFAULT 'Unknown',
+  priority_code TEXT NOT NULL DEFAULT 'P3',
+  cooldown_minutes INTEGER NOT NULL DEFAULT 15,
+  active INTEGER NOT NULL DEFAULT 1,
+  system INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS incident_correlation_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  incident_id INTEGER NOT NULL,
+  alert_ids TEXT NOT NULL DEFAULT '[]',
+  score REAL NOT NULL DEFAULT 0,
+  reasons TEXT NOT NULL DEFAULT '{}',
+  action TEXT NOT NULL DEFAULT 'associate',
+  source_incident_ids TEXT NOT NULL DEFAULT '[]',
+  actor TEXT NOT NULL DEFAULT 'system',
+  ts TEXT NOT NULL,
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_incident_correlation_ts ON incident_correlation_records(ts);
+CREATE TABLE IF NOT EXISTS sla_policies (
+  priority_code TEXT PRIMARY KEY,
+  first_response_minutes INTEGER NOT NULL,
+  work_target_minutes INTEGER NOT NULL,
+  resolution_minutes INTEGER NOT NULL,
+  business_hours_only INTEGER NOT NULL DEFAULT 0,
+  business_start TEXT NOT NULL DEFAULT '08:00',
+  business_end TEXT NOT NULL DEFAULT '18:00',
+  workdays TEXT NOT NULL DEFAULT '[1,2,3,4,5]',
+  timezone TEXT NOT NULL DEFAULT 'UTC',
+  holidays TEXT NOT NULL DEFAULT '[]',
+  active INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS sla_tracking (
+  incident_id INTEGER PRIMARY KEY,
+  priority_code TEXT NOT NULL DEFAULT 'P3',
+  first_response_due TEXT,
+  first_response_at TEXT,
+  work_due TEXT,
+  work_at TEXT,
+  resolution_due TEXT,
+  resolved_at TEXT,
+  paused_seconds INTEGER NOT NULL DEFAULT 0,
+  pause_started_at TEXT,
+  state TEXT NOT NULL DEFAULT 'running',
+  escalation_level INTEGER NOT NULL DEFAULT 0,
+  last_warned_at TEXT,
+  breach_notified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_sla_state ON sla_tracking(state, first_response_due);
+CREATE TABLE IF NOT EXISTS sla_pauses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  incident_id INTEGER NOT NULL,
+  started_at TEXT NOT NULL,
+  ended_at TEXT,
+  seconds INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_sla_pauses_incident ON sla_pauses(incident_id, id);
+CREATE TABLE IF NOT EXISTS escalation_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  trigger_type TEXT NOT NULL,
+  priority_code TEXT NOT NULL DEFAULT '',
+  threshold_minutes INTEGER NOT NULL DEFAULT 0,
+  level INTEGER NOT NULL DEFAULT 1,
+  target_team TEXT NOT NULL DEFAULT '',
+  target_role TEXT NOT NULL DEFAULT '',
+  target_users TEXT NOT NULL DEFAULT '[]',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sla_escalations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  incident_id INTEGER NOT NULL,
+  rule_id INTEGER,
+  level INTEGER NOT NULL DEFAULT 1,
+  from_team TEXT NOT NULL DEFAULT '',
+  to_team TEXT NOT NULL DEFAULT '',
+  trigger_type TEXT NOT NULL DEFAULT 'manual',
+  reason TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  ts TEXT NOT NULL,
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE,
+  FOREIGN KEY(rule_id) REFERENCES escalation_rules(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sla_escalations_incident ON sla_escalations(incident_id, id);
+CREATE TABLE IF NOT EXISTS notification_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  priority_code TEXT NOT NULL DEFAULT '',
+  channels TEXT NOT NULL DEFAULT '["in_app"]',
+  recipients TEXT NOT NULL DEFAULT '[]',
+  active INTEGER NOT NULL DEFAULT 1,
+  system INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS notification_settings (
+  user_id INTEGER PRIMARY KEY,
+  in_app INTEGER NOT NULL DEFAULT 1,
+  email INTEGER NOT NULL DEFAULT 0,
+  channels TEXT NOT NULL DEFAULT '["in_app"]',
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS notification_deliveries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  notification_id INTEGER NOT NULL,
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  error TEXT NOT NULL DEFAULT '',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  delivered_at TEXT,
+  FOREIGN KEY(notification_id) REFERENCES notifications(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_notification_deliveries_status ON notification_deliveries(status, id);
+CREATE TABLE IF NOT EXISTS notification_dedup (
+  key TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS saved_filters (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  view TEXT NOT NULL,
+  name TEXT NOT NULL,
+  filters TEXT NOT NULL DEFAULT '{}',
+  sort TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(user_id, view, name),
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS incident_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  incident_id INTEGER NOT NULL,
+  format TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  sha256 TEXT NOT NULL DEFAULT '',
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_incident_reports_incident ON incident_reports(incident_id, id);
+"""
+
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -800,6 +1070,7 @@ def _ensure_columns(con, table: str, definitions: dict[str, str]) -> None:
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
+        con.executescript(SCHEMA6)
         _ensure_columns(con, "raw_events", {
             "source_type": "TEXT NOT NULL DEFAULT ''", "is_demo": "INTEGER NOT NULL DEFAULT 0",
             "attempts": "INTEGER NOT NULL DEFAULT 0", "next_attempt_at": "TEXT",
@@ -836,7 +1107,41 @@ def init_db():
             "group_key": "TEXT NOT NULL DEFAULT ''", "false_positive": "INTEGER NOT NULL DEFAULT 0",
             "suppressed_until": "TEXT", "escalated_at": "TEXT",
             "occurrences": "INTEGER NOT NULL DEFAULT 1", "last_seen_at": "TEXT",
-            "priority": "INTEGER NOT NULL DEFAULT 0", "correlation_id": "TEXT NOT NULL DEFAULT ''"})
+            "priority": "INTEGER NOT NULL DEFAULT 0", "correlation_id": "TEXT NOT NULL DEFAULT ''",
+            "priority_code": "TEXT NOT NULL DEFAULT 'P3'", "priority_score": "REAL NOT NULL DEFAULT 0",
+            "priority_reason": "TEXT NOT NULL DEFAULT '{}'",
+            "priority_source": "TEXT NOT NULL DEFAULT 'auto'",
+            "priority_set_by": "TEXT NOT NULL DEFAULT ''", "priority_set_at": "TEXT",
+            "acknowledged_at": "TEXT", "assigned_at": "TEXT",
+            "assigned_team": "TEXT NOT NULL DEFAULT ''",
+            "incident_uid": "TEXT NOT NULL DEFAULT ''",
+            "correlation_score": "REAL NOT NULL DEFAULT 0",
+            "last_updated_at": "TEXT"})
+        con.execute("CREATE INDEX IF NOT EXISTS idx_alerts_priority ON alerts(priority_code, status)")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_alerts_incident ON alerts(incident_uid)")
+        _ensure_columns(con, "incidents", {
+            "priority_code": "TEXT NOT NULL DEFAULT 'P3'", "priority_score": "REAL NOT NULL DEFAULT 0",
+            "priority_reason": "TEXT NOT NULL DEFAULT '{}'", "priority_source": "TEXT NOT NULL DEFAULT 'auto'",
+            "assigned_team": "TEXT NOT NULL DEFAULT ''", "assigned_user_id": "INTEGER",
+            "affected_systems": "TEXT NOT NULL DEFAULT '[]'",
+            "affected_users": "TEXT NOT NULL DEFAULT '[]'",
+            "detection_source": "TEXT NOT NULL DEFAULT ''", "cause": "TEXT NOT NULL DEFAULT ''",
+            "impact": "TEXT NOT NULL DEFAULT ''", "assessment": "TEXT NOT NULL DEFAULT ''",
+            "attack_method": "TEXT NOT NULL DEFAULT ''", "parent_incident_id": "INTEGER",
+            "merged_into_id": "INTEGER", "first_response_at": "TEXT", "last_activity_at": "TEXT",
+            "triage_at": "TEXT", "contained_at": "TEXT", "resolved_at": "TEXT", "restored_at": "TEXT",
+            "review_at": "TEXT", "sla_state": "TEXT NOT NULL DEFAULT 'none'",
+            "escalation_level": "INTEGER NOT NULL DEFAULT 0", "is_auto_created": "INTEGER NOT NULL DEFAULT 0",
+            "auto_rule_id": "TEXT NOT NULL DEFAULT ''", "correlation_score": "REAL NOT NULL DEFAULT 0",
+            "resolution": "TEXT NOT NULL DEFAULT ''"})
+        con.execute("CREATE INDEX IF NOT EXISTS idx_incidents_priority ON incidents(priority_code, status)")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_incidents_team ON incidents(assigned_team)")
+        _ensure_columns(con, "incident_actions", {
+            "action_type": "TEXT NOT NULL DEFAULT 'measure'", "status": "TEXT NOT NULL DEFAULT 'done'",
+            "owner": "TEXT NOT NULL DEFAULT ''", "reason": "TEXT NOT NULL DEFAULT ''",
+            "due_at": "TEXT", "incident_task_id": "INTEGER"})
+        _ensure_columns(con, "detection_rules", {
+            "priority_weight": "INTEGER NOT NULL DEFAULT 0"})
         _ensure_columns(con, "detection_rules", {
             "category": "TEXT NOT NULL DEFAULT 'general'", "version": "INTEGER NOT NULL DEFAULT 1",
             "threshold": "INTEGER NOT NULL DEFAULT 0", "window_seconds": "INTEGER NOT NULL DEFAULT 300",
@@ -869,6 +1174,82 @@ def init_db():
         _seed_static(con)
         _seed_admin(con)
         _seed_sources(con)
+        _seed_phase6(con)
+
+
+def _seed_phase6(con):
+    """Idempotente Standardwerte für Priorisierung, SLA, Korrelation und Benachrichtigungen."""
+    ts = now()
+    categories = [
+        ("malware", "Malware", "Schadsoftware ohne Erpressungskomponente", '["impact"]', '["T1204"]'),
+        ("ransomware", "Ransomware", "Dateiverschlüsselung oder Erpressung", '["impact"]', '["T1486"]'),
+        ("phishing", "Phishing", "Täuschung zur Erlangung von Zugangsdaten", '["initial-access"]', '["T1566"]'),
+        ("brute_force", "Brute Force", "Wiederholte Authentifizierungsversuche", '["credential-access"]', '["T1110"]'),
+        ("account_compromise", "Account Compromise", "Verdacht auf kompromittiertes Benutzerkonto", '["credential-access"]', '["T1078"]'),
+        ("privilege_escalation", "Privilege Escalation", "Unbefugte Ausweitung von Berechtigungen", '["privilege-escalation"]', '["T1068"]'),
+        ("lateral_movement", "Lateral Movement", "Ausbreitung im Netzwerk", '["lateral-movement"]', '["T1021"]'),
+        ("data_exfiltration", "Data Exfiltration", "Verdächtiger Abfluss von Daten", '["exfiltration"]', '["T1041"]'),
+        ("suspicious_network_activity", "Suspicious Network Activity", "Auffällige Netzwerkkommunikation", '["command-and-control"]', '["T1071"]'),
+        ("unauthorized_access", "Unauthorized Access", "Zugriff ohne berechtigte Freigabe", '["initial-access"]', '["T1190"]'),
+        ("insider_threat", "Insider Threat", "Missbrauch durch interne Akteure", '["collection"]', '["T1213"]'),
+        ("policy_violation", "Policy Violation", "Verstoß gegen Sicherheitsrichtlinien", '["defense-evasion"]', '[]'),
+        ("system_compromise", "System Compromise", "Kompromittierung eines Systems", '["impact"]', '["T1219"]'),
+        ("unknown", "Unknown", "Noch nicht eingeordneter Vorfall", '[]', '[]'),
+    ]
+    for key, label, description, tactics, techniques in categories:
+        con.execute(
+            "INSERT OR IGNORE INTO incident_categories(key,label,description,mitre_tactics,mitre_techniques,"
+            "active,system,created_at,updated_at) VALUES(?,?,?,?,?,1,1,?,?)",
+            (key, label, description, tactics, techniques, ts, ts))
+    policies = [
+        ("P1", 5, 240, 480), ("P2", 15, 480, 960),
+        ("P3", 60, 1440, 2880), ("P4", 240, 4320, 8640),
+    ]
+    for code, response, work, resolution in policies:
+        con.execute(
+            "INSERT OR IGNORE INTO sla_policies(priority_code,first_response_minutes,work_target_minutes,"
+            "resolution_minutes,business_hours_only,business_start,business_end,workdays,timezone,holidays,"
+            "active,updated_at,updated_by) VALUES(?,?,?,?,0,'08:00','18:00','[1,2,3,4,5]','UTC','[]',1,?,'system')",
+            (code, response, work, resolution, ts))
+    rules = [
+        ("auto-critical-alert", "critical_alert", '{"severity":"critical","min_score":80}', "system_compromise", "P1", 15),
+        ("auto-correlated-alerts", "correlated_alerts", '{"min_alerts":2,"min_score":60}', "suspicious_network_activity", "P2", 30),
+        ("auto-critical-asset", "critical_asset", '{"severity":"high","asset_criticality":"high"}', "system_compromise", "P1", 30),
+        ("auto-attack-chain", "attack_chain", '{"min_score":75,"scenario":"attack_chain"}', "system_compromise", "P1", 30),
+    ]
+    for name, trigger, conditions, category, priority, cooldown in rules:
+        con.execute(
+            "INSERT OR IGNORE INTO incident_creation_rules(name,trigger_type,conditions,category,priority_code,"
+            "cooldown_minutes,active,system,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,1,1,'system',?,?)",
+            (name, trigger, conditions, category, priority, cooldown, ts, ts))
+    escalations = [
+        ("p1-response-warning", "response_warning", "P1", 4, 1, "", "soc_manager", "[]"),
+        ("p1-response-breach", "response_breach", "P1", 0, 2, "", "soc_admin", "[]"),
+        ("p2-response-warning", "response_warning", "P2", 10, 1, "", "soc_manager", "[]"),
+        ("p2-response-breach", "response_breach", "P2", 0, 2, "", "soc_admin", "[]"),
+    ]
+    for name, trigger, priority, threshold, level, team, role, users in escalations:
+        con.execute(
+            "INSERT OR IGNORE INTO escalation_rules(name,trigger_type,priority_code,threshold_minutes,level,"
+            "target_team,target_role,target_users,active,created_by,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,1,'system',?,?)",
+            (name, trigger, priority, threshold, level, team, role, users, ts, ts))
+    notification_rules = [
+        ("incident-critical", "incident_created", "P1", '["in_app","email"]', "[]"),
+        ("incident-high", "incident_created", "P2", '["in_app"]', "[]"),
+        ("assignment", "incident_assigned", "", '["in_app","email"]', "[]"),
+        ("sla-warning", "sla_warning", "", '["in_app"]', "[]"),
+        ("sla-breach", "sla_breach", "", '["in_app","email"]', "[]"),
+        ("escalation", "incident_escalated", "", '["in_app","email"]', "[]"),
+        ("status-change", "incident_status", "", '["in_app"]', "[]"),
+        ("closure", "incident_closed", "", '["in_app"]', "[]"),
+        ("mention", "comment_mention", "", '["in_app","email"]', "[]"),
+    ]
+    for name, event_type, priority, channels, recipients in notification_rules:
+        con.execute(
+            "INSERT OR IGNORE INTO notification_rules(name,event_type,priority_code,channels,recipients,"
+            "active,system,created_by,created_at,updated_at) VALUES(?,?,?,?,?,1,1,'system',?,?)",
+            (name, event_type, priority, channels, recipients, ts, ts))
 
 
 def _seed_iam(con):

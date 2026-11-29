@@ -15,11 +15,46 @@ from datetime import datetime, timedelta, timezone
 from . import db, notifications
 
 INCIDENT_STATUSES = [
-    "Neu", "Triage", "In Analyse", "In Bearbeitung", "Eskaliert",
-    "Eingedämmt", "Gelöst", "Geschlossen",
+    "Neu", "Triage erforderlich", "In Analyse", "In Bearbeitung", "Eskaliert",
+    "Eindämmung", "Behebung", "Wiederherstellung", "Zur Überprüfung", "Geschlossen",
 ]
+# Nur diese Übergänge sind im strukturierten Workflow erlaubt. Die historischen
+# Endpunkte bleiben kompatibel, der neue Workflow erzwingt die Zustandsmaschine.
+INCIDENT_TRANSITIONS = {
+    "Neu": ["Triage erforderlich", "In Analyse", "Geschlossen"],
+    "Triage erforderlich": ["In Analyse", "Geschlossen"],
+    "In Analyse": ["In Bearbeitung", "Eskaliert", "Geschlossen"],
+    "In Bearbeitung": ["Eindämmung", "Eskaliert", "Zur Überprüfung", "Geschlossen"],
+    "Eskaliert": ["In Bearbeitung", "Eindämmung", "Geschlossen"],
+    "Eindämmung": ["Behebung", "Eskaliert"],
+    "Behebung": ["Wiederherstellung", "Eskaliert"],
+    "Wiederherstellung": ["Zur Überprüfung", "Eskaliert"],
+    "Zur Überprüfung": ["Geschlossen", "In Analyse", "In Bearbeitung"],
+    "Geschlossen": ["In Analyse"],
+}
+# Historische Statuswerte bleiben für bestehende Clients und Daten weiterhin gültig.
+LEGACY_INCIDENT_STATUSES = ["Triage", "Eingedämmt", "Gelöst", "In Bearbeitung", "Neu", "Eskaliert"]
+INCIDENT_STATUS_ALIASES = {
+    "triage": "Triage erforderlich", "triage erforderlich": "Triage erforderlich",
+    "contained": "Eindämmung", "eingedämmt": "Eindämmung", "eindämmung": "Eindämmung",
+    "resolved": "Behebung", "gelöst": "Behebung", "behebung": "Behebung",
+    "restored": "Wiederherstellung", "wiederherstellung": "Wiederherstellung",
+    "review": "Zur Überprüfung", "zur überprüfung": "Zur Überprüfung",
+    "closed": "Geschlossen", "geschlossen": "Geschlossen",
+    "open": "Neu", "neu": "Neu", "in analyse": "In Analyse",
+    "in bearbeitung": "In Bearbeitung", "eskaliert": "Eskaliert",
+}
 SEVERITY_ORDER = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 ALERT_STATUSES = ["new", "acknowledged", "in_progress", "resolved"]
+
+
+def normalize_incident_status(value: str) -> str:
+    """Normalisiert Eigen- und Fremdbezeichnungen auf die kanonischen zehn Statuswerte."""
+    text = str(value or "").strip()
+    for status in INCIDENT_STATUSES:
+        if text == status:
+            return status
+    return INCIDENT_STATUS_ALIASES.get(text.lower(), "")
 ALLOWED_FIELDS = {"src_ip", "dst_ip", "src_port", "dst_port", "event_type", "severity",
                   "user_name", "host_name", "source", "source_id"}
 
@@ -189,10 +224,18 @@ def create_alert(con, event: dict, rule: dict, hits: list | None = None,
                           "OR suppressed_until<=?) ORDER BY id DESC LIMIT 1", (dedup_key, now))
     if existing and _parse_ts(existing.get("last_seen_at") or existing["ts"]) + \
             timedelta(seconds=window) > datetime.now(timezone.utc):
+        try:
+            old_ids = json.loads(str(existing.get("event_ids") or "[]"))
+            if not isinstance(old_ids, list):
+                old_ids = []
+        except ValueError:
+            old_ids = []
+        if event.get("id") and event["id"] not in old_ids:
+            old_ids.append(event["id"])
         con.execute("UPDATE alerts SET occurrences=occurrences+1, last_seen_at=?, "
-                    "reason=?, event_ids=? WHERE id=?",
+                    "reason=?, event_ids=?, last_updated_at=? WHERE id=?",
                     (now, (reason or "Erneutes Auftreten innerhalb des Dedup-Fensters")[:500],
-                     json.dumps([event.get("id")], ensure_ascii=False)[:2000], existing["id"]))
+                     json.dumps(old_ids[-200:], ensure_ascii=False)[:8000], now, existing["id"]))
         db.audit(con, "system", "alert_deduplicated", "alerts", existing["alert_uid"],
                  rule.get("name", "")[:200], severity=severity)
         return int(existing["id"])
@@ -221,7 +264,15 @@ def create_alert(con, event: dict, rule: dict, hits: list | None = None,
         notifications.create(
             con, f"{severity.upper()} Alarm: {rule.get('name', 'Erkennung')}",
             (reason or description)[:400], priority=severity, ref_type="alert", ref_id=uid)
-    return int(cur.lastrowid)
+    alert_id = int(cur.lastrowid)
+    try:
+        from . import prioritization
+        prioritization.apply_priority(con, alert_id, actor="system", source="auto")
+    except Exception:
+        # Priorisierung darf die Erkennungspipeline nicht blockieren; der Fehler
+        # wird über die Audit-Spur des Alarms sichtbar.
+        db.audit(con, "system", "priority_calculation_failed", "alerts", uid)
+    return alert_id
 
 
 def open_incident_for(con, event: dict) -> int | None:
@@ -257,12 +308,37 @@ def create_incident(con, event: dict, alerts: list[dict] | None = None,
     if event.get("id"):
         con.execute("INSERT OR IGNORE INTO incident_events(incident_id,event_id) VALUES(?,?)",
                     (incident_id, event["id"]))
+    alert_rows = []
     for alert in alerts or []:
-        con.execute("UPDATE alerts SET status=? WHERE id=?", ("acknowledged", alert["id"]))
+        if not alert or not alert.get("id"):
+            continue
+        con.execute("UPDATE alerts SET status=?,incident_uid=?,last_updated_at=? WHERE id=?",
+                    ("acknowledged", uid, db.now(), alert["id"]))
+        con.execute("INSERT OR IGNORE INTO incident_alerts(incident_id,alert_id,added_by,added_at,reason) "
+                    "VALUES(?,?,?,?,?)", (incident_id, alert["id"], actor, db.now(),
+                                         "Automatische Zuordnung"))
+        alert_rows.append(db.one(con, "SELECT priority_code,priority_score,priority_reason FROM alerts "
+                                      "WHERE id=?", (alert["id"],)))
+    codes = [row["priority_code"] for row in alert_rows if row and row.get("priority_code")]
+    priority_code = min(codes, key=lambda code: ("P1", "P2", "P3", "P4").index(code)) if codes else "P3"
+    con.execute("INSERT INTO incident_status_history(incident_id,from_status,to_status,reason,actor,ts) "
+                "VALUES(?,?,?,?,?,?)", (incident_id, "", "Neu", "Automatisch erstellt", actor, db.now()))
     db.audit(con, actor, "incident_created", "incidents", uid, title[:200], severity=sev)
     priority = sev if sev in notifications.PRIORITIES else "medium"
     notifications.create(con, f"Neuer Incident {uid}", title[:200], priority=priority,
                          ref_type="incident", ref_id=uid)
+    con.execute("UPDATE incidents SET priority_code=?,priority_source='auto',last_activity_at=? WHERE id=?",
+                (priority_code, db.now(), incident_id))
+    try:
+        from . import incident_notifications, sla
+        con.execute("UPDATE incidents SET priority_code=? WHERE id=?", (priority_code, incident_id))
+        sla.start(con, incident_id, priority_code, actor)
+        incident_notifications.notify(
+            con, "incident_created", f"Neuer Incident {uid}", title[:300],
+            priority=priority, ref_type="incident", ref_id=uid, priority_code=priority_code,
+            incident_id=incident_id, actor=actor)
+    except Exception:
+        db.audit(con, actor, "incident_automation_failed", "incidents", uid)
     return incident_id
 
 

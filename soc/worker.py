@@ -389,7 +389,7 @@ def _syslog_stream_loop(port: int, tls: bool = False):
 
 def _run():
     # Lokale Importe vermeiden zyklische Modulabhängigkeiten beim Start.
-    from . import ingestion_health, siem_metrics, wazuh
+    from . import incident_notifications, ingestion_health, siem_metrics, sla, wazuh
 
     next_hb = time.time() + 30
     next_cleanup = time.time() + 3600
@@ -397,6 +397,8 @@ def _run():
     next_health = time.time() + 15
     next_wazuh = time.time() + 30
     next_metrics = time.time() + config.LIVE_METRICS_PUBLISH_SECONDS
+    next_sla = time.time() + config.SLA_CHECK_INTERVAL_SECONDS
+    next_delivery = time.time() + 30
     while not _stop.is_set():
         try:
             processed = process_batch()
@@ -442,6 +444,22 @@ def _run():
             except Exception:
                 log.debug("Live-Metriken konnten nicht veröffentlicht werden")
             next_metrics = time.time() + max(2, config.LIVE_METRICS_PUBLISH_SECONDS)
+        if time.time() >= next_sla:
+            try:
+                result = sla.run_checks()
+                if result.get("escalations"):
+                    log.warning("%s SLA-Eskalation(en)", result["escalations"])
+            except Exception:
+                log.exception("SLA-Prüfung fehlgeschlagen")
+            next_sla = time.time() + max(30, config.SLA_CHECK_INTERVAL_SECONDS)
+        if time.time() >= next_delivery:
+            try:
+                delivered = incident_notifications.deliver_pending()
+                if delivered.get("failed"):
+                    log.warning("%s Benachrichtigungszustellungen fehlgeschlagen", delivered["failed"])
+            except Exception:
+                log.exception("Benachrichtigungszustellung fehlgeschlagen")
+            next_delivery = time.time() + 30
         if time.time() >= next_cleanup:
             cleanup()
             next_cleanup = time.time() + 3600

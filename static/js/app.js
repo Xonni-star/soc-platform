@@ -228,7 +228,8 @@
     correlation: 'rules.view', queue: 'system.view',
     command: 'analytics.view', monitoring: 'system.view', stream: 'events.view',
     health: 'system.view', collectors: 'sources.view', agents: 'events.view',
-    'integration-logs': 'system.view'
+    'integration-logs': 'system.view', tasks: 'incidents.view', escalations: 'sla.view',
+    sla: 'sla.view', notifications: 'notifications.view', 'incident-reports': 'reports.view'
   };
 
   function applyNavPermissions() {
@@ -571,12 +572,16 @@
     config: 'Systemkonfiguration',
     command: 'SOC Command Center', monitoring: 'Live Monitoring',
     stream: 'Event Stream', health: 'Ingestion Health', collectors: 'Collector',
-    agents: 'Agenten', 'integration-logs': 'Integrationsprotokolle'
+    agents: 'Agenten', 'integration-logs': 'Integrationsprotokolle',
+    tasks: 'Aufgaben', escalations: 'Eskalationen', sla: 'SLA-Übersicht',
+    notifications: 'Benachrichtigungen', 'incident-reports': 'Incident-Berichte'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
     command: 'COMMAND CENTER', monitoring: 'COMMAND CENTER', stream: 'COMMAND CENTER',
     health: 'COMMAND CENTER',
+    tasks: 'SECURITY OPERATIONS', escalations: 'SECURITY OPERATIONS', sla: 'SECURITY OPERATIONS',
+    notifications: 'SECURITY OPERATIONS', 'incident-reports': 'SECURITY OPERATIONS',
     incidents: 'SECURITY OPERATIONS', siem: 'SECURITY OPERATIONS', correlation: 'SECURITY OPERATIONS',
     queue: 'SECURITY OPERATIONS', intel: 'SECURITY OPERATIONS',
     network: 'SECURITY OPERATIONS', endpoints: 'SECURITY OPERATIONS', vulnerabilities: 'SECURITY OPERATIONS',
@@ -1143,6 +1148,135 @@
         { t: 'Titel', r: r => esc(r.title) }, { t: 'Status', r: r => statusBadge(r.status) },
         { t: 'Analyst', r: r => esc(r.assigned_to || '–') }, { t: 'Systeme', r: r => esc(r.systems || '–') }
       ], d.items, { empty: 'Keine Incidents – keine Erkennung oder manuelle Anlage' }));
+  };
+
+  // Phase 6 – Alarmzentrale mit nachvollziehbarer Priorisierung
+  VIEWS.alarms = async function () {
+    const [stats, alerts, filters] = await Promise.all([
+      api('/api/center/stats'),
+      api('/api/center/alerts?' + query(['q', 'severity', 'priority', 'alert_status'])),
+      can('saved_filters.manage') ? api('/api/center/saved-filters') : Promise.resolve({ items: [] })
+    ]);
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Alarmzentrale</h1><div class="sub">' +
+      'Zentrale Priorisierung P1–P4 mit Begründung, Filterung und vollständiger Historie. ' +
+      'Kennzahlen stammen ausschließlich aus der Datenbank.</div></div></div>' +
+      '<div class="grid four">' +
+      card('Alarme (24 h)', num(stats.alerts_24h)) + card('Offene Incidents', num(stats.open_incidents)) +
+      card('SLA-Verletzungen', num(stats.sla_breaches)) +
+      card('Gefilterte Alarme', num(alerts.total)) + '</div>' +
+      toolbar([
+        { key: 'q', label: 'Suche', placeholder: 'Titel, Beschreibung, UID …' },
+        { key: 'severity', label: 'Schwere', type: 'select', options: [['', 'Alle'], ['critical', 'Kritisch'], ['high', 'Hoch'], ['medium', 'Mittel'], ['low', 'Niedrig']] },
+        { key: 'priority', label: 'Priorität', type: 'select', options: [['', 'Alle'], ['P1', 'P1'], ['P2', 'P2'], ['P3', 'P3'], ['P4', 'P4']] },
+        { key: 'alert_status', label: 'Status', type: 'select', options: [['', 'Alle'], ['new', 'Neu'], ['acknowledged', 'Bestätigt'], ['in_progress', 'In Bearbeitung'], ['resolved', 'Gelöst']] }
+      ]) +
+      '<div class="grid two" style="margin-top:12px">' +
+      panel('Priorisierung nach Schweregrad', table([
+        { t: 'Priorität', r: r => esc(r.priority_code || '–') }, { t: 'Alarme', r: r => num(r.n) }
+      ], stats.by_priority, { empty: 'Keine priorisierten Alarme' })) +
+      panel('Gespeicherte Filter', table([
+        { t: 'Ansicht', r: r => esc(r.view) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Zuletzt geändert', ts: true, r: r => short(r.updated_at) }
+      ], filters.items, { empty: 'Keine gespeicherten Filter' })) + '</div>' +
+      '<div style="margin-top:14px">' + panel('Alarme', table([
+        { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'UID', r: r => esc(r.alert_uid) },
+        { t: 'Priorität', r: r => esc(r.priority_code || '–') }, { t: 'Schwere', r: r => sev(r.severity) },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Quelle', r: r => esc(r.source || '–') }, { t: 'Host', r: r => esc(r.host_name || '–') },
+        { t: 'Incident', r: r => esc(r.incident_uid || '–') },
+        { t: 'Begründung', r: r => can('alerts.view') ? '<button class="btn small" data-cent-priority="' + r.id + '">Anzeigen</button>' : '–' },
+        { t: 'Priorität setzen', r: r => can('alerts.prioritize') ? '<button class="btn small" data-cent-priority-set="' + r.id + '">Ändern</button>' : '–' }
+      ], alerts.items, { empty: 'Keine Alarme für diese Filter' })) + '</div>';
+  };
+
+  VIEWS.tasks = async function () {
+    const d = await api('/api/incident-workflow/tasks');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Aufgaben</h1><div class="sub">' +
+      'Maßnahmen und Aufgaben aus dem Incident-Workflow. Abschluss wird auditiert.</div></div></div>' +
+      panel('Aufgaben', table([
+        { t: 'Incident', r: r => '<a href="#incidents/' + r.incident_id + '" data-incident="' + r.incident_id + '">' + esc(r.incident_uid) + '</a>' },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Priorität', r: r => esc(r.priority) },
+        { t: 'Zugewiesen', r: r => esc(r.assigned_to || '–') }, { t: 'Status', r: r => statusBadge(r.status) },
+        { t: 'Fällig', ts: true, r: r => r.due_at ? short(r.due_at) : '–' },
+        { t: 'Aktion', r: r => can('incidents.tasks') && r.status !== 'done' ? '<button class="btn small good" data-task-done="' + r.id + '">Abschließen</button>' : '–' }
+      ], d.items, { empty: 'Keine Aufgaben erfasst' }));
+  };
+
+  VIEWS.escalations = async function () {
+    const d = await api('/api/incident-workflow/escalations');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Eskalationen</h1><div class="sub">' +
+      'Jede Eskalation ist mit Auslöser, Stufe und Begründung dokumentiert.</div></div></div>' +
+      panel('Eskalationsprotokoll', table([
+        { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Incident', r: r => esc(r.incident_uid) },
+        { t: 'Stufe', r: r => num(r.level) }, { t: 'Auslöser', r: r => esc(r.trigger_type || '–') },
+        { t: 'Begründung', r: r => esc(r.reason || '–') }, { t: 'Ausgelöst von', r: r => esc(r.actor || 'system') }
+      ], d.items, { empty: 'Keine Eskalationen erfasst' }));
+  };
+
+  VIEWS.sla = async function () {
+    const [d, policies] = await Promise.all([
+      api('/api/sla/overview'), api('/api/sla/policies')
+    ]);
+    $('#main').innerHTML = '<div class="view-head"><div><h1>SLA-Übersicht</h1><div class="sub">' +
+      'Reaktions-, Bearbeitungs- und Lösungsfristen getrennt überwacht. Pausen und Eskalationen sind begründet und protokolliert.</div></div></div>' +
+      '<div class="grid two">' +
+      panel('SLA-Richtlinien', table([
+        { t: 'Priorität', r: r => esc(r.priority_code) },
+        { t: 'Reaktion', r: r => num(r.first_response_minutes) + ' min' },
+        { t: 'Bearbeitung', r: r => num(r.work_target_minutes) + ' min' },
+        { t: 'Lösung', r: r => num(r.resolution_minutes) + ' min' },
+        { t: 'Zeitzone', r: r => esc(r.timezone || '–') }
+      ], policies.items, { empty: 'Keine SLA-Richtlinien' })) +
+      panel('Statusverteilung', table([
+        { t: 'Status', r: r => statusBadge(r.state) }, { t: 'Anzahl', r: r => num(r.n) }
+      ], d.summary, { empty: 'Keine SLA-Daten' })) + '</div>' +
+      '<div style="margin-top:14px">' + panel('SLA je Incident', table([
+        { t: 'Incident', r: r => '<a href="#incidents/' + r.incident_id + '" data-incident="' + r.incident_id + '">' + esc(r.incident_uid) + '</a>' },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Status', r: r => statusBadge(r.state) },
+        { t: 'Reaktion fällig', ts: true, r: r => r.first_response_due ? short(r.first_response_due) : '–' },
+        { t: 'Lösung fällig', ts: true, r: r => r.resolution_due ? short(r.resolution_due) : '–' },
+        { t: 'Pausiert', r: r => r.paused_minutes ? num(r.paused_minutes) + ' min' : 'nein' },
+        { t: 'Eskalationsstufe', r: r => num(r.escalation_level || 0) }
+      ], d.items, { empty: 'Keine aktiven SLA-Zeitdaemon' })) + '</div>';
+  };
+
+  VIEWS.notifications = async function () {
+    const [list, rules, settings] = await Promise.all([
+      api('/api/notification-center/notifications'),
+      api('/api/notification-center/rules'),
+      api('/api/notification-center/settings')
+    ]);
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Benachrichtigungen</h1><div class="sub">' +
+      'Regelbasierte Benachrichtigungen mit Dedup, Zustellprotokoll und persönlichen Einstellungen.</div></div></div>' +
+      '<div class="grid two">' +
+      panel('Persönliche Einstellungen', '<div class="detail-grid">' +
+        '<div class="detail-item"><span>In-App</span><b>' + (settings.in_app ? 'aktiv' : 'inaktiv') + '</b></div>' +
+        '<div class="detail-item"><span>E-Mail</span><b>' + (settings.email ? 'aktiv' : 'inaktiv') + '</b></div></div>' +
+        (can('notifications.view') ? '<button class="btn small" data-mact="notification-settings-toggle" style="margin-top:10px">Einstellungen ändern</button>' : '')) +
+      panel('Regeln', table([
+        { t: 'Name', r: r => esc(r.name) }, { t: 'Typ', r: r => esc(r.event_type) },
+        { t: 'Priorität', r: r => esc(r.priority_code || 'alle') }, { t: 'Aktiv', r: r => r.active ? 'ja' : 'nein' }
+      ], rules.items, { empty: 'Keine Benachrichtigungsregeln' })) + '</div>' +
+      '<div style="margin-top:14px">' + panel('Benachrichtigungen', table([
+        { t: 'Zeit', ts: true, r: r => short(r.ts) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Priorität', r: r => sev(r.priority) }, { t: 'Empfänger', r: r => esc(r.recipient) },
+        { t: 'Referenz', r: r => esc(r.ref_type + (r.ref_id ? '/' + r.ref_id : '')) },
+        { t: 'Gelesen', r: r => r.gelesen ? 'ja' : 'nein' }
+      ], list.items, { empty: 'Keine Benachrichtigungen vorhanden' })) + '</div>';
+  };
+
+  VIEWS['incident-reports'] = async function () {
+    const d = await api('/api/incident-reports/');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Incident-Berichte</h1><div class="sub">' +
+      'PDF-, CSV- und JSON-Exporte mit Prüfsumme und Auditprotokoll. Exporte benötigen reports.export.</div></div></div>' +
+      panel('Exporthistorie', table([
+        { t: 'Zeit', ts: true, r: r => short(r.created_at) },
+        { t: 'Incident', r: r => '<a href="#incidents/' + r.incident_id + '" data-incident="' + r.incident_id + '">' + esc(r.incident_uid) + '</a>' },
+        { t: 'Format', r: r => esc(r.format.toUpperCase()) }, { t: 'Erstellt von', r: r => esc(r.created_by) },
+        { t: 'Größe', r: r => num(r.size_bytes) + ' Bytes' },
+        { t: 'SHA-256', r: r => '<span class="mono dim">' + esc((r.sha256 || '').slice(0, 16)) + '…</span>' },
+        { t: 'Erneut exportieren', r: r => can('reports.export') ? '<button class="btn small" data-report-export="' + r.incident_id + '">' + esc(r.format.toUpperCase()) + '</button>' : '–' }
+      ], d.items, { empty: 'Noch keine Berichte exportiert' }));
   };
 
   async function incidentDetail(id) {
@@ -3536,6 +3670,63 @@
       const u = prompt('Analyst (Benutzername):');
       if (u) { await api('/api/alerts/' + aAss.dataset.alertAssign + '/assign', { method: 'POST', body: JSON.stringify({ assignee: u }) }); toast('Zugewiesen', 'ok'); route(); refreshChrome(); }
       return;
+    }
+    const cp = e.target.closest('[data-cent-priority]');
+    if (cp) {
+      try {
+        const p = await api('/api/center/alerts/' + cp.dataset.centPriority + '/priority');
+        const f = (p.explanation && p.explanation.factors || []).map(x =>
+          x.label + ': ' + x.weight + '/' + x.maximum + ' – ' + x.detail).join('\n');
+        openModal(modalHead('Priorisierung ' + (p.priority_code || '–'),
+          'Score ' + num(p.priority_score) + ' · ' + esc(p.priority_source || 'auto')) +
+          '<pre class="mono">' + esc(f || 'Keine Begründung gespeichert') + '</pre>' +
+          (p.history && p.history.length ? '<h3>Historie</h3><pre class="mono">' +
+            esc(p.history.map(h => h.ts + ' ' + h.actor + ' ' + h.code + ' ' + (h.reason || '')).join('\n')) + '</pre>' : ''));
+      } catch (err) { toast(err.message || 'Priorisierung nicht verfügbar', 'err'); }
+      return;
+    }
+    const cps = e.target.closest('[data-cent-priority-set]');
+    if (cps) {
+      const code = prompt('Neue Priorität (P1–P4):', 'P2');
+      if (!code) return;
+      const reason = prompt('Begründung (mindestens 3 Zeichen):');
+      if (!reason) return;
+      try {
+        await api('/api/center/alerts/' + cps.dataset.centPrioritySet + '/priority',
+          { method: 'POST', body: JSON.stringify({ code: code, reason: reason }) });
+        toast('Priorität gesetzt und auditiert', 'ok'); route();
+      } catch (err) { toast(err.message || 'Priorität nicht gesetzt', 'err'); }
+      return;
+    }
+    const td = e.target.closest('[data-task-done]');
+    if (td) {
+      await api('/api/incident-workflow/tasks/' + td.dataset.taskDone + '/complete', { method: 'POST' });
+      toast('Aufgabe abgeschlossen', 'ok'); route(); return;
+    }
+    const rex = e.target.closest('[data-report-export]');
+    if (rex) {
+      try {
+        const res = await fetch('/api/incident-reports/incidents/' + rex.dataset.reportExport +
+          '/export?format=pdf', { method: 'POST',
+          headers: S.token ? { Authorization: 'Bearer ' + S.token } : {} });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = 'incident-' + rex.dataset.reportExport + '.pdf';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 2000);
+        toast('Bericht exportiert', 'ok');
+      } catch (err) { toast('Export fehlgeschlagen: ' + err.message, 'err'); }
+      return;
+    }
+    const ns = e.target.closest('[data-mact="notification-settings-toggle"]');
+    if (ns) {
+      const now = await api('/api/notification-center/settings');
+      await api('/api/notification-center/settings', { method: 'PUT',
+        body: JSON.stringify({ in_app: !now.in_app, email: !!now.email, channels: now.channels || ['in_app'] }) });
+      toast('Benachrichtigungseinstellungen aktualisiert', 'ok'); route(); return;
     }
     const iocD = e.target.closest('[data-ioc-del]');
     if (iocD) { await api('/api/intel/iocs/' + iocD.dataset.iocDel, { method: 'DELETE' }); toast('IoC deaktiviert', 'ok'); route(); return; }
