@@ -1044,6 +1044,72 @@
     integrations: 'ADMINISTRATION', config: 'ADMINISTRATION', profile: 'ACCOUNT'
   };
 
+  // ---------- P25 – NAVIGATION: BUSINESS CONTINUITY & CRISIS MANAGEMENT ----------
+  // Explizite Zuordnungen spiegeln die Reihenfolge der Navigation wider. Die
+  // Berechtigung wird zusätzlich serverseitig auf jedem Endpunkt geprüft.
+  VIEW_ACCESS['bc-command-center'] = 'bc.view';
+  VIEW_ACCESS['bc-business-impact-analysis'] = 'bc.view';
+  VIEW_ACCESS['bc-processes'] = 'bc.view';
+  VIEW_ACCESS['bc-rto-rpo'] = 'bc.view';
+  VIEW_ACCESS['bc-dr-plans'] = 'bc.view';
+  VIEW_ACCESS['bc-backup-monitoring'] = 'bc.view';
+  VIEW_ACCESS['bc-ransomware-recovery'] = 'bc.view';
+  VIEW_ACCESS['bc-crisis-management'] = 'bc.view';
+  VIEW_ACCESS['bc-crisis-teams'] = 'bc.view';
+  VIEW_ACCESS['bc-emergency-tasks'] = 'bc.view';
+  VIEW_ACCESS['bc-crisis-communication'] = 'bc.view';
+  VIEW_ACCESS['bc-critical-infrastructure'] = 'bc.view';
+  VIEW_ACCESS['bc-recovery-operations'] = 'bc.view';
+  VIEW_ACCESS['bc-recovery-testing'] = 'bc.view';
+  VIEW_ACCESS['bc-supplier-continuity'] = 'bc.view';
+  VIEW_ACCESS['bc-crisis-timeline'] = 'bc.view';
+  VIEW_ACCESS['bc-decision-log'] = 'bc.view';
+  VIEW_ACCESS['bc-ai-crisis-assistant'] = 'bc.view';
+  VIEW_ACCESS['bc-reports'] = 'bc.view';
+  VIEW_ACCESS['bc-settings'] = 'bc.view';
+
+  TITLES['bc-command-center'] = 'BC Command Center';
+  TITLES['bc-business-impact-analysis'] = 'Business Impact Analyse';
+  TITLES['bc-processes'] = 'Geschäftsprozesse';
+  TITLES['bc-rto-rpo'] = 'RTO/RPO-Ziele';
+  TITLES['bc-dr-plans'] = 'DR-Pläne';
+  TITLES['bc-backup-monitoring'] = 'Backup-Monitoring';
+  TITLES['bc-ransomware-recovery'] = 'Ransomware-Recovery';
+  TITLES['bc-crisis-management'] = 'Krisenmanagement';
+  TITLES['bc-crisis-teams'] = 'Krisenstäbe';
+  TITLES['bc-emergency-tasks'] = 'Notfallaufgaben';
+  TITLES['bc-crisis-communication'] = 'Krisenkommunikation';
+  TITLES['bc-critical-infrastructure'] = 'Kritische Infrastruktur';
+  TITLES['bc-recovery-operations'] = 'Recovery-Operationen';
+  TITLES['bc-recovery-testing'] = 'Recovery-Tests';
+  TITLES['bc-supplier-continuity'] = 'Lieferantenkontinuität';
+  TITLES['bc-crisis-timeline'] = 'Krisen-Timeline';
+  TITLES['bc-decision-log'] = 'Entscheidungsprotokoll';
+  TITLES['bc-ai-crisis-assistant'] = 'KI-Krisenassistent';
+  TITLES['bc-reports'] = 'BC-Berichte';
+  TITLES['bc-settings'] = 'BC-Einstellungen';
+
+  GROUPS['bc-command-center'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-business-impact-analysis'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-processes'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-rto-rpo'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-dr-plans'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-backup-monitoring'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-ransomware-recovery'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-crisis-management'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-crisis-teams'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-emergency-tasks'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-crisis-communication'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-critical-infrastructure'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-recovery-operations'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-recovery-testing'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-supplier-continuity'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-crisis-timeline'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-decision-log'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-ai-crisis-assistant'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-reports'] = 'SOC BUSINESS CONTINUITY';
+  GROUPS['bc-settings'] = 'SOC BUSINESS CONTINUITY';
+
   function navigate(view, filters) {
     if (filters) S.filters = Object.assign({}, filters);
     if (location.hash === '#' + view) route();
@@ -11264,6 +11330,1785 @@
       toast('Identity-Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { toast(err.message, 'err'); }
+  });
+
+  // ---------- P25 – BUSINESS CONTINUITY, DR & CRISIS MANAGEMENT ----------
+
+  const BC_API = '/api/business-continuity';
+  const BC_VIEW_IDS = [
+    'bc-command-center', 'bc-business-impact-analysis', 'bc-processes', 'bc-rto-rpo',
+    'bc-dr-plans', 'bc-backup-monitoring', 'bc-ransomware-recovery', 'bc-crisis-management',
+    'bc-crisis-teams', 'bc-emergency-tasks', 'bc-crisis-communication',
+    'bc-critical-infrastructure', 'bc-recovery-operations', 'bc-recovery-testing',
+    'bc-supplier-continuity', 'bc-crisis-timeline', 'bc-decision-log',
+    'bc-ai-crisis-assistant', 'bc-reports', 'bc-settings'
+  ];
+  const BC_REPORT_TYPES = [
+    'business_continuity_status', 'disaster_recovery_readiness', 'backup_health',
+    'rto_rpo_compliance', 'ransomware_recovery', 'crisis_management',
+    'business_impact_analysis', 'critical_infrastructure', 'recovery_test',
+    'supplier_continuity', 'lessons_learned'
+  ];
+  const BC_CRITICALITIES = ['critical', 'high', 'medium', 'low'];
+  const BC_TASK_STATUSES = ['open', 'assigned', 'in_progress', 'pending_approval',
+    'blocked', 'done', 'cancelled'];
+  const BC_RESPONSE_KINDS = ['restore', 'failover', 'isolate_system', 'reconnect',
+    'backup_change', 'infrastructure_change', 'recommission'];
+
+  // Einheitlicher API-Zugriff: api() übernimmt Auth-Header und JSON-Parsing,
+  // bcApi() ergänzt die P25-spezifische Fehlerausgabe.
+  async function bcApi(path, options) {
+    const value = String(path || '');
+    const full = value.indexOf('/api/') === 0 ? value :
+      BC_API + (value.charAt(0) === '/' ? value : '/' + value);
+    try {
+      return await api(full, options);
+    } catch (e) {
+      e.bcReported = true;
+      toast('BC: ' + (e.message || 'API-Fehler'), 'err');
+      throw e;
+    }
+  }
+
+  // EntityModel/UpdateModel der P25-Router erwarten data/updates getrennt von der Begründung.
+  async function bcEntityApi(path, payload) {
+    const data = Object.assign({}, payload || {});
+    const reason = data.reason;
+    delete data.reason;
+    return bcApi(path, { method: 'POST', body: JSON.stringify({ data: data, reason: reason }) });
+  }
+  async function bcUpdateApi(path, payload) {
+    const updates = Object.assign({}, payload || {});
+    const reason = updates.reason;
+    delete updates.reason;
+    return bcApi(path, { method: 'PATCH', body: JSON.stringify({ updates: updates, reason: reason }) });
+  }
+
+  async function bcDownload(path, body, filename) {
+    try {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' },
+          S.token ? { Authorization: 'Bearer ' + S.token } : {}),
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 2000);
+    } catch (e) { toast('BC-Bericht: ' + e.message, 'err'); }
+  }
+
+  function bcObject(data) { return data && typeof data === 'object' ? data : {}; }
+  function bcItems(data) {
+    if (Array.isArray(data)) return data;
+    const d = bcObject(data);
+    return Array.isArray(d.items) ? d.items : [];
+  }
+  function bcText(value) {
+    if (value == null || value === '') return '–';
+    if (Array.isArray(value)) return value.length ? value.map(bcText).join(', ') : '–';
+    if (typeof value === 'object') return JSON.stringify(value).slice(0, 180);
+    return String(value);
+  }
+  function bcInt(value, fallback) {
+    const n = Number(value);
+    return isFinite(n) ? n : (fallback || 0);
+  }
+  function bcList(value) {
+    return String(value || '').split(/[\n,;]+/).map(x => x.trim()).filter(Boolean).slice(0, 60);
+  }
+  function bcOptions(data, uid, fields, emptyLabel) {
+    const options = emptyLabel ? [['', emptyLabel]] : [];
+    return options.concat(bcItems(data).map(r => {
+      const label = (fields || []).map(f => r[f]).filter(v => v != null && v !== '')
+        .map(bcText).join(' / ').slice(0, 90);
+      return [r[uid], label || r[uid]];
+    }));
+  }
+  function bcHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function bcKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1],
+      k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function bcPill(value) {
+    const key = String(value == null || value === '' ? 'unbekannt' : value);
+    let cls = 'pill';
+    if (BC_CRITICALITIES.indexOf(key) >= 0 || key === 'critical' || key === 'high') cls += ' bc-' + key;
+    else if (['violation', 'failed', 'compromised', 'critical'].indexOf(key) >= 0) cls += ' bad';
+    else if (['pending', 'pending_approval', 'planned', 'open', 'prepared', 'unbekannt',
+      'prepared_unverified', 'monitoring', 'in_progress', 'warning', 'blocked',
+      'nicht abgefragt'].indexOf(key) >= 0) cls += ' warn';
+    else if (['done', 'closed', 'ok', 'verified', 'approved_manual', 'acknowledged',
+      'active', 'verified_local', 'completed'].indexOf(key) >= 0) cls += ' good';
+    return '<span class="' + cls + '">' + esc(key) + '</span>';
+  }
+  function bcBool(value) {
+    return value ? '<span class="pill good">ja</span>' : '<span class="pill warn">nein</span>';
+  }
+  function bcBar(value, max, label) {
+    const target = bcInt(max, 0);
+    const actual = bcInt(value, -1);
+    const pct = target > 0 && actual >= 0 ? Math.max(0, Math.min(100,
+      Math.round(actual / target * 100))) : 0;
+    return '<div class="bc-progress" title="' + esc(label || 'Soll-Ist') + '">' +
+      '<span style="width:' + pct + '%"></span></div>';
+  }
+  function bcTable(columns, items, emptyText) {
+    return table(columns, items || [], { empty: emptyText || 'Keine Einträge' });
+  }
+  function bcPanel(title, body) {
+    return '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
+  }
+  function bcListPanel(title, columns, data, empty) {
+    return bcPanel(title, bcTable(columns, bcItems(data), empty || 'Keine Einträge') +
+      bcNote(data, 'note'));
+  }
+  function bcNote(data, key) {
+    return data && data[key] ? '<div class="cmd-note">' + esc(data[key]) + '</div>' : '';
+  }
+  function bcBoundary(text) {
+    return '<div class="notice critical">' + esc(text) + '</div>';
+  }
+  function bcBtn(act, id, title) {
+    return '<button class="btn ghost small" type="button" data-bc="' + esc(act) + '"' +
+      (id ? ' data-id="' + esc(id) + '"' : '') + '>' + esc(title) + '</button>';
+  }
+  function bcRefresh() {
+    return '<button class="btn ghost small" type="button" data-bc="refresh">Aktualisieren</button>';
+  }
+  function bcReason() {
+    return { id: 'reason', label: 'Begründung', type: 'textarea', required: true };
+  }
+  function bcForm(title, fields, submitFn, sub) {
+    S.bcSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-bc-field="' + esc(f.id) + '"' + (f.required ? ' required' : '') + '>' +
+          (f.options || []).map(o => '<option value="' + esc(o[0]) + '"' +
+            (value === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
+          '</select>';
+      } else if (f.type === 'textarea' || f.type === 'json') {
+        input = '<textarea data-bc-field="' + esc(f.id) + '" rows="' + (f.rows || 4) + '"' +
+          (f.required ? ' required' : '') + '>' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type === 'number' ? 'number' : 'text') +
+          '" data-bc-field="' + esc(f.id) + '" value="' + esc(value) + '"' +
+          (f.required ? ' required' : '') + '>';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' +
+        input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2>' +
+      (sub ? '<p class="muted">' + esc(sub) + '</p>' : '') + '</div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="bc-form" class="qa-form">' + body +
+      '<div class="notice">Alle Änderungen werden begründet und auditiert.</div>' +
+      '<div class="row-actions"><button class="btn ghost small" type="button" ' +
+      'data-act="close-modal">Abbrechen</button><button class="btn primary small" ' +
+      'type="submit">Speichern und auditieren</button></div></form>');
+  }
+  async function bcRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => bcApi(p)));
+        const node = $('#bc-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#bc-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = bcHead(title, sub, [bcRefresh()].concat(actions || [])) +
+      '<div id="bc-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+
+  VIEWS['bc-command-center'] = async function () {
+    const actions = [];
+    if (can('bc.crisis.manage')) actions.push(bcBtn('crisis-create', '', 'Krise eröffnen'));
+    if (can('bc.restore.approve')) actions.push(bcBtn('recovery-operation-approve', '', 'Freigaben prüfen'));
+    return bcRender('BC Command Center',
+      'Lokale Lage aus Geschäftskontinuität, Wiederherstellung und Krisen – keine erfundenen Live-Daten, keine produktive Wiederherstellung.',
+      actions, [BC_API + '/overview', BC_API + '/crises?limit=100', BC_API + '/tasks?limit=100',
+        BC_API + '/recovery-operations?limit=100', BC_API + '/backup-risk', BC_API + '/audit?limit=50'],
+      (overview, crises, tasks, operations, backup, audit) => {
+        const o = bcObject(overview);
+        return bcKpis([
+          ['Kritische Prozesse', o.critical_processes], ['Registrierte Pläne', o.registered_plans],
+          ['Aktive Krisen', o.active_crises], ['Krisenstufe', o.current_crisis_level],
+          ['Offene Aufgaben', o.open_tasks], ['Überfällige Aufgaben', o.overdue_tasks],
+          ['Backup-Risiken', o.backup_risks], ['RTO-Verletzungen', o.rto_violations],
+          ['RPO-Verletzungen', o.rpo_violations], ['Offene Recovery-Schritte', o.open_recovery_actions],
+          ['Kritische Systeme', o.critical_systems], ['Überfällige Prüfungen', o.overdue_tests]]) +
+          '<div class="grid two">' + bcListPanel('Aktive Krisen', [
+            { t: 'Titel', r: r => bcBtn('crisis-detail', r.crisis_uid, bcText(r.title).slice(0, 36)) },
+            { t: 'Stufe', r: r => bcPill(r.level) },
+            { t: 'Status', r: r => bcPill(r.status) },
+            { t: 'Leitung', r: r => esc(bcText(r.lead)) }], crises, 'Keine Krisen') +
+          bcListPanel('Recovery-Operationen', [
+            { t: 'Aktion', r: r => esc(bcText(r.kind)) },
+            { t: 'Ziel', r: r => esc(bcText(r.scope).slice(0, 40)) },
+            { t: 'Status', r: r => bcPill(r.status) },
+            { t: 'Dry-Run', r: r => bcBool(r.dry_run) }], operations, 'Keine Operationen') + '</div>' +
+          '<div class="grid two">' + bcListPanel('Notfallaufgaben', [
+            { t: 'Aufgabe', r: r => esc(bcText(r.title).slice(0, 45)) },
+            { t: 'Priorität', r: r => bcPill(r.priority) },
+            { t: 'Status', r: r => bcPill(r.status) },
+            { t: 'Fällig', r: r => esc(short(r.due_at)) }], tasks, 'Keine Aufgaben') +
+          bcListPanel('Backup-Risiken', [
+            { t: 'System', r: r => esc(bcText(r.name)) },
+            { t: 'Grund', r: r => esc(bcText(r.reasons)) },
+            { t: 'Schwere', r: r => bcPill(r.severity) }], backup, 'Keine Backup-Risiken') + '</div>' +
+          bcListPanel('Audit', [
+            { t: 'Zeit', r: r => esc(short(r.created_at)) },
+            { t: 'Aktion', r: r => esc(bcText(r.action)) },
+            { t: 'Actor', r: r => esc(bcText(r.actor)) },
+            { t: 'Objekt', r: r => esc(bcText(r.object_uid)) }], audit, 'Keine Audit-Ereignisse') +
+          bcBoundary('Keine produktive Wiederherstellung; Notfallmaßnahmen werden nur als Dry-Run mit Freigabe dokumentiert.') +
+          bcNote(overview, 'note');
+      });
+  };
+
+  VIEWS['bc-business-impact-analysis'] = async function () {
+    const actions = [];
+    if (can('bc.process.manage')) actions.push(bcBtn('process-create', '', 'Prozess anlegen'));
+    if (can('bc.impact.manage')) actions.push(bcBtn('impact-create', '', 'Impact bewerten'));
+    if (can('bc.dependency.manage')) actions.push(bcBtn('dependency-create', '', 'Abhängigkeit erfassen'));
+    return bcRender('Business Impact Analyse',
+      'Kritikalität, Auswirkungen und dokumentierte Abhängigkeiten aus lokalen Daten; Bewertungen sind erklärbar und nicht automatisch.',
+      actions, [BC_API + '/business-processes?limit=300', BC_API + '/impact-assessments?limit=300',
+        BC_API + '/risks?limit=300', BC_API + '/dependencies?limit=300',
+        BC_API + '/correlations?limit=100', BC_API + '/incidents?limit=100'],
+      (processes, impacts, risks, dependencies, correlations, incidents) => {
+        const pr = bcItems(processes);
+        const riskRows = bcItems(risks);
+        return bcKpis([
+          ['Prozesse', pr.length], ['Kritisch', pr.filter(p => p.criticality === 'critical').length],
+          ['Impact-Bewertungen', bcItems(impacts).length],
+          ['Hohes Risiko', riskRows.filter(r => r.risk_level === 'high' || r.risk_level === 'critical').length],
+          ['Abhängigkeiten', bcItems(dependencies).length],
+          ['Verknüpfte Incidents', bcItems(incidents).length]]) +
+          '<div class="grid two">' + bcListPanel('Geschäftsprozesse', [
+            { t: 'Name', r: r => bcBtn('process-detail', r.process_uid, bcText(r.name).slice(0, 36)) },
+            { t: 'Kritikalität', r: r => bcPill(r.criticality) },
+            { t: 'Owner', r: r => esc(bcText(r.owner)) },
+            { t: 'Status', r: r => bcPill(r.status) }], processes, 'Keine Prozesse') +
+          bcListPanel('Auswirkungsbewertungen', [
+            { t: 'Prozess', r: r => esc(bcText(r.process_uid).slice(0, 30)) },
+            { t: 'Finanziell', r: r => esc(bcText(r.financial_impact)) },
+            { t: 'Operativ', r: r => esc(bcText(r.operational_impact)) },
+            { t: 'Rechtlich', r: r => esc(bcText(r.legal_impact)) },
+            { t: 'Score', r: r => esc(bcText(r.impact_score)) }], impacts, 'Keine Bewertungen') + '</div>' +
+          '<div class="grid two">' + bcListPanel('Risikobewertung', [
+            { t: 'Prozess', r: r => esc(bcText(r.name)) },
+            { t: 'Kritikalität', r: r => bcPill(r.criticality) },
+            { t: 'Impact', r: r => esc(bcText(r.impact_score)) },
+            { t: 'RTO-Verletzungen', r: r => esc(bcText(r.rto_violations)) },
+            { t: 'Risiko', r: r => bcPill(r.risk_level) }], risks, 'Keine Risiken') +
+          bcListPanel('Abhängigkeiten', [
+            { t: 'Prozess', r: r => esc(bcText(r.process_uid).slice(0, 28)) },
+            { t: 'Name', r: r => esc(bcText(r.name)) },
+            { t: 'Art', r: r => esc(bcText(r.dependency_type)) },
+            { t: 'Status', r: r => bcPill(r.status) }], dependencies, 'Keine Abhängigkeiten') + '</div>' +
+          bcPanel('Optionale SOC-Korrelationen', '<div class="grid three">' +
+            ['iocs', 'risks', 'controls', 'cmdb', 'cloud', 'data'].map(k =>
+              '<div class="check"><b>' + esc(k) + '</b><span>' +
+              esc(bcItems(bcObject(correlations)[k]).length) + ' Treffer</span></div>').join('') + '</div>' +
+            bcNote(correlations, 'note')) +
+          bcListPanel('Verknüpfte Incidents', [
+            { t: 'ID', r: r => esc(bcText(r.id)) },
+            { t: 'Titel', r: r => esc(bcText(r.title).slice(0, 48)) },
+            { t: 'Schwere', r: r => bcPill(r.severity) },
+            { t: 'Status', r: r => bcPill(r.status) }], incidents, 'Keine verknüpften Incidents') +
+          bcNote(risks, 'note');
+      });
+  };
+
+  VIEWS['bc-processes'] = async function () {
+    const actions = [];
+    if (can('bc.process.manage')) {
+      actions.push(bcBtn('process-create', '', 'Prozess anlegen'));
+      actions.push(bcBtn('process-update', '', 'Prozess bearbeiten'));
+    }
+    if (can('bc.impact.manage')) actions.push(bcBtn('impact-create', '', 'Bewertung anlegen'));
+    return bcRender('Geschäftsprozesse',
+      'Lokales Prozessinventar mit Kritikalität, Verantwortlichen und Kontakten; Kontaktdaten bleiben maskiert.',
+      actions, [BC_API + '/business-processes?limit=500', BC_API + '/impact-assessments?limit=500',
+        BC_API + '/dependencies?limit=500', BC_API + '/entities/p25_contacts?limit=200'],
+      (processes, impacts, dependencies, contacts) => bcKpis([
+        ['Prozesse', bcItems(processes).length],
+        ['Kritisch', bcItems(processes).filter(p => p.criticality === 'critical').length],
+        ['Bewertungen', bcItems(impacts).length],
+        ['Abhängigkeiten', bcItems(dependencies).length],
+        ['Kontakte', bcItems(contacts).length]]) +
+        bcListPanel('Prozessinventar', [
+          { t: 'UID', r: r => bcBtn('process-detail', r.process_uid, bcText(r.process_uid).slice(0, 28)) },
+          { t: 'Name', r: r => esc(bcText(r.name)) },
+          { t: 'Abteilung', r: r => esc(bcText(r.department)) },
+          { t: 'Kritikalität', r: r => bcPill(r.criticality) },
+          { t: 'Owner', r: r => esc(bcText(r.owner)) },
+          { t: 'Status', r: r => bcPill(r.status) }], processes, 'Keine Prozesse') +
+        '<div class="grid two">' + bcListPanel('Impact-Bewertungen', [
+          { t: 'Prozess', r: r => esc(bcText(r.process_uid).slice(0, 28)) },
+          { t: 'Score', r: r => esc(bcText(r.impact_score)) },
+          { t: 'Notizen', r: r => esc(bcText(r.notes).slice(0, 60)) }], impacts, 'Keine Bewertungen') +
+        bcListPanel('Kontakte (redigiert)', [
+          { t: 'Name', r: r => esc(bcText(r.name)) },
+          { t: 'Rolle', r: r => esc(bcText(r.role)) },
+          { t: 'E-Mail', r: r => esc(bcText(r.email_ref)) },
+          { t: 'Telefon', r: r => esc(bcText(r.phone_ref)) }], contacts, 'Keine Kontakte') + '</div>' +
+        bcListPanel('Abhängigkeiten', [
+          { t: 'Prozess', r: r => esc(bcText(r.process_uid).slice(0, 28)) },
+          { t: 'Name', r: r => esc(bcText(r.name)) },
+          { t: 'Typ', r: r => esc(bcText(r.dependency_type)) },
+          { t: 'Referenz', r: r => esc(bcText(r.ref_uid).slice(0, 34)) },
+          { t: 'Kritikalität', r: r => bcPill(r.criticality) }], dependencies, 'Keine Abhängigkeiten'));
+  };
+
+  VIEWS['bc-rto-rpo'] = async function () {
+    const actions = [];
+    if (can('bc.objective.manage')) {
+      actions.push(bcBtn('objective-create', '', 'Ziel anlegen'));
+      actions.push(bcBtn('objective-update', '', 'Ziel aktualisieren'));
+    }
+    return bcRender('RTO/RPO-Ziele',
+      'Soll-Ist-Vergleich aus lokal gemessenen Werten; Verletzungen sind Hinweise für Menschen und lösen keine Produktivaktion aus.',
+      actions, [BC_API + '/objectives?limit=500', BC_API + '/objective-history?limit=500',
+        BC_API + '/business-processes?limit=300', BC_API + '/risks?limit=300'],
+      (objectives, history, processes, risks) => {
+        const rows = bcItems(objectives);
+        return bcKpis([
+          ['Ziele', rows.length], ['Gemessen', rows.filter(r => bcInt(r.actual_rto_minutes, -1) >= 0 ||
+            bcInt(r.actual_rpo_minutes, -1) >= 0).length],
+          ['Verletzungen', rows.filter(r => Number(r.violation) === 1).length],
+          ['RPO-Verletzungen', bcItems(history).filter(r => bcInt(r.delta_rpo, 0) > 0).length],
+          ['Prozesse', bcItems(processes).length],
+          ['Hohes Prozessrisiko', bcItems(risks).filter(r => r.risk_level === 'high' ||
+            r.risk_level === 'critical').length]]) +
+          bcListPanel('Wiederherstellungsziele', [
+            { t: 'Scope', r: r => esc(bcText(r.scope_uid).slice(0, 30)) },
+            { t: 'RTO Soll/Ist', r: r => esc(bcText(r.rto_minutes) + ' / ' + bcText(r.actual_rto_minutes)) +
+              bcBar(r.actual_rto_minutes, r.rto_minutes, 'RTO') },
+            { t: 'RPO Soll/Ist', r: r => esc(bcText(r.rpo_minutes) + ' / ' + bcText(r.actual_rpo_minutes)) +
+              bcBar(r.actual_rpo_minutes, r.rpo_minutes, 'RPO') },
+            { t: 'Status', r: r => bcPill(r.status) },
+            { t: 'Verletzung', r: r => bcBool(Number(r.violation) === 1) }], objectives, 'Keine Ziele') +
+          '<div class="grid two">' + bcListPanel('Messhistorie', [
+            { t: 'Zeit', r: r => esc(short(r.measured_at)) },
+            { t: 'RTO Delta', r: r => esc(bcText(r.delta_rto)) },
+            { t: 'RPO Delta', r: r => esc(bcText(r.delta_rpo)) },
+            { t: 'Ergebnis', r: r => bcPill(r.result) }], history, 'Keine Messwerte') +
+          bcListPanel('Prozessrisiken', [
+            { t: 'Prozess', r: r => esc(bcText(r.name)) },
+            { t: 'Kritikalität', r: r => bcPill(r.criticality) },
+            { t: 'Risiko-Score', r: r => esc(bcText(r.risk_score)) },
+            { t: 'Risiko', r: r => bcPill(r.risk_level) }], risks, 'Keine Risiken') + '</div>' +
+          bcBoundary('Keine automatische Änderung von Zielen und keine produktive Wiederherstellung bei Verletzungen.');
+      });
+  };
+
+  VIEWS['bc-dr-plans'] = async function () {
+    const actions = [];
+    if (can('bc.plan.manage')) {
+      actions.push(bcBtn('plan-create', '', 'DR-Plan anlegen'));
+      actions.push(bcBtn('plan-update', '', 'Plan bearbeiten'));
+      actions.push(bcBtn('step-create', '', 'Schritt hinzufügen'));
+      actions.push(bcBtn('step-update', '', 'Schritt aktualisieren'));
+    }
+    return bcRender('DR-Pläne',
+      'Wiederherstellungspläne, Versionen und einzelne Schritte; Schritte werden nicht automatisch ausgeführt.',
+      actions, [BC_API + '/plans?limit=300', BC_API + '/plan-steps?limit=500',
+        BC_API + '/entities/p25_plan_versions?limit=300', BC_API + '/overview'],
+      (plans, steps, versions, overview) => bcKpis([
+        ['Pläne', bcItems(plans).length], ['Schritte', bcItems(steps).length],
+        ['Offene Schritte', bcItems(steps).filter(s => s.status !== 'done' && s.status !== 'closed').length],
+        ['Versionen', bcItems(versions).length],
+        ['Überfällige Prüfungen', bcObject(overview).overdue_tests]]) +
+        bcListPanel('Wiederherstellungspläne', [
+          { t: 'Plan', r: r => bcBtn('plan-detail', r.plan_uid, bcText(r.title || r.plan_id).slice(0, 34)) },
+          { t: 'ID', r: r => esc(bcText(r.plan_id)) },
+          { t: 'Scope', r: r => esc(bcText(r.scope).slice(0, 40)) },
+          { t: 'RTO/RPO', r: r => esc(bcText(r.rto_minutes) + ' / ' + bcText(r.rpo_minutes)) },
+          { t: 'Version', r: r => esc(bcText(r.version)) },
+          { t: 'Freigabe', r: r => bcPill(r.approval_status) },
+          { t: 'Status', r: r => bcPill(r.status) }], plans, 'Keine DR-Pläne') +
+        '<div class="grid two">' + bcListPanel('Recovery-Schritte', [
+          { t: 'Plan', r: r => esc(bcText(r.plan_uid).slice(0, 28)) },
+          { t: 'Nr.', r: r => esc(bcText(r.sequence)) },
+          { t: 'Schritt', r: r => esc(bcText(r.title).slice(0, 45)) },
+          { t: 'Phase', r: r => esc(bcText(r.phase)) },
+          { t: 'Status', r: r => bcPill(r.status) }], steps, 'Keine Schritte') +
+        bcListPanel('Planversionen', [
+          { t: 'Plan', r: r => esc(bcText(r.plan_uid).slice(0, 28)) },
+          { t: 'Version', r: r => esc(bcText(r.version)) },
+          { t: 'Zeit', r: r => esc(short(r.created_at)) },
+          { t: 'Grund', r: r => esc(bcText(r.reason).slice(0, 50)) }], versions, 'Keine Versionen') + '</div>' +
+        bcBoundary('DR-Pläne sind Dokumentation; eine produktive Umschaltung erfolgt ausschließlich außerhalb von P25.'));
+  };
+
+  VIEWS['bc-backup-monitoring'] = async function () {
+    const actions = [];
+    if (can('bc.backup.manage')) {
+      actions.push(bcBtn('backup-system-create', '', 'Backup-System erfassen'));
+      actions.push(bcBtn('backup-job-create', '', 'Backup-Job erfassen'));
+      actions.push(bcBtn('snapshot-create', '', 'Snapshot erfassen'));
+      actions.push(bcBtn('restore-point-create', '', 'Wiederherstellungspunkt erfassen'));
+    }
+    return bcRender('Backup-Monitoring',
+      'Status von Backup-Systemen, Jobs, Snapshots und Wiederherstellungspunkten – Nur-Monitoring ohne Backup-Mutation.',
+      actions, [BC_API + '/backup-systems?limit=300', BC_API + '/backup-jobs?limit=300',
+        BC_API + '/snapshots?limit=300', BC_API + '/restore-points?limit=300',
+        BC_API + '/backup-risk', BC_API + '/entities/p25_restore_tests?limit=200'],
+      (systems, jobs, snapshots, points, risks, tests) => bcKpis([
+        ['Backup-Systeme', bcItems(systems).length], ['Jobs', bcItems(jobs).length],
+        ['Snapshots', bcItems(snapshots).length], ['Restore-Punkte', bcItems(points).length],
+        ['Risiken', bcObject(risks).total || 0],
+        ['Geplante Restore-Tests', bcItems(tests).length]]) +
+        '<div class="grid two">' + bcListPanel('Backup-Systeme', [
+          { t: 'Name', r: r => esc(bcText(r.name)) },
+          { t: 'Integrität', r: r => bcPill(r.integrity) },
+          { t: 'Verschlüsselung', r: r => esc(bcText(r.encryption)) },
+          { t: 'Unveränderlich', r: r => bcBool(r.immutable) },
+          { t: 'Fehler', r: r => esc(bcText(r.failures)) },
+          { t: 'Status', r: r => bcPill(r.status) }], systems, 'Keine Backup-Systeme') +
+        bcListPanel('Backup-Jobs', [
+          { t: 'System', r: r => esc(bcText(r.system_uid).slice(0, 28)) },
+          { t: 'Job', r: r => esc(bcText(r.name)) },
+          { t: 'Zeitplan', r: r => esc(bcText(r.schedule)) },
+          { t: 'Fehler', r: r => esc(bcText(r.failures)) },
+          { t: 'Status', r: r => bcPill(r.status) }], jobs, 'Keine Backup-Jobs') + '</div>' +
+        '<div class="grid two">' + bcListPanel('Snapshots', [
+          { t: 'System', r: r => esc(bcText(r.system_uid).slice(0, 28)) },
+          { t: 'Zeit', r: r => esc(short(r.captured_at)) },
+          { t: 'Integrität', r: r => bcPill(r.integrity) },
+          { t: 'Größe', r: r => esc(bcText(r.size_bytes)) }], snapshots, 'Keine Snapshots') +
+        bcListPanel('Wiederherstellungspunkte', [
+          { t: 'Label', r: r => esc(bcText(r.label)) },
+          { t: 'System', r: r => esc(bcText(r.system_uid).slice(0, 28)) },
+          { t: 'Zeit', r: r => esc(short(r.captured_at)) },
+          { t: 'Integrität', r: r => bcPill(r.integrity) },
+          { t: 'Status', r: r => bcPill(r.status) }], points, 'Keine Wiederherstellungspunkte') + '</div>' +
+        bcListPanel('Backup-Risiken', [
+          { t: 'System', r: r => esc(bcText(r.name)) },
+          { t: 'Gründe', r: r => esc(bcText(r.reasons)) },
+          { t: 'Schwere', r: r => bcPill(r.severity) }], risks, 'Keine Backup-Risiken') +
+        bcBoundary('Keine Backup-Mutation, keine automatische Löschung und keine produktive Wiederherstellung.') +
+        bcNote(risks, 'note'));
+  };
+
+  VIEWS['bc-ransomware-recovery'] = async function () {
+    const actions = [];
+    if (can('bc.restore.manage')) actions.push(bcBtn('ransomware-case-create', '', 'Recovery-Fall anlegen'));
+    if (can('bc.restore.manage')) actions.push(bcBtn('recovery-operation-create', '', 'Dry-Run vorbereiten'));
+    if (can('bc.restore.approve')) actions.push(bcBtn('recovery-operation-approve', '', 'Freigabe dokumentieren'));
+    return bcRender('Ransomware-Recovery',
+      'Dokumentierte Schutz- und Wiederherstellungsschritte für Ransomware-Fälle, ohne Ausführung von Isolierung oder Restore.',
+      actions, [BC_API + '/ransomware-cases?limit=200', BC_API + '/entities/p25_ransomware_steps?limit=500',
+        BC_API + '/backup-risk', BC_API + '/recovery-operations?limit=200', BC_API + '/crises?limit=200'],
+      (cases, steps, backup, operations, crises) => bcKpis([
+        ['Fälle', bcItems(cases).length],
+        ['Schritte', bcItems(steps).length],
+        ['Offene Schritte', bcItems(steps).filter(s => s.status === 'open').length],
+        ['Backup-Risiken', bcObject(backup).total || 0],
+        ['Recovery-Operationen', bcItems(operations).length],
+        ['Krisen', bcItems(crises).length]]) +
+        '<div class="grid two">' + bcListPanel('Ransomware-Fälle', [
+          { t: 'Fall', r: r => esc(bcText(r.title).slice(0, 40)) },
+          { t: 'Krise', r: r => esc(bcText(r.crisis_uid).slice(0, 24)) },
+          { t: 'Backup', r: r => bcPill(r.backup_impact) },
+          { t: 'Isolierung', r: r => bcPill(r.isolation_status) },
+          { t: 'Freigabe', r: r => bcPill(r.approval_status) },
+          { t: 'Status', r: r => bcPill(r.status) }], cases, 'Keine Fälle') +
+        bcListPanel('Schutzschritte', [
+          { t: 'Fall', r: r => esc(bcText(r.case_uid).slice(0, 26)) },
+          { t: 'Nr.', r: r => esc(bcText(r.sequence)) },
+          { t: 'Schritt', r: r => esc(bcText(r.title).slice(0, 48)) },
+          { t: 'Status', r: r => bcPill(r.status) }], steps, 'Keine Schutzschritte') + '</div>' +
+        bcListPanel('Zugehörige Recovery-Operationen', [
+          { t: 'Aktion', r: r => esc(bcText(r.kind)) },
+          { t: 'Ziel', r: r => esc(bcText(r.scope).slice(0, 42)) },
+          { t: 'Dry-Run', r: r => bcBool(r.dry_run) },
+          { t: 'Status', r: r => bcPill(r.status) },
+          { t: 'Freigabe', r: r => bcBtn('recovery-operation-approve', r.operation_uid, 'Freigeben') }], operations,
+        'Keine Recovery-Operationen') +
+        bcBoundary('Keine produktive Wiederherstellung, keine automatische Isolierung; alle Schritte sind manuell zu prüfen.') +
+        bcNote(backup, 'note'));
+  };
+
+  VIEWS['bc-crisis-management'] = async function () {
+    const actions = [];
+    if (can('bc.crisis.manage')) {
+      actions.push(bcBtn('crisis-create', '', 'Krise eröffnen'));
+      actions.push(bcBtn('crisis-activate', '', 'Krisenstab aktivieren'));
+      actions.push(bcBtn('crisis-escalate', '', 'Eskalieren'));
+      actions.push(bcBtn('crisis-close', '', 'Krise schließen'));
+    }
+    return bcRender('Krisenmanagement',
+      'Krisen, Stufen, Eskalationsregeln und Abschlussberichte; Aktivierung und Eskalation werden dokumentiert und auditiert.',
+      actions, [BC_API + '/crises?limit=200', BC_API + '/entities/p25_crisis_levels?limit=50',
+        BC_API + '/entities/p25_escalation_rules?limit=100', BC_API + '/timeline?limit=200',
+        BC_API + '/decisions?limit=200', BC_API + '/overview'],
+      (crises, levels, rules, timeline, decisions, overview) => bcKpis([
+        ['Krisen', bcItems(crises).length],
+        ['Aktiv', bcItems(crises).filter(c => c.status === 'active' || c.status === 'in_progress').length],
+        ['Krisenstufe', bcObject(overview).current_crisis_level],
+        ['Kritische Krisen', bcObject(overview).critical_crises],
+        ['Timeline-Ereignisse', bcItems(timeline).length],
+        ['Entscheidungen', bcItems(decisions).length]]) +
+        bcListPanel('Krisen', [
+          { t: 'Titel', r: r => bcBtn('crisis-detail', r.crisis_uid, bcText(r.title).slice(0, 36)) },
+          { t: 'Stufe', r: r => bcPill(r.level) },
+          { t: 'Status', r: r => bcPill(r.status) },
+          { t: 'Leitung', r: r => esc(bcText(r.lead)) },
+          { t: 'Aktivieren', r: r => can('bc.crisis.activate') ?
+            bcBtn('crisis-activate', r.crisis_uid, 'Aktivieren') : '–' },
+          { t: 'Eskalieren', r: r => can('bc.crisis.escalate') ?
+            bcBtn('crisis-escalate', r.crisis_uid, 'Eskalation') : '–' },
+          { t: 'Schließen', r: r => can('bc.crisis.manage') ?
+            bcBtn('crisis-close', r.crisis_uid, 'Abschluss') : '–' }], crises, 'Keine Krisen') +
+        '<div class="grid two">' + bcListPanel('Krisenstufen', [
+          { t: 'Stufe', r: r => esc(bcText(r.level)) },
+          { t: 'Bezeichnung', r: r => esc(bcText(r.name || r.label || r.title)) },
+          { t: 'Verzögerung', r: r => esc(bcText(r.delay_minutes)) },
+          { t: 'Aktiv', r: r => bcBool(r.active) }], levels, 'Keine Krisenstufen') +
+        bcListPanel('Eskalationsregeln', [
+          { t: 'Stufe', r: r => esc(bcText(r.level)) },
+          { t: 'Zielstufe', r: r => esc(bcText(r.target_level)) },
+          { t: 'Trigger', r: r => esc(bcText(r.trigger)) },
+          { t: 'Rollen', r: r => esc(bcText(r.roles)) },
+          { t: 'Aktiv', r: r => bcBool(r.active) }], rules, 'Keine Eskalationsregeln') + '</div>' +
+        '<div class="grid two">' + bcListPanel('Timeline', [
+          { t: 'Zeit', r: r => esc(short(r.created_at)) },
+          { t: 'Art', r: r => esc(bcText(r.event_type)) },
+          { t: 'Titel', r: r => esc(bcText(r.title).slice(0, 44)) }], timeline, 'Keine Timeline-Ereignisse') +
+        bcListPanel('Entscheidungen', [
+          { t: 'Krise', r: r => esc(bcText(r.crisis_uid).slice(0, 24)) },
+          { t: 'Entscheidung', r: r => esc(bcText(r.decision).slice(0, 44)) },
+          { t: 'Freigabe', r: r => bcPill(r.approval_status) }], decisions, 'Keine Entscheidungen') + '</div>' +
+        bcBoundary('Keine automatische Eskalation in produktive Systeme; jede Stufenänderung benötigt eine Begründung.'));
+  };
+
+  VIEWS['bc-crisis-teams'] = async function () {
+    const actions = [];
+    if (can('bc.task.manage')) actions.push(bcBtn('task-create', '', 'Notfallaufgabe anlegen'));
+    if (can('bc.communication.manage')) actions.push(bcBtn('communication-create', '', 'Meldung vorbereiten'));
+    return bcRender('Krisenstäbe',
+      'Zusammensetzung, Erreichbarkeit und Zuständigkeiten der Krisenstäbe; Kontakte sind redigiert und nicht direkt kontaktiert.',
+      actions, [BC_API + '/entities/p25_crisis_teams?limit=200',
+        BC_API + '/entities/p25_team_members?limit=500', BC_API + '/entities/p25_contacts?limit=200',
+        BC_API + '/crises?limit=200', BC_API + '/tasks?limit=200'],
+      (teams, members, contacts, crises, tasks) => bcKpis([
+        ['Teams', bcItems(teams).length], ['Mitglieder', bcItems(members).length],
+        ['Kontakte', bcItems(contacts).length], ['Krisen', bcItems(crises).length],
+        ['Aufgaben', bcItems(tasks).length]]) +
+        '<div class="grid two">' + bcListPanel('Krisenstäbe', [
+          { t: 'Name', r: r => esc(bcText(r.name)) },
+          { t: 'Krise', r: r => esc(bcText(r.crisis_uid).slice(0, 26)) },
+          { t: 'Leitung', r: r => esc(bcText(r.lead)) },
+          { t: 'Status', r: r => bcPill(r.status) },
+          { t: 'Aufgabe', r: r => can('bc.task.manage') ?
+            bcBtn('task-create', r.crisis_uid, 'Aufgabe') : '–' }], teams, 'Keine Krisenstäbe') +
+        bcListPanel('Mitglieder', [
+          { t: 'Name', r: r => esc(bcText(r.name)) },
+          { t: 'Rolle', r: r => esc(bcText(r.role)) },
+          { t: 'Team', r: r => esc(bcText(r.team_uid).slice(0, 26)) },
+          { t: 'Vertretung für', r: r => esc(bcText(r.deputy_for)) },
+          { t: 'Erreichbarkeit', r: r => esc(bcText(r.reachability)) }], members, 'Keine Mitglieder') + '</div>' +
+        bcListPanel('Kontakte (redigiert)', [
+          { t: 'Name', r: r => esc(bcText(r.name)) },
+          { t: 'Rolle', r: r => esc(bcText(r.role)) },
+          { t: 'E-Mail', r: r => esc(bcText(r.email_ref)) },
+          { t: 'Telefon', r: r => esc(bcText(r.phone_ref)) },
+          { t: 'Verfügbarkeit', r: r => esc(bcText(r.availability)) }], contacts, 'Keine Kontakte') +
+        bcBoundary('Keine externe Kommunikation; Teamdaten werden nur lokal und redigiert angezeigt.'));
+  };
+
+  VIEWS['bc-emergency-tasks'] = async function () {
+    const actions = [];
+    if (can('bc.task.manage')) actions.push(bcBtn('task-create', '', 'Notfallaufgabe anlegen'));
+    return bcRender('Notfallaufgaben',
+      'Aufgaben des Krisenstabs mit Statushistorie, Abhängigkeiten und Fälligkeiten; Statuswechsel benötigen eine Begründung.',
+      actions, [BC_API + '/tasks?limit=500', BC_API + '/crises?limit=200',
+        BC_API + '/entities/p25_task_history?limit=300', BC_API + '/entities/p25_crisis_teams?limit=200'],
+      (tasks, crises, history, teams) => bcKpis([
+        ['Aufgaben', bcItems(tasks).length],
+        ['Offen', bcItems(tasks).filter(t => t.status !== 'done' && t.status !== 'cancelled').length],
+        ['Kritisch', bcItems(tasks).filter(t => t.priority === 'critical').length],
+        ['Krisen', bcItems(crises).length], ['Teams', bcItems(teams).length],
+        ['Statuswechsel', bcItems(history).length]]) +
+        bcListPanel('Notfallaufgaben', [
+          { t: 'Aufgabe', r: r => esc(bcText(r.title).slice(0, 46)) },
+          { t: 'Krise', r: r => esc(bcText(r.crisis_uid).slice(0, 24)) },
+          { t: 'Owner', r: r => esc(bcText(r.owner)) },
+          { t: 'Priorität', r: r => bcPill(r.priority) },
+          { t: 'Fällig', r: r => esc(short(r.due_at)) },
+          { t: 'Status', r: r => bcPill(r.status) },
+          { t: 'Ändern', r: r => can('bc.task.manage') ?
+            bcBtn('task-status', r.task_uid, 'Status') : '–' }], tasks, 'Keine Aufgaben') +
+        '<div class="grid two">' + bcListPanel('Statushistorie', [
+          { t: 'Aufgabe', r: r => esc(bcText(r.task_uid).slice(0, 26)) },
+          { t: 'Von', r: r => bcPill(r.old_status) },
+          { t: 'Nach', r: r => bcPill(r.new_status) },
+          { t: 'Zeit', r: r => esc(short(r.created_at)) }], history, 'Keine Statushistorie') +
+        bcListPanel('Krisenkontext', [
+          { t: 'Krise', r: r => esc(bcText(r.title).slice(0, 40)) },
+          { t: 'Stufe', r: r => bcPill(r.level) },
+          { t: 'Status', r: r => bcPill(r.status) },
+          { t: 'Aufgabe', r: r => can('bc.task.manage') ?
+            bcBtn('task-create', r.crisis_uid, 'Aufgabe') : '–' }], crises, 'Keine Krisen') + '</div>');
+  };
+
+  VIEWS['bc-crisis-communication'] = async function () {
+    const actions = [];
+    if (can('bc.communication.manage')) actions.push(bcBtn('communication-create', '', 'Meldung vorbereiten'));
+    return bcRender('Krisenkommunikation',
+      'Vorbereitete interne Krisenmeldungen, Vorlagen und Empfängerlisten; Nachrichten werden nicht versendet.',
+      actions, [BC_API + '/communications?limit=300', BC_API + '/entities/p25_templates?limit=100',
+        BC_API + '/entities/p25_distribution_groups?limit=100',
+        BC_API + '/entities/p25_notifications?limit=300', BC_API + '/crises?limit=200'],
+      (communications, templates, groups, notifications, crises) => bcKpis([
+        ['Meldungen', bcItems(communications).length],
+        ['Vorbereitet', bcItems(communications).filter(c => c.status === 'prepared').length],
+        ['Vorlagen', bcItems(templates).length], ['Verteilerlisten', bcItems(groups).length],
+        ['Empfänger (vorbereitet)', bcItems(notifications).length],
+        ['Krisen', bcItems(crises).length]]) +
+        bcListPanel('Krisenkommunikation', [
+          { t: 'Betreff', r: r => esc(bcText(r.subject).slice(0, 46)) },
+          { t: 'Kanal', r: r => esc(bcText(r.channel)) },
+          { t: 'Zielgruppe', r: r => esc(bcText(r.audience)) },
+          { t: 'Extern', r: r => bcBool(r.external) },
+          { t: 'Versand', r: r => esc(bcText(r.delivery_status)) },
+          { t: 'Bestätigung', r: r => esc(bcText(r.acknowledgement)) },
+          { t: 'Status', r: r => bcPill(r.status) },
+          { t: 'Quittieren', r: r => can('bc.communication.manage') ?
+            bcBtn('communication-ack', r.communication_uid, 'Quittieren') : '–' }], communications,
+        'Keine Krisenmeldungen') +
+        '<div class="grid two">' + bcListPanel('Vorlagen', [
+          { t: 'ID', r: r => esc(bcText(r.template_id)) },
+          { t: 'Titel', r: r => esc(bcText(r.title)) },
+          { t: 'Kanal', r: r => esc(bcText(r.channel)) },
+          { t: 'Extern erlaubt', r: r => bcBool(r.external_allowed) },
+          { t: 'Aktiv', r: r => bcBool(r.active) }], templates, 'Keine Vorlagen') +
+        bcListPanel('Verteilerlisten', [
+          { t: 'Name', r: r => esc(bcText(r.name)) },
+          { t: 'Mitglieder', r: r => esc(bcText(r.members)) },
+          { t: 'Kanal', r: r => esc(bcText(r.channel)) },
+          { t: 'Owner', r: r => esc(bcText(r.owner)) }], groups, 'Keine Verteilerlisten') + '</div>' +
+        bcListPanel('Vorbereitete Benachrichtigungen', [
+          { t: 'Empfänger', r: r => esc(bcText(r.recipient)) },
+          { t: 'Kanal', r: r => esc(bcText(r.channel)) },
+          { t: 'Status', r: r => bcPill(r.status) },
+          { t: 'Zeit', r: r => esc(short(r.created_at)) }], notifications, 'Keine Benachrichtigungen') +
+        bcBoundary('Keine externe Kommunikation: alle Meldungen bleiben intern, vorbereitet und nicht versendet.'));
+  };
+
+  VIEWS['bc-critical-infrastructure'] = async function () {
+    const actions = [];
+    if (can('bc.infrastructure.manage')) actions.push(bcBtn('infrastructure-create', '', 'Infrastruktur erfassen'));
+    if (can('bc.dependency.manage')) actions.push(bcBtn('infra-dependency-create', '', 'Abhängigkeit erfassen'));
+    return bcRender('Kritische Infrastruktur',
+      'Kritische Systeme, Standorte und Abhängigkeiten einschließlich optionaler CMDB-, Cloud- und Daten-Korrelationen.',
+      actions, [BC_API + '/infrastructure?limit=400', BC_API + '/infra-dependencies?limit=500',
+        BC_API + '/correlations?limit=200', BC_API + '/entities/p25_asset_links?limit=200'],
+      (infrastructure, dependencies, correlations, assetLinks) => {
+        const infra = bcItems(infrastructure);
+        const corr = bcObject(correlations);
+        return bcKpis([
+          ['Systeme', infra.length], ['Kritisch', infra.filter(a => a.criticality === 'critical').length],
+          ['Abhängigkeiten', bcItems(dependencies).length],
+          ['CMDB-Treffer', bcItems(corr.cmdb).length], ['Cloud-Treffer', bcItems(corr.cloud).length],
+          ['Daten-Treffer', bcItems(corr.data).length], ['Asset-Links', bcItems(assetLinks).length]]) +
+          bcListPanel('Kritische Infrastruktur', [
+            { t: 'Name', r: r => esc(bcText(r.name)) },
+            { t: 'Typ', r: r => esc(bcText(r.asset_type)) },
+            { t: 'Standort', r: r => esc(bcText(r.location)) },
+            { t: 'Kritikalität', r: r => bcPill(r.criticality) },
+            { t: 'RTO/RPO', r: r => esc(bcText(r.rto_minutes) + ' / ' + bcText(r.rpo_minutes)) },
+            { t: 'Wiederherstellung', r: r => bcPill(r.recovery_status) },
+            { t: 'Status', r: r => bcPill(r.status) }], infrastructure, 'Keine Infrastruktur') +
+          '<div class="grid two">' + bcListPanel('Infrastruktur-Abhängigkeiten', [
+            { t: 'System', r: r => esc(bcText(r.asset_uid).slice(0, 28)) },
+            { t: 'Abhängig von', r: r => esc(bcText(r.depends_on).slice(0, 34)) },
+            { t: 'Art', r: r => esc(bcText(r.dependency_type)) },
+            { t: 'Kritikalität', r: r => bcPill(r.criticality) },
+            { t: 'Status', r: r => bcPill(r.status) }], dependencies, 'Keine Abhängigkeiten') +
+          bcListPanel('Optionale Korrelationen', [
+            { t: 'Quelle', r: r => esc(bcText(r[0])) },
+            { t: 'Treffer', r: r => esc(bcText(r[1])) }],
+            ['iocs', 'risks', 'controls', 'cmdb', 'cloud', 'data'].map(k => [k, bcItems(corr[k]).length]),
+            'Keine Korrelationen') + '</div>' +
+          bcListPanel('Asset-Verknüpfungen', [
+            { t: 'UID', r: r => esc(bcText(r.asset_uid).slice(0, 28)) },
+            { t: 'Referenz', r: r => esc(bcText(r.ref_uid || r.source_ref).slice(0, 40)) },
+            { t: 'Quelle', r: r => esc(bcText(r.source_system || r.source_module)) },
+            { t: 'Status', r: r => bcPill(r.status) }], assetLinks, 'Keine Asset-Verknüpfungen') +
+          bcNote(correlations, 'note') +
+          bcBoundary('Infrastrukturänderungen sind Dry-Runs mit Freigabe; P25 führt keine produktive Umschaltung aus.');
+      });
+  };
+
+  VIEWS['bc-recovery-operations'] = async function () {
+    const actions = [];
+    if (can('bc.restore.manage')) actions.push(bcBtn('recovery-operation-create', '', 'Dry-Run vorbereiten'));
+    if (can('bc.restore.approve')) actions.push(bcBtn('recovery-operation-approve', '', 'Freigabe dokumentieren'));
+    return bcRender('Recovery-Operationen',
+      'Vorbereitete Wiederherstellungsaktionen mit Vier-Augen-Freigabe; P25 führt keine produktive Wiederherstellung aus.',
+      actions, [BC_API + '/recovery-operations?limit=300', BC_API + '/plans?limit=200',
+        BC_API + '/crises?limit=200', BC_API + '/approvals?limit=300', BC_API + '/evidence?limit=200'],
+      (operations, plans, crises, approvals, evidence) => bcKpis([
+        ['Operationen', bcItems(operations).length],
+        ['Freigabepflichtig', bcItems(operations).filter(o => o.status === 'pending_approval').length],
+        ['Freigegeben', bcItems(operations).filter(o => o.status === 'approved_manual').length],
+        ['Freigaben', bcItems(approvals).length], ['Pläne', bcItems(plans).length],
+        ['Beweise', bcItems(evidence).length]]) +
+        bcListPanel('Wiederherstellungsoperationen', [
+          { t: 'Aktion', r: r => esc(bcText(r.kind)) },
+          { t: 'Ziel', r: r => esc(bcText(r.scope).slice(0, 42)) },
+          { t: 'Plan', r: r => esc(bcText(r.plan_uid).slice(0, 24)) },
+          { t: 'Krise', r: r => esc(bcText(r.crisis_uid).slice(0, 24)) },
+          { t: 'Dry-Run', r: r => bcBool(r.dry_run) },
+          { t: 'Status', r: r => bcPill(r.status) },
+          { t: 'Freigabe', r: r => can('bc.restore.approve') && r.status === 'pending_approval' ?
+            bcBtn('recovery-operation-approve', r.operation_uid, 'Freigeben') : bcPill(r.approval_status) }],
+        operations, 'Keine Recovery-Operationen') +
+        '<div class="grid two">' + bcListPanel('Freigaben', [
+          { t: 'Aktion', r: r => esc(bcText(r.action_uid).slice(0, 30)) },
+          { t: 'Entscheidung', r: r => bcPill(r.decision) },
+          { t: 'Actor', r: r => esc(bcText(r.actor)) },
+          { t: 'Begründung', r: r => esc(bcText(r.reason).slice(0, 54)) }], approvals, 'Keine Freigaben') +
+        bcListPanel('Beweise', [
+          { t: 'Titel', r: r => esc(bcText(r.title || r.source_ref).slice(0, 42)) },
+          { t: 'Quelle', r: r => esc(bcText(r.source_type)) },
+          { t: 'Hash', r: r => esc(bcText(r.hash_sha256).slice(0, 20)) },
+          { t: 'Integrität', r: r => bcPill(r.integrity) }], evidence, 'Keine Beweise') + '</div>' +
+        bcBoundary('Start produktiver Wiederherstellung und produktive Umschaltungen sind in P25 nicht möglich.'));
+  };
+
+  VIEWS['bc-recovery-testing'] = async function () {
+    const actions = [];
+    if (can('bc.exercise.manage')) {
+      actions.push(bcBtn('exercise-create', '', 'Übung anlegen'));
+      actions.push(bcBtn('exercise-result-create', '', 'Ergebnis dokumentieren'));
+    }
+    if (can('bc.restore.manage')) actions.push(bcBtn('restore-test-create', '', 'Restore-Test planen'));
+    if (can('bc.restore.approve')) actions.push(bcBtn('restore-test-approve', '', 'Test freigeben'));
+    if (can('bc.restore.manage')) actions.push(bcBtn('restore-test-complete', '', 'Test abschließen'));
+    return bcRender('Recovery-Tests',
+      'Übungen, Ergebnisse und Restore-Tests mit Soll-Ist-Vergleich; Abschluss setzt dokumentierte Freigabe voraus.',
+      actions, [BC_API + '/exercises?limit=300', BC_API + '/exercise-results?limit=300',
+        BC_API + '/restore-tests?limit=300', BC_API + '/plans?limit=200'],
+      (exercises, results, tests, plans) => bcKpis([
+        ['Übungen', bcItems(exercises).length],
+        ['Ergebnisse', bcItems(results).length],
+        ['Restore-Tests', bcItems(tests).length],
+        ['Freigegeben', bcItems(tests).filter(t => t.approval_status === 'approved_manual').length],
+        ['DR-Pläne', bcItems(plans).length]]) +
+        '<div class="grid two">' + bcListPanel('Wiederherstellungsübungen', [
+          { t: 'Titel', r: r => esc(bcText(r.title).slice(0, 42)) },
+          { t: 'Art', r: r => esc(bcText(r.exercise_type)) },
+          { t: 'Geplant', r: r => esc(short(r.planned_at)) },
+          { t: 'Durchgeführt', r: r => esc(short(r.performed_at)) },
+          { t: 'Status', r: r => bcPill(r.status) }], exercises, 'Keine Übungen') +
+        bcListPanel('Übungsergebnisse', [
+          { t: 'Übung', r: r => esc(bcText(r.exercise_uid).slice(0, 26)) },
+          { t: 'RTO Soll/Ist', r: r => esc(bcText(r.rto_target) + ' / ' + bcText(r.rto_actual)) },
+          { t: 'RPO Soll/Ist', r: r => esc(bcText(r.rpo_target) + ' / ' + bcText(r.rpo_actual)) },
+          { t: 'Bewertung', r: r => bcPill(r.rating) }], results, 'Keine Ergebnisse') + '</div>' +
+        bcListPanel('Restore-Tests', [
+          { t: 'Titel', r: r => esc(bcText(r.title).slice(0, 40)) },
+          { t: 'System', r: r => esc(bcText(r.system_uid).slice(0, 24)) },
+          { t: 'Erwartetes RTO', r: r => esc(bcText(r.expected_rto)) },
+          { t: 'Gemessen', r: r => esc(bcText(r.actual_rto)) },
+          { t: 'Freigabe', r: r => bcPill(r.approval_status) },
+          { t: 'Status', r: r => bcPill(r.status) },
+          { t: 'Freigeben', r: r => can('bc.restore.approve') && r.approval_status !== 'approved_manual' ?
+            bcBtn('restore-test-approve', r.test_uid, 'Freigeben') : '–' },
+          { t: 'Abschließen', r: r => can('bc.restore.manage') ?
+            bcBtn('restore-test-complete', r.test_uid, 'Abschluss') : '–' }], tests, 'Keine Restore-Tests') +
+        bcBoundary('Keine produktive Wiederherstellung; Restore-Tests sind geplante, freigabepflichtige Dry-Runs.'));
+  };
+
+  VIEWS['bc-supplier-continuity'] = async function () {
+    const actions = [];
+    if (can('bc.supplier.manage')) actions.push(bcBtn('supplier-create', '', 'Lieferant erfassen'));
+    return bcRender('Lieferantenkontinuität',
+      'Kritikalität, SLA und Single Points of Failure von Lieferanten; Notfallkontakte bleiben maskiert.',
+      actions, [BC_API + '/suppliers?limit=300', BC_API + '/dependencies?limit=300',
+        BC_API + '/risks?limit=300', BC_API + '/correlations?limit=100'],
+      (suppliers, dependencies, risks, correlations) => {
+        const rows = bcItems(suppliers);
+        return bcKpis([
+          ['Lieferanten', rows.length],
+          ['Kritisch', rows.filter(s => s.criticality === 'critical').length],
+          ['Single Point of Failure', rows.filter(s => Number(s.single_point_of_failure) === 1).length],
+          ['Abhängigkeiten', bcItems(dependencies).length],
+          ['Prozessrisiken', bcItems(risks).length],
+          ['Korrelations-Treffer', bcItems(bcObject(correlations).risks).length]]) +
+          bcListPanel('Lieferanten', [
+            { t: 'Name', r: r => esc(bcText(r.name)) },
+            { t: 'Kritikalität', r: r => bcPill(r.criticality) },
+            { t: 'Leistungen', r: r => esc(bcText(r.services)) },
+            { t: 'SLA', r: r => esc(bcText(r.sla)) },
+            { t: 'Notfallkontakt', r: r => esc(bcText(r.emergency_contact)) },
+            { t: 'Redundanz', r: r => esc(bcText(r.redundancy)) },
+            { t: 'SPoF', r: r => bcBool(r.single_point_of_failure) },
+            { t: 'Status', r: r => bcPill(r.status) }], suppliers, 'Keine Lieferanten') +
+          '<div class="grid two">' + bcListPanel('Prozessabhängigkeiten', [
+            { t: 'Prozess', r: r => esc(bcText(r.process_uid).slice(0, 26)) },
+            { t: 'Name', r: r => esc(bcText(r.name)) },
+            { t: 'Typ', r: r => esc(bcText(r.dependency_type)) },
+            { t: 'Status', r: r => bcPill(r.status) }], dependencies, 'Keine Abhängigkeiten') +
+          bcListPanel('Prozessrisiken', [
+            { t: 'Prozess', r: r => esc(bcText(r.name)) },
+            { t: 'Kritikalität', r: r => bcPill(r.criticality) },
+            { t: 'Score', r: r => esc(bcText(r.risk_score)) },
+            { t: 'Risiko', r: r => bcPill(r.risk_level) }], risks, 'Keine Risiken') + '</div>' +
+          bcNote(correlations, 'note') +
+          bcBoundary('Keine externe Kommunikation; Lieferantenkontakte werden nur als referenzierte, redigierte Werte gespeichert.');
+      });
+  };
+
+  VIEWS['bc-crisis-timeline'] = async function () {
+    const actions = [];
+    if (can('bc.decision.manage')) actions.push(bcBtn('timeline-create', '', 'Ereignis erfassen'));
+    if (can('bc.decision.manage') || can('bc.approve')) {
+      actions.push(bcBtn('evidence-create', '', 'Beweis dokumentieren'));
+    }
+    return bcRender('Krisen-Timeline',
+      'Chronologie von Krisen, Entscheidungen und Beweisen; Einträge sind nachvollziehbar und nicht automatisch bewertet.',
+      actions, [BC_API + '/timeline?limit=500', BC_API + '/crises?limit=200',
+        BC_API + '/decisions?limit=300', BC_API + '/evidence?limit=300'],
+      (timeline, crises, decisions, evidence) => bcKpis([
+        ['Timeline-Ereignisse', bcItems(timeline).length],
+        ['Krisen', bcItems(crises).length], ['Entscheidungen', bcItems(decisions).length],
+        ['Beweise', bcItems(evidence).length]]) +
+        bcListPanel('Krisen-Timeline', [
+          { t: 'Zeit', r: r => esc(short(r.created_at)) },
+          { t: 'Krise', r: r => esc(bcText(r.crisis_uid).slice(0, 24)) },
+          { t: 'Art', r: r => esc(bcText(r.event_type)) },
+          { t: 'Titel', r: r => esc(bcText(r.title).slice(0, 46)) },
+          { t: 'Objekt', r: r => esc(bcText(r.object_uid).slice(0, 24)) }], timeline, 'Keine Timeline-Ereignisse') +
+        '<div class="grid two">' + bcListPanel('Entscheidungen', [
+          { t: 'Zeit', r: r => esc(short(r.created_at)) },
+          { t: 'Entscheidung', r: r => esc(bcText(r.decision).slice(0, 44)) },
+          { t: 'Begründung', r: r => esc(bcText(r.rationale).slice(0, 50)) },
+          { t: 'Freigabe', r: r => bcPill(r.approval_status) }], decisions, 'Keine Entscheidungen') +
+        bcListPanel('Beweise', [
+          { t: 'Quelle', r: r => esc(bcText(r.source_type)) },
+          { t: 'Referenz', r: r => esc(bcText(r.source_ref).slice(0, 38)) },
+          { t: 'Hash', r: r => esc(bcText(r.hash_sha256).slice(0, 20)) },
+          { t: 'Integrität', r: r => bcPill(r.integrity) }], evidence, 'Keine Beweise') + '</div>' +
+        bcBoundary('Timeline und Beweise sind Dokumentation; es findet keine automatische Bewertung oder Freigabe statt.'));
+  };
+
+  VIEWS['bc-decision-log'] = async function () {
+    const actions = [];
+    if (can('bc.decision.manage')) actions.push(bcBtn('decision-create', '', 'Entscheidung dokumentieren'));
+    if (can('bc.restore.approve')) actions.push(bcBtn('recovery-operation-approve', '', 'Freigabe dokumentieren'));
+    return bcRender('Entscheidungsprotokoll',
+      'Menschliche Entscheidungen mit Begründung, Impact und Freigabestatus; das Protokoll ersetzt keine Autorisierung.',
+      actions, [BC_API + '/decisions?limit=300', BC_API + '/timeline?limit=300',
+        BC_API + '/crises?limit=200', BC_API + '/approvals?limit=300'],
+      (decisions, timeline, crises, approvals) => bcKpis([
+        ['Entscheidungen', bcItems(decisions).length],
+        ['Freigegeben', bcItems(decisions).filter(d => d.approval_status === 'approved_manual').length],
+        ['Timeline-Einträge', bcItems(timeline).length],
+        ['Krisen', bcItems(crises).length], ['Freigaben', bcItems(approvals).length]]) +
+        bcListPanel('Decision Log', [
+          { t: 'Zeit', r: r => esc(short(r.created_at)) },
+          { t: 'Krise', r: r => esc(bcText(r.crisis_uid).slice(0, 24)) },
+          { t: 'Entscheidung', r: r => esc(bcText(r.decision).slice(0, 44)) },
+          { t: 'Begründung', r: r => esc(bcText(r.rationale).slice(0, 50)) },
+          { t: 'Owner', r: r => esc(bcText(r.owner)) },
+          { t: 'Impact', r: r => esc(bcText(r.impact).slice(0, 40)) },
+          { t: 'Freigabe', r: r => bcPill(r.approval_status) }], decisions, 'Keine Entscheidungen') +
+        '<div class="grid two">' + bcListPanel('Entscheidungs-Timeline', [
+          { t: 'Zeit', r: r => esc(short(r.created_at)) },
+          { t: 'Art', r: r => esc(bcText(r.event_type)) },
+          { t: 'Titel', r: r => esc(bcText(r.title).slice(0, 44)) }],
+          bcItems(timeline).filter(e => e.event_type === 'entscheidung' ||
+            String(e.title || '').indexOf('Entscheidung') >= 0), 'Keine Entscheidungs-Timeline') +
+        bcListPanel('Freigaben', [
+          { t: 'Aktion', r: r => esc(bcText(r.action_uid).slice(0, 28)) },
+          { t: 'Actor', r: r => esc(bcText(r.actor)) },
+          { t: 'Entscheidung', r: r => bcPill(r.decision) },
+          { t: 'Begründung', r: r => esc(bcText(r.reason).slice(0, 50)) }], approvals, 'Keine Freigaben') + '</div>' +
+        bcBoundary('Entscheidungen sind Empfehlungen und Dokumentation; kritische Aktionen benötigen zwei getrennte Freigaben.'));
+  };
+
+  VIEWS['bc-ai-crisis-assistant'] = async function () {
+    const actions = [];
+    if (can('bc.ai.analyze')) actions.push(bcBtn('ai-analyze', '', 'Lokale Analyse anfragen'));
+    return bcRender('KI-Krisenassistent',
+      'Lokale, deterministische Krisenanalyse mit Quellenangaben und Unsicherheiten – keine externen Provider und keine eigenständige Entscheidung.',
+      actions, [BC_API + '/ai-analyses?limit=200', BC_API + '/crises?limit=200', BC_API + '/overview'],
+      (analyses, crises, overview) => {
+        const rows = bcItems(analyses);
+        return bcKpis([
+          ['Analysen', rows.length], ['Krisen', bcItems(crises).length],
+          ['Krisenstufe', bcObject(overview).current_crisis_level],
+          ['Injection-Flags', rows.filter(a => bcItems(bcObject(a).injection_flags).length).length]]) +
+          bcListPanel('Lokale KI-Analysen', [
+            { t: 'Zeit', r: r => esc(short(r.created_at)) },
+            { t: 'Krise', r: r => esc(bcText(r.crisis_uid).slice(0, 24)) },
+            { t: 'Frage', r: r => esc(bcText(r.question).slice(0, 42)) },
+            { t: 'Antwort', r: r => esc(bcText(r.answer).slice(0, 56)) },
+            { t: 'Quellen', r: r => esc(bcItems(bcObject(r).citations).length) },
+            { t: 'Unsicher', r: r => esc(bcItems(bcObject(r).uncertainties).length) },
+            { t: 'Modus', r: r => bcPill(r.mode) }], analyses, 'Keine KI-Analysen') +
+          bcPanel('Grenzen der lokalen KI', '<div class="cmd-note">' +
+            'Lokale KI liefert nur empfehlende Hinweise aus dokumentierten P25-Daten. ' +
+            'Externe Provider, Netzwerkzugriffe und automatische Freigaben sind deaktiviert. ' +
+            'Prompt-Injection wird erkannt, abgelehnt und auditiert.</div>') +
+          bcBoundary('Keine externe KI: Antworten sind nachvollziehbare Empfehlungen, keine kritische Aktion.');
+      });
+  };
+
+  VIEWS['bc-reports'] = async function () {
+    const actions = [];
+    if (can('bc.export')) actions.push(bcBtn('report-generate', '', 'Bericht erstellen'));
+    return bcRender('BC-Berichte',
+      'Berichtskatalog und bereits erzeugte Berichte mit Quellen, Zeitraum und Maskierung vertraulicher Werte.',
+      actions, [BC_API + '/reports/catalog', BC_API + '/reports?limit=200', BC_API + '/overview'],
+      (catalog, reports, overview) => bcKpis([
+        ['Berichtstypen', bcItems(catalog).length], ['Berichte', bcItems(reports).length],
+        ['Datenstand', short(bcObject(overview).generated_at)],
+        ['Risiken', bcObject(overview).backup_risks]]) +
+        bcListPanel('Berichtskatalog', [
+          { t: 'Typ', r: r => esc(bcText(r.type)) },
+          { t: 'Beschreibung', r: r => esc(bcText(r.description)) },
+          { t: 'Formate', r: r => esc(bcText(r.formats)) }], catalog, 'Kein Berichtskatalog') +
+        bcListPanel('Erzeugte Berichte', [
+          { t: 'Zeit', r: r => esc(short(r.created_at)) },
+          { t: 'Typ', r: r => esc(bcText(r.report_type)) },
+          { t: 'Format', r: r => esc(bcText(r.format)) },
+          { t: 'Zeitraum', r: r => esc(bcText(r.period_from) + ' – ' + bcText(r.period_to)) },
+          { t: 'Quellen', r: r => esc(bcText(r.sources)) },
+          { t: 'Status', r: r => bcPill(r.status) }], reports, 'Keine Berichte') +
+        bcBoundary('Berichte enthalten nur maskierte Werte; keine externen Empfänger und keine automatische Verteilung.') +
+        bcNote(catalog, 'note'));
+  };
+
+  VIEWS['bc-settings'] = async function () {
+    const actions = [];
+    if (can('bc.settings.manage')) {
+      actions.push(bcBtn('settings-save', '', 'Einstellungen speichern'));
+      actions.push(bcBtn('connector-create', '', 'Connector vorbereiten'));
+    }
+    if (can('bc.process.manage')) actions.push(bcBtn('source-import', '', 'Lokales Inventar importieren'));
+    return bcRender('BC-Einstellungen',
+      'Lokale Grenzwerte, nicht vertrauenswürdige Inventare und vorbereitete Connectoren; produktive und externe Flags bleiben gesperrt.',
+      actions, [BC_API + '/settings?limit=200', BC_API + '/sources?limit=200',
+        BC_API + '/connectors?limit=200', BC_API + '/connector-tests?limit=200',
+        BC_API + '/audit?limit=200'],
+      (settings, sources, connectors, tests, audit) => {
+        const locked = ['bc.discovery.fetch_enabled', 'bc.restore.production_enabled',
+          'bc.backup.mutation_enabled', 'bc.communication.external_enabled',
+          'bc.ai.external_enabled'];
+        return bcKpis([
+          ['Einstellungen', bcItems(settings).length], ['Quellen', bcItems(sources).length],
+          ['Connectoren', bcItems(connectors).length], ['Connector-Tests', bcItems(tests).length],
+          ['Audit-Ereignisse', bcItems(audit).length],
+          ['Fetch', bcObject(settings).fetch_enabled ? 'ja' : 'nein'],
+          ['Produktiv-Restore', bcObject(settings).productive_restore_enabled ? 'ja' : 'nein'],
+          ['Externe KI', bcObject(settings).external_ai_enabled ? 'ja' : 'nein']]) +
+          bcPanel('Lokale Grenzwerte', '<div class="grid two">' + bcItems(settings).map(r =>
+            '<label class="field"><span>' + esc(bcText(r.key)) + '</span><input type="number" ' +
+            'data-bc-setting="' + esc(r.key) + '" value="' + esc(bcText(r.value)) + '"' +
+            (locked.indexOf(String(r.key)) >= 0 ? ' disabled' : '') + '></label>').join('') +
+            '</div>' + bcNote(settings, 'note')) +
+          '<div class="grid two">' + bcListPanel('Lokale Quellen', [
+            { t: 'Referenz', r: r => esc(bcText(r.source_ref).slice(0, 40)) },
+            { t: 'Quelle', r: r => esc(bcText(r.source)) },
+            { t: 'Hash', r: r => esc(bcText(r.document_hash).slice(0, 20)) },
+            { t: 'Zeit', r: r => esc(short(r.created_at)) }], sources, 'Keine Quellen') +
+          bcListPanel('Connectoren', [
+            { t: 'Art', r: r => esc(bcText(r.kind)) },
+            { t: 'Provider', r: r => esc(bcText(r.provider)) },
+            { t: 'Referenz', r: r => esc(bcText(r.account_ref).slice(0, 32)) },
+            { t: 'Status', r: r => bcPill(r.status) },
+            { t: 'Test', r: r => can('bc.settings.manage') ?
+              bcBtn('connector-test', r.connector_uid, 'Test') : '–' },
+            { t: 'Retry', r: r => can('bc.settings.manage') ?
+              bcBtn('connector-retry', r.connector_uid, 'Retry') : '–' }], connectors,
+          'Keine Connectoren') + '</div>' +
+          '<div class="grid two">' + bcListPanel('Connector-Tests', [
+            { t: 'Connector', r: r => esc(bcText(r.connector_uid).slice(0, 26)) },
+            { t: 'Ergebnis', r: r => bcPill(r.result) },
+            { t: 'Detail', r: r => esc(bcText(r.detail).slice(0, 54)) }], tests, 'Keine Connector-Tests') +
+          bcListPanel('Audit', [
+            { t: 'Zeit', r: r => esc(short(r.created_at)) },
+            { t: 'Aktion', r: r => esc(bcText(r.action)) },
+            { t: 'Actor', r: r => esc(bcText(r.actor)) },
+            { t: 'Begründung', r: r => esc(bcText(r.reason).slice(0, 50)) }], audit, 'Keine Audit-Ereignisse') + '</div>' +
+          bcNote(connectors, 'note') +
+          bcBoundary('Connectoren sind prepared_unverified, nicht verbunden und nicht verifiziert; keine externe Kommunikation, kein Fetch und keine Backup-Mutation.');
+      });
+  };
+
+  async function bcSelect(path, uid, fields, emptyLabel) {
+    return bcOptions(await bcApi(path), uid, fields, emptyLabel);
+  }
+
+  const BC_ACTION_PERMS = {
+    'process-create': 'bc.process.manage', 'process-update': 'bc.process.manage',
+    'impact-create': 'bc.impact.manage', 'dependency-create': 'bc.dependency.manage',
+    'objective-create': 'bc.objective.manage', 'objective-update': 'bc.objective.manage',
+    'plan-create': 'bc.plan.manage', 'plan-update': 'bc.plan.manage',
+    'step-create': 'bc.plan.manage', 'step-update': 'bc.plan.manage',
+    'backup-system-create': 'bc.backup.manage', 'backup-job-create': 'bc.backup.manage',
+    'snapshot-create': 'bc.backup.manage', 'restore-point-create': 'bc.backup.manage',
+    'ransomware-case-create': 'bc.restore.manage', 'crisis-create': 'bc.crisis.manage',
+    'crisis-activate': 'bc.crisis.activate', 'crisis-escalate': 'bc.crisis.escalate',
+    'crisis-close': 'bc.crisis.manage', 'task-create': 'bc.task.manage',
+    'task-status': 'bc.task.manage', 'communication-create': 'bc.communication.manage',
+    'communication-ack': 'bc.communication.manage',
+    'infrastructure-create': 'bc.infrastructure.manage',
+    'infra-dependency-create': 'bc.dependency.manage',
+    'recovery-operation-create': 'bc.restore.manage',
+    'recovery-operation-approve': 'bc.restore.approve',
+    'restore-test-create': 'bc.restore.manage', 'restore-test-complete': 'bc.restore.manage',
+    'restore-test-approve': 'bc.restore.approve',
+    'exercise-create': 'bc.exercise.manage', 'exercise-result-create': 'bc.exercise.manage',
+    'supplier-create': 'bc.supplier.manage', 'timeline-create': 'bc.decision.manage',
+    'evidence-create': 'bc.decision.manage', 'decision-create': 'bc.decision.manage',
+    'ai-analyze': 'bc.ai.analyze', 'report-generate': 'bc.export',
+    'settings-save': 'bc.settings.manage', 'source-import': 'bc.process.manage',
+    'connector-create': 'bc.settings.manage', 'connector-test': 'bc.settings.manage',
+    'connector-retry': 'bc.settings.manage'
+  };
+
+  async function handleBcClick(target) {
+    const act = target.dataset.bc || '';
+    const id = target.dataset.id || '';
+    if (BC_ACTION_PERMS[act] && !can(BC_ACTION_PERMS[act])) {
+      toast('Keine Berechtigung für diese Aktion', 'err');
+      return;
+    }
+    try {
+      if (act === 'refresh') {
+        if (S.viewRefresh) await S.viewRefresh();
+        return;
+      }
+      if (act === 'process-detail' || act === 'plan-detail' || act === 'crisis-detail') {
+        const prefix = act === 'process-detail' ? '/business-processes/' :
+          act === 'plan-detail' ? '/plans/' : '/crises/';
+        const d = bcObject(await bcApi(BC_API + prefix + encodeURIComponent(id)));
+        openModal(modalHead(bcText((bcObject(d.process).name || bcObject(d.plan).title ||
+          bcObject(d.crisis).title || id)), 'Lokale Detailansicht') +
+          '<div class="qa-detail"><div class="json-view">' +
+          esc(JSON.stringify(d, null, 2).slice(0, 14000)) + '</div></div>');
+        return;
+      }
+      if (act === 'process-create') {
+        bcForm('Geschäftsprozess anlegen', [
+          { id: 'name', label: 'Name', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'owner', label: 'Owner' }, { id: 'department', label: 'Abteilung' },
+          { id: 'criticality', label: 'Kritikalität', type: 'select',
+            options: BC_CRITICALITIES.map(x => [x, x]), value: 'medium' },
+          { id: 'priority', label: 'Priorität', type: 'number', value: 3 }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/business-processes', {
+          name: p.name, description: p.description, owner: p.owner, department: p.department,
+          criticality: p.criticality, priority: bcInt(p.priority, 3), reason: p.reason }));
+        return;
+      }
+      if (act === 'process-update') {
+        const options = await bcSelect(BC_API + '/business-processes?limit=500', 'process_uid',
+          ['name', 'process_uid'], '');
+        if (!options.length) throw new Error('Kein Geschäftsprozess vorhanden');
+        bcForm('Geschäftsprozess bearbeiten', [
+          { id: 'uid', label: 'Prozess', type: 'select', options: options },
+          { id: 'criticality', label: 'Kritikalität', type: 'select',
+            options: BC_CRITICALITIES.map(x => [x, x]) },
+          { id: 'status', label: 'Status', type: 'select',
+            options: [['active', 'active'], ['inactive', 'inactive']] },
+          { id: 'owner', label: 'Owner' }, { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          bcReason()
+        ], async p => bcUpdateApi(BC_API + '/business-processes/' + encodeURIComponent(p.uid), { criticality: p.criticality, status: p.status,
+            owner: p.owner, description: p.description, reason: p.reason }));
+        return;
+      }
+      if (act === 'impact-create') {
+        const options = await bcSelect(BC_API + '/business-processes?limit=500', 'process_uid',
+          ['name', 'process_uid'], '');
+        if (!options.length) throw new Error('Kein Geschäftsprozess für eine Bewertung vorhanden');
+        bcForm('Business-Impact bewerten', [{ id: 'process_uid', label: 'Prozess', type: 'select',
+          options: options },
+          { id: 'financial_impact', label: 'Finanziell (0–100)', type: 'number', value: 0 },
+          { id: 'operational_impact', label: 'Operativ (0–100)', type: 'number', value: 0 },
+          { id: 'legal_impact', label: 'Rechtlich (0–100)', type: 'number', value: 0 },
+          { id: 'reputational_impact', label: 'Reputation (0–100)', type: 'number', value: 0 },
+          { id: 'notes', label: 'Notizen', type: 'textarea' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/impact-assessments', {
+          process_uid: p.process_uid, financial_impact: bcInt(p.financial_impact, 0),
+          operational_impact: bcInt(p.operational_impact, 0), legal_impact: bcInt(p.legal_impact, 0),
+          reputational_impact: bcInt(p.reputational_impact, 0), notes: p.notes, reason: p.reason }));
+        return;
+      }
+      if (act === 'dependency-create') {
+        const options = await bcSelect(BC_API + '/business-processes?limit=500', 'process_uid',
+          ['name', 'process_uid'], '');
+        if (!options.length) throw new Error('Kein Geschäftsprozess vorhanden');
+        bcForm('Abhängigkeit erfassen', [
+          { id: 'process_uid', label: 'Prozess', type: 'select', options: options },
+          { id: 'name', label: 'Abhängigkeit', required: true },
+          { id: 'dependency_type', label: 'Art', type: 'select', options: [
+            ['system', 'system'], ['application', 'application'], ['supplier', 'supplier'],
+            ['network', 'network'], ['facility', 'facility'], ['data', 'data']] },
+          { id: 'ref_uid', label: 'Referenz' }, { id: 'owner', label: 'Owner' },
+          { id: 'criticality', label: 'Kritikalität', type: 'select',
+            options: BC_CRITICALITIES.map(x => [x, x]), value: 'medium' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/dependencies', {
+          process_uid: p.process_uid, name: p.name, dependency_type: p.dependency_type,
+          ref_uid: p.ref_uid, owner: p.owner, criticality: p.criticality, reason: p.reason }));
+        return;
+      }
+      if (act === 'objective-create') {
+        bcForm('Wiederherstellungsziel anlegen', [
+          { id: 'scope_type', label: 'Scope-Typ', type: 'select', options: [
+            ['process', 'process'], ['system', 'system'], ['supplier', 'supplier']] },
+          { id: 'scope_uid', label: 'Scope-UID', required: true },
+          { id: 'rto_minutes', label: 'RTO Ziel (Minuten)', type: 'number', value: 240 },
+          { id: 'rpo_minutes', label: 'RPO Ziel (Minuten)', type: 'number', value: 60 },
+          { id: 'actual_rto_minutes', label: 'RTO Ist (Minuten, -1 unbekannt)', type: 'number', value: -1 },
+          { id: 'actual_rpo_minutes', label: 'RPO Ist (Minuten, -1 unbekannt)', type: 'number', value: -1 },
+          { id: 'last_measured_at', label: 'Gemessen am' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/objectives', {
+          scope_type: p.scope_type, scope_uid: p.scope_uid, rto_minutes: bcInt(p.rto_minutes, 0),
+          rpo_minutes: bcInt(p.rpo_minutes, 0), actual_rto_minutes: bcInt(p.actual_rto_minutes, -1),
+          actual_rpo_minutes: bcInt(p.actual_rpo_minutes, -1),
+          last_measured_at: p.last_measured_at, reason: p.reason }));
+        return;
+      }
+      if (act === 'objective-update') {
+        const options = await bcSelect(BC_API + '/objectives?limit=500', 'objective_uid',
+          ['scope_uid', 'objective_uid'], '');
+        if (!options.length) throw new Error('Kein Wiederherstellungsziel vorhanden');
+        bcForm('Wiederherstellungsziel aktualisieren', [
+          { id: 'uid', label: 'Ziel', type: 'select', options: options },
+          { id: 'rto_minutes', label: 'RTO Ziel (Minuten)', type: 'number' },
+          { id: 'rpo_minutes', label: 'RPO Ziel (Minuten)', type: 'number' },
+          { id: 'actual_rto_minutes', label: 'RTO Ist (Minuten)', type: 'number' },
+          { id: 'actual_rpo_minutes', label: 'RPO Ist (Minuten)', type: 'number' },
+          { id: 'last_measured_at', label: 'Gemessen am' }, bcReason()
+        ], async p => bcUpdateApi(BC_API + '/objectives/' + encodeURIComponent(p.uid), { rto_minutes: bcInt(p.rto_minutes, 0),
+            rpo_minutes: bcInt(p.rpo_minutes, 0), actual_rto_minutes: bcInt(p.actual_rto_minutes, -1),
+            actual_rpo_minutes: bcInt(p.actual_rpo_minutes, -1),
+            last_measured_at: p.last_measured_at, reason: p.reason }));
+        return;
+      }
+      if (act === 'plan-create') {
+        bcForm('DR-Plan anlegen', [
+          { id: 'plan_id', label: 'Plan-ID', required: true },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'scope', label: 'Scope' }, { id: 'owner', label: 'Owner' },
+          { id: 'priority', label: 'Priorität', type: 'number', value: 3 },
+          { id: 'rto_minutes', label: 'RTO (Minuten)', type: 'number', value: 240 },
+          { id: 'rpo_minutes', label: 'RPO (Minuten)', type: 'number', value: 60 },
+          { id: 'next_review_at', label: 'Nächste Prüfung' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/plans', {
+          plan_id: p.plan_id, title: p.title, description: p.description, scope: p.scope,
+          owner: p.owner, priority: bcInt(p.priority, 3), rto_minutes: bcInt(p.rto_minutes, 0),
+          rpo_minutes: bcInt(p.rpo_minutes, 0), next_review_at: p.next_review_at,
+          reason: p.reason }));
+        return;
+      }
+      if (act === 'plan-update') {
+        const options = await bcSelect(BC_API + '/plans?limit=500', 'plan_uid',
+          ['title', 'plan_uid'], '');
+        if (!options.length) throw new Error('Kein DR-Plan vorhanden');
+        bcForm('DR-Plan bearbeiten', [
+          { id: 'uid', label: 'Plan', type: 'select', options: options },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['approved', 'approved'], ['active', 'active'], ['retired', 'retired']] },
+          { id: 'approval_status', label: 'Freigabe', type: 'select', options: [
+            ['pending', 'pending'], ['approved_manual', 'approved_manual']] },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'next_review_at', label: 'Nächste Prüfung' }, bcReason()
+        ], async p => bcUpdateApi(BC_API + '/plans/' + encodeURIComponent(p.uid), { status: p.status,
+            approval_status: p.approval_status, description: p.description,
+            next_review_at: p.next_review_at, reason: p.reason }));
+        return;
+      }
+      if (act === 'step-create') {
+        const options = await bcSelect(BC_API + '/plans?limit=500', 'plan_uid',
+          ['title', 'plan_uid'], '');
+        if (!options.length) throw new Error('Kein DR-Plan für einen Schritt vorhanden');
+        bcForm('Recovery-Schritt hinzufügen', [
+          { id: 'plan_uid', label: 'Plan', type: 'select', options: options },
+          { id: 'sequence', label: 'Reihenfolge', type: 'number', value: 1 },
+          { id: 'title', label: 'Schritt', required: true },
+          { id: 'phase', label: 'Phase' }, { id: 'owner', label: 'Owner' },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/plan-steps', {
+          plan_uid: p.plan_uid, sequence: bcInt(p.sequence, 1), title: p.title, phase: p.phase,
+          owner: p.owner, description: p.description, reason: p.reason }));
+        return;
+      }
+      if (act === 'step-update') {
+        const options = await bcSelect(BC_API + '/plan-steps?limit=500', 'step_uid',
+          ['title', 'step_uid'], '');
+        if (!options.length) throw new Error('Kein Recovery-Schritt vorhanden');
+        bcForm('Recovery-Schritt aktualisieren', [
+          { id: 'uid', label: 'Schritt', type: 'select', options: options },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['open', 'open'], ['in_progress', 'in_progress'], ['done', 'done'],
+            ['blocked', 'blocked']] },
+          { id: 'evidence_ref', label: 'Beweisreferenz' }, bcReason()
+        ], async p => bcUpdateApi(BC_API + '/plan-steps/' + encodeURIComponent(p.uid), { status: p.status,
+            evidence_ref: p.evidence_ref, reason: p.reason }));
+        return;
+      }
+      if (act === 'backup-system-create') {
+        bcForm('Backup-System erfassen', [
+          { id: 'name', label: 'Name', required: true }, { id: 'provider', label: 'Provider' },
+          { id: 'location', label: 'Standort' },
+          { id: 'encryption', label: 'Verschlüsselung', type: 'select', options: [
+            ['unbekannt', 'unbekannt'], ['none', 'none'], ['aes256', 'aes256']] },
+          { id: 'immutable', label: 'Unveränderlich', type: 'select', options: [
+            ['0', 'nein'], ['1', 'ja']] },
+          { id: 'offline', label: 'Offline-Kopie', type: 'select', options: [
+            ['0', 'nein'], ['1', 'ja']] },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['unbekannt', 'unbekannt'], ['active', 'active'], ['degraded', 'degraded']] },
+          { id: 'integrity', label: 'Integrität', type: 'select', options: [
+            ['unbekannt', 'unbekannt'], ['ok', 'ok'], ['compromised', 'compromised']] },
+          { id: 'retention_days', label: 'Aufbewahrung (Tage)', type: 'number', value: 30 },
+          { id: 'owner', label: 'Owner' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/backup-systems', {
+          name: p.name, provider: p.provider, location: p.location, encryption: p.encryption,
+          immutable: bcInt(p.immutable, 0), offline: bcInt(p.offline, 0), status: p.status,
+          integrity: p.integrity, retention_days: bcInt(p.retention_days, 0), owner: p.owner,
+          reason: p.reason }));
+        return;
+      }
+      if (act === 'backup-job-create') {
+        const options = await bcSelect(BC_API + '/backup-systems?limit=500', 'system_uid',
+          ['name', 'system_uid'], '');
+        if (!options.length) throw new Error('Kein Backup-System vorhanden');
+        bcForm('Backup-Job erfassen', [
+          { id: 'system_uid', label: 'Backup-System', type: 'select', options: options },
+          { id: 'name', label: 'Job-Name', required: true }, { id: 'schedule', label: 'Zeitplan' },
+          bcReason()
+        ], async p => bcEntityApi(BC_API + '/backup-jobs', {
+          system_uid: p.system_uid, name: p.name, schedule: p.schedule, reason: p.reason }));
+        return;
+      }
+      if (act === 'snapshot-create') {
+        const systems = await bcSelect(BC_API + '/backup-systems?limit=500', 'system_uid',
+          ['name', 'system_uid'], '');
+        const jobs = await bcSelect(BC_API + '/backup-jobs?limit=500', 'job_uid',
+          ['name', 'job_uid'], '');
+        if (!systems.length) throw new Error('Kein Backup-System vorhanden');
+        bcForm('Snapshot dokumentieren', [
+          { id: 'system_uid', label: 'Backup-System', type: 'select', options: systems },
+          { id: 'job_uid', label: 'Job', type: 'select', options: [['', 'optional']].concat(jobs) },
+          { id: 'captured_at', label: 'Aufgenommen am' },
+          { id: 'integrity', label: 'Integrität', type: 'select', options: [
+            ['unbekannt', 'unbekannt'], ['ok', 'ok'], ['compromised', 'compromised']] },
+          bcReason()
+        ], async p => bcEntityApi(BC_API + '/snapshots', {
+          system_uid: p.system_uid, job_uid: p.job_uid, captured_at: p.captured_at,
+          integrity: p.integrity, reason: p.reason }));
+        return;
+      }
+      if (act === 'restore-point-create') {
+        const systems = await bcSelect(BC_API + '/backup-systems?limit=500', 'system_uid',
+          ['name', 'system_uid'], '');
+        const snapshots = await bcSelect(BC_API + '/snapshots?limit=500', 'snapshot_uid',
+          ['captured_at', 'snapshot_uid'], '');
+        if (!systems.length) throw new Error('Kein Backup-System vorhanden');
+        bcForm('Wiederherstellungspunkt dokumentieren', [
+          { id: 'system_uid', label: 'Backup-System', type: 'select', options: systems },
+          { id: 'snapshot_uid', label: 'Snapshot', type: 'select', options: [['', 'optional']].concat(snapshots) },
+          { id: 'label', label: 'Bezeichnung', required: true },
+          { id: 'captured_at', label: 'Aufgenommen am' },
+          { id: 'integrity', label: 'Integrität', type: 'select', options: [
+            ['unbekannt', 'unbekannt'], ['ok', 'ok'], ['compromised', 'compromised']] }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/restore-points', {
+          system_uid: p.system_uid, snapshot_uid: p.snapshot_uid, label: p.label,
+          captured_at: p.captured_at, integrity: p.integrity, reason: p.reason }));
+        return;
+      }
+      if (act === 'ransomware-case-create') {
+        const options = await bcSelect(BC_API + '/crises?limit=300', 'crisis_uid',
+          ['title', 'crisis_uid'], 'keine Krise');
+        bcForm('Ransomware-Recovery-Fall anlegen', [
+          { id: 'crisis_uid', label: 'Krise', type: 'select', options: options },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'encryption_activity', label: 'Verschlüsselungsaktivität', type: 'select', options: [
+            ['unbekannt', 'unbekannt'], ['confirmed', 'confirmed'], ['suspected', 'suspected']] },
+          { id: 'backup_impact', label: 'Backup-Betroffenheit', type: 'select', options: [
+            ['unbekannt', 'unbekannt'], ['none', 'none'], ['compromised', 'compromised']] },
+          { id: 'isolation_status', label: 'Isolierung', type: 'select', options: [
+            ['unbekannt', 'unbekannt'], ['prepared', 'prepared'], ['pending_approval', 'pending_approval']] },
+          { id: 'priority', label: 'Priorität', type: 'number', value: 1 },
+          { id: 'owner', label: 'Owner' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/ransomware-cases', {
+          crisis_uid: p.crisis_uid, title: p.title, encryption_activity: p.encryption_activity,
+          backup_impact: p.backup_impact, isolation_status: p.isolation_status,
+          priority: bcInt(p.priority, 1), owner: p.owner, reason: p.reason }));
+        return;
+      }
+      if (act === 'recovery-operation-create') {
+        const plans = await bcSelect(BC_API + '/plans?limit=300', 'plan_uid',
+          ['title', 'plan_uid'], 'kein Plan');
+        const crises = await bcSelect(BC_API + '/crises?limit=300', 'crisis_uid',
+          ['title', 'crisis_uid'], 'keine Krise');
+        bcForm('Recovery-Dry-Run vorbereiten', [
+          { id: 'plan_uid', label: 'DR-Plan', type: 'select', options: plans },
+          { id: 'crisis_uid', label: 'Krise', type: 'select', options: crises },
+          { id: 'kind', label: 'Aktion', type: 'select', options: BC_RESPONSE_KINDS.map(x => [x, x]) },
+          { id: 'scope', label: 'Ziel / Scope', required: true }, bcReason()
+        ], async p => bcApi(BC_API + '/recovery-operations', { method: 'POST', body: JSON.stringify({
+          plan_uid: p.plan_uid, crisis_uid: p.crisis_uid, kind: p.kind, scope: p.scope,
+          dry_run: true, reason: p.reason }) }), 'Keine produktive Wiederherstellung – nur Dry-Run mit Freigabe.');
+        return;
+      }
+      if (act === 'recovery-operation-approve') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const ops = bcItems(await bcApi(BC_API + '/recovery-operations?limit=500'))
+            .filter(o => o.status === 'pending_approval' || o.approval_status === 'pending');
+          if (!ops.length) throw new Error('Keine freigabepflichtige Recovery-Operation vorhanden');
+          fields.push({ id: 'uid', label: 'Operation', type: 'select',
+            options: bcOptions(ops, 'operation_uid', ['kind', 'scope'], '') });
+        }
+        bcForm('Freigabe dokumentieren', fields.concat([bcReason()]), async p =>
+          bcApi(BC_API + '/recovery-operations/' + encodeURIComponent(uid || p.uid) + '/approve', {
+            method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Vier-Augen-Prinzip: der Antragsteller kann nicht selbst freigeben.');
+        return;
+      }
+      if (act === 'crisis-create') {
+        bcForm('Krise eröffnen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'crisis_type', label: 'Art', type: 'select', options: [
+            ['cyber', 'cyber'], ['outage', 'outage'], ['supplier', 'supplier'],
+            ['physical', 'physical'], ['other', 'other']] },
+          { id: 'level', label: 'Krisenstufe (1–5)', type: 'number', value: 2 },
+          { id: 'lead', label: 'Krisenleitung' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/crises', {
+          title: p.title, description: p.description, crisis_type: p.crisis_type,
+          level: bcInt(p.level, 1), lead: p.lead, reason: p.reason }));
+        return;
+      }
+      if (act === 'crisis-activate' || act === 'crisis-escalate' || act === 'crisis-close') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await bcSelect(BC_API + '/crises?limit=300', 'crisis_uid',
+            ['title', 'crisis_uid'], '');
+          if (!options.length) throw new Error('Keine Krise vorhanden');
+          fields.push({ id: 'uid', label: 'Krise', type: 'select', options: options });
+        }
+        if (act === 'crisis-escalate') fields.push({ id: 'target_level', label: 'Zielstufe (1–5)',
+          type: 'number', value: 3 });
+        if (act === 'crisis-close') fields.push({ id: 'closure_report', label: 'Abschlussbericht',
+          type: 'textarea', required: true });
+        const suffix = act === 'crisis-activate' ? '/activate' :
+          act === 'crisis-escalate' ? '/escalate' : '/close';
+        const title = act === 'crisis-activate' ? 'Krisenstab aktivieren' :
+          act === 'crisis-escalate' ? 'Krise eskalieren' : 'Krise schließen';
+        bcForm(title, fields.concat([bcReason()]), async p => bcApi(BC_API + '/crises/' + encodeURIComponent(uid || p.uid) + suffix, {
+              method: 'POST', body: JSON.stringify({
+              reason: p.reason,
+              target_level: act === 'crisis-escalate' ? bcInt(p.target_level, 1) : undefined,
+              closure_report: act === 'crisis-close' ? p.closure_report : undefined }) }),
+        'Aktivierung und Eskalation werden dokumentiert und auditiert, nicht produktiv ausgeführt.');
+        return;
+      }
+      if (act === 'task-create') {
+        const options = await bcSelect(BC_API + '/crises?limit=300', 'crisis_uid',
+          ['title', 'crisis_uid'], 'keine Krise');
+        bcForm('Notfallaufgabe anlegen', [
+          { id: 'crisis_uid', label: 'Krise', type: 'select', options: options, value: id },
+          { id: 'title', label: 'Aufgabe', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'priority', label: 'Priorität', type: 'select', options: [
+            ['critical', 'critical'], ['high', 'high'], ['medium', 'medium'], ['low', 'low']],
+            value: 'medium' },
+          { id: 'owner', label: 'Owner' }, { id: 'due_at', label: 'Fällig (ISO)' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/tasks', {
+          crisis_uid: p.crisis_uid, title: p.title, description: p.description,
+          priority: p.priority, owner: p.owner, due_at: p.due_at, reason: p.reason }));
+        return;
+      }
+      if (act === 'task-status') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await bcSelect(BC_API + '/tasks?limit=500', 'task_uid',
+            ['title', 'task_uid'], '');
+          if (!options.length) throw new Error('Keine Notfallaufgabe vorhanden');
+          fields.push({ id: 'uid', label: 'Aufgabe', type: 'select', options: options });
+        }
+        fields.push({ id: 'status', label: 'Status', type: 'select',
+          options: BC_TASK_STATUSES.map(x => [x, x]) });
+        fields.push({ id: 'note', label: 'Notiz', type: 'textarea' });
+        bcForm('Aufgabenstatus ändern', fields.concat([bcReason()]), async p =>
+          bcApi(BC_API + '/tasks/' + encodeURIComponent(uid || p.uid) + '/status', {
+            method: 'POST', body: JSON.stringify({ status: p.status, note: p.note,
+              reason: p.reason }) }));
+        return;
+      }
+      if (act === 'communication-create') {
+        const crises = await bcSelect(BC_API + '/crises?limit=300', 'crisis_uid',
+          ['title', 'crisis_uid'], 'keine Krise');
+        const templates = await bcSelect(BC_API + '/entities/p25_templates?limit=100', 'template_id',
+          ['title', 'template_id'], 'keine Vorlage');
+        bcForm('Interne Krisenmeldung vorbereiten', [
+          { id: 'crisis_uid', label: 'Krise', type: 'select', options: crises },
+          { id: 'template_id', label: 'Vorlage', type: 'select', options: templates },
+          { id: 'subject', label: 'Betreff' }, { id: 'body', label: 'Text', type: 'textarea' },
+          { id: 'recipients', label: 'Empfänger (kommagetrennt)' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/communications', {
+          crisis_uid: p.crisis_uid, template_id: p.template_id, subject: p.subject, body: p.body,
+          recipients: bcList(p.recipients), reason: p.reason }),
+        'Keine externe Kommunikation: Nachrichten werden nur vorbereitet und nicht versendet.');
+        return;
+      }
+      if (act === 'communication-ack') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await bcSelect(BC_API + '/communications?limit=500', 'communication_uid',
+            ['subject', 'communication_uid'], '');
+          if (!options.length) throw new Error('Keine Krisenmeldung vorhanden');
+          fields.push({ id: 'uid', label: 'Meldung', type: 'select', options: options });
+        }
+        bcForm('Meldung quittieren', fields.concat([bcReason()]), async p =>
+          bcApi(BC_API + '/communications/' + encodeURIComponent(uid || p.uid) + '/acknowledge', {
+            method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+        return;
+      }
+      if (act === 'infrastructure-create') {
+        bcForm('Kritische Infrastruktur erfassen', [
+          { id: 'name', label: 'Name', required: true },
+          { id: 'asset_type', label: 'Typ', type: 'select', options: [
+            ['server', 'server'], ['application', 'application'], ['database', 'database'],
+            ['network', 'network'], ['storage', 'storage'], ['identity', 'identity'],
+            ['facility', 'facility'], ['cloud', 'cloud']] },
+          { id: 'criticality', label: 'Kritikalität', type: 'select',
+            options: BC_CRITICALITIES.map(x => [x, x]), value: 'medium' },
+          { id: 'location', label: 'Standort' }, { id: 'owner', label: 'Owner' },
+          { id: 'rto_minutes', label: 'RTO (Minuten)', type: 'number', value: 0 },
+          { id: 'rpo_minutes', label: 'RPO (Minuten)', type: 'number', value: 0 }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/infrastructure', {
+          name: p.name, asset_type: p.asset_type, criticality: p.criticality, location: p.location,
+          owner: p.owner, rto_minutes: bcInt(p.rto_minutes, 0), rpo_minutes: bcInt(p.rpo_minutes, 0),
+          reason: p.reason }));
+        return;
+      }
+      if (act === 'infra-dependency-create') {
+        const options = await bcSelect(BC_API + '/infrastructure?limit=500', 'asset_uid',
+          ['name', 'asset_uid'], '');
+        if (!options.length) throw new Error('Keine Infrastruktur vorhanden');
+        bcForm('Infrastruktur-Abhängigkeit erfassen', [
+          { id: 'asset_uid', label: 'System', type: 'select', options: options },
+          { id: 'depends_on', label: 'Abhängig von', required: true },
+          { id: 'dependency_type', label: 'Art', type: 'select', options: [
+            ['system', 'system'], ['application', 'application'], ['network', 'network'],
+            ['supplier', 'supplier'], ['identity', 'identity']] },
+          { id: 'criticality', label: 'Kritikalität', type: 'select',
+            options: BC_CRITICALITIES.map(x => [x, x]), value: 'medium' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/infra-dependencies', {
+          asset_uid: p.asset_uid, depends_on: p.depends_on,
+          dependency_type: p.dependency_type, criticality: p.criticality, reason: p.reason }));
+        return;
+      }
+      if (act === 'exercise-create') {
+        bcForm('Wiederherstellungsübung anlegen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'exercise_type', label: 'Art', type: 'select', options: [
+            ['tabletop', 'tabletop'], ['technical', 'technical'], ['full', 'full'],
+            ['communication', 'communication']] },
+          { id: 'scenario', label: 'Szenario', type: 'textarea' },
+          { id: 'planned_at', label: 'Geplant am' }, { id: 'owner', label: 'Owner' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/exercises', {
+          title: p.title, exercise_type: p.exercise_type, scenario: p.scenario,
+          planned_at: p.planned_at, owner: p.owner, reason: p.reason }));
+        return;
+      }
+      if (act === 'exercise-result-create') {
+        const options = await bcSelect(BC_API + '/exercises?limit=500', 'exercise_uid',
+          ['title', 'exercise_uid'], '');
+        if (!options.length) throw new Error('Keine Übung vorhanden');
+        bcForm('Übungsergebnis dokumentieren', [
+          { id: 'exercise_uid', label: 'Übung', type: 'select', options: options },
+          { id: 'expected', label: 'Erwartung', type: 'textarea' },
+          { id: 'actual', label: 'Tatsächliches Ergebnis', type: 'textarea' },
+          { id: 'rto_target', label: 'RTO Ziel', type: 'number', value: 0 },
+          { id: 'rto_actual', label: 'RTO Ist', type: 'number', value: -1 },
+          { id: 'rpo_target', label: 'RPO Ziel', type: 'number', value: 0 },
+          { id: 'rpo_actual', label: 'RPO Ist', type: 'number', value: -1 },
+          { id: 'issues', label: 'Abweichungen', type: 'textarea' },
+          { id: 'improvements', label: 'Verbesserungen', type: 'textarea' },
+          { id: 'rating', label: 'Bewertung', type: 'select', options: [
+            ['offen', 'offen'], ['ok', 'ok'], ['warning', 'warning'], ['violation', 'violation']] },
+          bcReason()
+        ], async p => bcEntityApi(BC_API + '/exercise-results', {
+          exercise_uid: p.exercise_uid, expected: p.expected, actual: p.actual,
+          rto_target: bcInt(p.rto_target, 0), rto_actual: bcInt(p.rto_actual, -1),
+          rpo_target: bcInt(p.rpo_target, 0), rpo_actual: bcInt(p.rpo_actual, -1),
+          issues: bcList(p.issues), improvements: bcList(p.improvements), rating: p.rating,
+          reason: p.reason }));
+        return;
+      }
+      if (act === 'restore-test-create') {
+        const systems = await bcSelect(BC_API + '/backup-systems?limit=500', 'system_uid',
+          ['name', 'system_uid'], '');
+        const points = await bcSelect(BC_API + '/restore-points?limit=500', 'point_uid',
+          ['label', 'point_uid'], '');
+        if (!systems.length) throw new Error('Kein Backup-System vorhanden');
+        bcForm('Restore-Test planen', [
+          { id: 'system_uid', label: 'Backup-System', type: 'select', options: systems },
+          { id: 'point_uid', label: 'Wiederherstellungspunkt', type: 'select',
+            options: [['', 'optional']].concat(points) },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'planned_at', label: 'Geplant am' },
+          { id: 'expected_rto', label: 'Erwartetes RTO (Minuten)', type: 'number', value: 240 }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/restore-tests', {
+          system_uid: p.system_uid, point_uid: p.point_uid, title: p.title,
+          planned_at: p.planned_at, expected_rto: bcInt(p.expected_rto, 0), reason: p.reason }),
+        'Keine produktive Wiederherstellung – der Test bleibt ein dokumentierter Dry-Run.');
+        return;
+      }
+      if (act === 'restore-test-approve' || act === 'restore-test-complete') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await bcSelect(BC_API + '/restore-tests?limit=500', 'test_uid',
+            ['title', 'test_uid'], '');
+          if (!options.length) throw new Error('Kein Restore-Test vorhanden');
+          fields.push({ id: 'uid', label: 'Restore-Test', type: 'select', options: options });
+        }
+        if (act === 'restore-test-complete') {
+          fields.push({ id: 'actual_rto', label: 'Gemessenes RTO (Minuten)', type: 'number', value: 0 });
+          fields.push({ id: 'result', label: 'Ergebnis', required: true });
+          fields.push({ id: 'issues', label: 'Abweichungen', type: 'textarea' });
+        }
+        const suffix = act === 'restore-test-approve' ? '/approve' : '/complete';
+        bcForm(act === 'restore-test-approve' ? 'Restore-Test freigeben' : 'Restore-Test abschließen',
+          fields.concat([bcReason()]), async p => bcApi(BC_API + '/restore-tests/' + encodeURIComponent(uid || p.uid) + suffix, {
+                method: 'POST', body: JSON.stringify({
+                actual_rto: act === 'restore-test-complete' ? bcInt(p.actual_rto, 0) : undefined,
+                result: act === 'restore-test-complete' ? p.result : undefined,
+                issues: act === 'restore-test-complete' ? bcList(p.issues) : undefined,
+                reason: p.reason }) }),
+        'Freigabe und Abschluss dokumentieren einen Test; es findet keine produktive Wiederherstellung statt.');
+        return;
+      }
+      if (act === 'supplier-create') {
+        bcForm('Lieferantenkontinuität erfassen', [
+          { id: 'name', label: 'Lieferant', required: true },
+          { id: 'criticality', label: 'Kritikalität', type: 'select',
+            options: BC_CRITICALITIES.map(x => [x, x]), value: 'medium' },
+          { id: 'services', label: 'Leistungen (kommagetrennt)' },
+          { id: 'processes', label: 'Prozesse (kommagetrennt)' },
+          { id: 'sla', label: 'SLA' },
+          { id: 'emergency_contact', label: 'Notfallkontakt (Referenz)' },
+          { id: 'recovery_commitment', label: 'Wiederherstellungszusage' },
+          { id: 'redundancy', label: 'Redundanz' },
+          { id: 'single_point_of_failure', label: 'Single Point of Failure', type: 'select', options: [
+            ['0', 'nein'], ['1', 'ja']] },
+          { id: 'owner', label: 'Owner' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/suppliers', {
+          name: p.name, criticality: p.criticality, services: bcList(p.services),
+          processes: bcList(p.processes), sla: p.sla, emergency_contact: p.emergency_contact,
+          recovery_commitment: p.recovery_commitment, redundancy: p.redundancy,
+          single_point_of_failure: bcInt(p.single_point_of_failure, 0), owner: p.owner,
+          reason: p.reason }));
+        return;
+      }
+      if (act === 'timeline-create') {
+        const options = await bcSelect(BC_API + '/crises?limit=300', 'crisis_uid',
+          ['title', 'crisis_uid'], 'keine Krise');
+        bcForm('Timeline-Ereignis erfassen', [
+          { id: 'crisis_uid', label: 'Krise', type: 'select', options: options },
+          { id: 'event_type', label: 'Art', required: true },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'detail', label: 'Details (JSON)', type: 'json', value: '{}', rows: 3 },
+          { id: 'object_uid', label: 'Objekt-UID' }, bcReason()
+        ], async p => {
+          let detail;
+          try { detail = JSON.parse(p.detail || '{}'); }
+          catch (e) { detail = { text: p.detail }; }
+          return bcEntityApi(BC_API + '/timeline', {
+            crisis_uid: p.crisis_uid, event_type: p.event_type, title: p.title,
+            detail: detail, object_uid: p.object_uid, reason: p.reason });
+        });
+        return;
+      }
+      if (act === 'evidence-create') {
+        const options = await bcSelect(BC_API + '/crises?limit=300', 'crisis_uid',
+          ['title', 'crisis_uid'], 'keine Krise');
+        bcForm('Beweis dokumentieren', [
+          { id: 'crisis_uid', label: 'Krise', type: 'select', options: options },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'source_type', label: 'Quellart', required: true },
+          { id: 'source_ref', label: 'Quellreferenz', required: true },
+          { id: 'p17_case_uid', label: 'P17-Fall (optional)' }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/evidence', {
+          crisis_uid: p.crisis_uid, title: p.title, source_type: p.source_type,
+          source_ref: p.source_ref, p17_case_uid: p.p17_case_uid, reason: p.reason }),
+        'Beweise werden als lokale Metadaten mit SHA-256 dokumentiert; keine Dateiinhalte und kein Fetch.');
+        return;
+      }
+      if (act === 'decision-create') {
+        const options = await bcSelect(BC_API + '/crises?limit=300', 'crisis_uid',
+          ['title', 'crisis_uid'], 'keine Krise');
+        bcForm('Entscheidung dokumentieren', [
+          { id: 'crisis_uid', label: 'Krise', type: 'select', options: options },
+          { id: 'decision', label: 'Entscheidung', type: 'textarea', required: true },
+          { id: 'rationale', label: 'Begründung der Entscheidung', type: 'textarea' },
+          { id: 'owner', label: 'Verantwortlich' },
+          { id: 'affected_systems', label: 'Betroffene Systeme (kommagetrennt)' },
+          { id: 'impact', label: 'Auswirkung' },
+          { id: 'approval_status', label: 'Freigabe', type: 'select', options: [
+            ['pending', 'pending'], ['approved_manual', 'approved_manual']] }, bcReason()
+        ], async p => bcEntityApi(BC_API + '/decisions', {
+          crisis_uid: p.crisis_uid, decision: p.decision, rationale: p.rationale, owner: p.owner,
+          affected_systems: bcList(p.affected_systems), impact: p.impact,
+          approval_status: p.approval_status, reason: p.reason }));
+        return;
+      }
+      if (act === 'ai-analyze') {
+        const options = await bcSelect(BC_API + '/crises?limit=300', 'crisis_uid',
+          ['title', 'crisis_uid'], '');
+        if (!options.length) throw new Error('Keine Krise für eine lokale Analyse vorhanden');
+        bcForm('Lokale Krisenanalyse anfragen', [
+          { id: 'crisis_uid', label: 'Krise', type: 'select', options: options },
+          { id: 'question', label: 'Frage', type: 'textarea', required: true,
+            value: 'Welche offenen Aufgaben und Risiken sind priorisiert?' }, bcReason()
+        ], async p => bcApi(BC_API + '/ai-analyses', { method: 'POST', body: JSON.stringify({
+          crisis_uid: p.crisis_uid, question: p.question, reason: p.reason }) }),
+        'Lokale KI: keine externen Provider, keine automatische Freigabe und keine produktive Wiederherstellung.');
+        return;
+      }
+      if (act === 'report-generate') {
+        bcForm('BC-Bericht erstellen', [
+          { id: 'report_type', label: 'Typ', type: 'select',
+            options: BC_REPORT_TYPES.map(x => [x, x]) },
+          { id: 'format', label: 'Format', type: 'select', options: [
+            ['json', 'JSON'], ['csv', 'CSV'], ['pdf', 'PDF']] },
+          { id: 'period_from', label: 'Zeitraum von' }, { id: 'period_to', label: 'Zeitraum bis' },
+          bcReason()
+        ], async p => {
+          await bcDownload(BC_API + '/reports/generate', {
+            report_type: p.report_type, format: p.format, period_from: p.period_from,
+            period_to: p.period_to, reason: p.reason
+          }, 'PHASE25-' + p.report_type + '.' + p.format);
+        }, 'Berichte enthalten nur lokale, maskierte Werte.');
+        return;
+      }
+      if (act === 'settings-save') {
+        const updates = {};
+        $$('[data-bc-setting]').forEach(input => {
+          if (!input.disabled) updates[input.dataset.bcSetting] = bcInt(input.value, 0);
+        });
+        if (!Object.keys(updates).length) throw new Error('Keine änderbaren Einstellungen vorhanden');
+        bcForm('Einstellungen speichern', [bcReason()], async p =>
+          bcApi(BC_API + '/settings', { method: 'POST', body: JSON.stringify({
+            updates: updates, reason: p.reason }) }),
+        'Gesperrte Flags für Fetch, Produktiv-Restore, Backup-Mutation, externe Kommunikation und externe KI bleiben deaktiviert.');
+        return;
+      }
+      if (act === 'source-import') {
+        bcForm('Lokales Inventar importieren', [
+          { id: 'source', label: 'Quelle', value: 'manual' },
+          { id: 'source_ref', label: 'Quellreferenz', value: '/local/bc-inventory.json' },
+          { id: 'document', label: 'JSON-Dokument', type: 'json', rows: 7,
+            value: '{"processes":[{"name":"Beispielprozess","criticality":"high"}],"backup_systems":[]}' },
+          bcReason()
+        ], async p => {
+          let document;
+          try { document = JSON.parse(p.document); }
+          catch (e) { throw new Error('Ungültiges JSON-Dokument'); }
+          return bcApi(BC_API + '/sources/import', { method: 'POST', body: JSON.stringify({
+            source: p.source, source_ref: p.source_ref, document: document, reason: p.reason }) });
+        }, 'Nur lokale, nicht vertrauenswürdige Metadaten; kein Fetch und kein aktives Scannen.');
+        return;
+      }
+      if (act === 'connector-create') {
+        bcForm('Connector vorbereiten', [
+          { id: 'kind', label: 'Art', type: 'select', options: [
+            ['backup', 'backup'], ['email', 'email'], ['sms', 'sms'], ['teams', 'teams'],
+            ['slack', 'slack'], ['webhook', 'webhook']] },
+          { id: 'provider', label: 'Provider', value: 'unbekannt' },
+          { id: 'account_ref', label: 'Verantwortliche Referenz', required: true },
+          { id: 'auth_mode', label: 'Auth-Modus', value: 'unbekannt' },
+          { id: 'credential_ref', label: 'Credential-Referenz (wird maskiert)' },
+          { id: 'endpoint_hint', label: 'Endpoint-Hinweis (wird maskiert)' }, bcReason()
+        ], async p => bcApi(BC_API + '/connectors', { method: 'POST', body: JSON.stringify({
+          kind: p.kind, provider: p.provider, account_ref: p.account_ref, auth_mode: p.auth_mode,
+          credential_ref: p.credential_ref, endpoint_hint: p.endpoint_hint, reason: p.reason }) }),
+        'Connectoren bleiben prepared_unverified; kein Verbindungsversuch und keine externe Kommunikation.');
+        return;
+      }
+      if (act === 'connector-test' || act === 'connector-retry') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await bcSelect(BC_API + '/connectors?limit=300', 'connector_uid',
+            ['kind', 'provider'], '');
+          if (!options.length) throw new Error('Kein Connector vorhanden');
+          fields.push({ id: 'uid', label: 'Connector', type: 'select', options: options });
+        }
+        const suffix = act === 'connector-test' ? '/test' : '/retry';
+        bcForm(act === 'connector-test' ? 'Connectortest dokumentieren' : 'Connector-Status zurücksetzen',
+          fields.concat([bcReason()]), async p => bcApi(
+            BC_API + '/connectors/' + encodeURIComponent(uid || p.uid) + suffix, {
+              method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Es wird kein Verbindungsversuch unternommen; nur der Vorbereitungsstatus wird dokumentiert.');
+        return;
+      }
+    } catch (e) {
+      if (!e.bcReported) toast(e.message || 'BC-Aktion fehlgeschlagen', 'err');
+    }
+  }
+
+  document.addEventListener('click', async e => {
+    const target = e.target.closest('[data-bc]');
+    if (!target) return;
+    e.preventDefault();
+    await handleBcClick(target);
+  });
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'bc-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#bc-form [data-bc-field]').forEach(field => {
+      payload[field.dataset.bcField] = field.value.trim();
+    });
+    const fn = S.bcSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.bcSubmit = null;
+      toast('BC-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { if (!err.bcReported) toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
   });
 
   document.addEventListener('keydown', e => {

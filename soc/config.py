@@ -200,6 +200,26 @@ DATA_RESPONSE_PRODUCTION_ENABLED = False
 DATA_AI_EXTERNAL_ENABLED = False
 DATA_CONNECTOR_KINDS = ("endpoint", "filesystem", "email", "cloud_storage", "database", "web", "network")
 
+# Phase 25: Business Continuity / Disaster Recovery / Krisenmanagement.
+# Alle Eingaben sind lokale, nicht vertrauenswürdige Dokumente. Es gibt keinen
+# Fetch, keine produktive Wiederherstellung, keine Backup-Mutation, keine externe
+# Kommunikation und keine externe KI.
+BC_MAX_DOC_BYTES = int(os.getenv("SOC_BC_MAX_DOC_BYTES", "524288"))
+BC_MAX_PROCESSES = int(os.getenv("SOC_BC_MAX_PROCESSES", "500"))
+BC_MAX_DEPENDENCIES = int(os.getenv("SOC_BC_MAX_DEPENDENCIES", "2000"))
+BC_MAX_TASKS = int(os.getenv("SOC_BC_MAX_TASKS", "2000"))
+BC_MAX_REPORT_ROWS = int(os.getenv("SOC_BC_REPORT_MAX_ROWS", "5000"))
+BC_MAX_INLINE_CHARS = int(os.getenv("SOC_BC_INLINE_CHARS", "512"))
+BC_RTO_WARN_RATIO = float(os.getenv("SOC_BC_RTO_WARN_RATIO", "0.8"))
+BC_REQUIRED_APPROVALS = 2
+BC_DISCOVERY_FETCH_ENABLED = False
+BC_RESTORE_PRODUCTION_ENABLED = False
+BC_BACKUP_MUTATION_ENABLED = False
+BC_COMMUNICATION_EXTERNAL_ENABLED = False
+BC_AI_EXTERNAL_ENABLED = False
+BC_CONNECTOR_KINDS = ("backup", "email", "sms", "teams", "slack", "webhook",
+                      "cloud", "identity", "network")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

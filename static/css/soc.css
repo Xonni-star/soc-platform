@@ -459,3 +459,11 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .pill.critical,.pill.high{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
 [data-data-setting]{max-width:210px}
 [data-data-setting]:disabled{opacity:.65;cursor:not-allowed}
+
+/* P25 – Business Continuity, Disaster Recovery & Crisis Management */
+.pill.bc-critical,.pill.bc-high,.pill.compromised,.pill.violation,.pill.failed{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+.pill.bc-medium,.pill.bc-low{color:#5fe0a8;border-color:rgba(95,224,168,.35)}
+.bc-progress{height:4px;margin-top:4px;background:#1c2833;border-radius:3px;overflow:hidden;max-width:130px}
+.bc-progress>span{display:block;height:100%;background:var(--cyan)}
+[data-bc-setting]{max-width:210px}
+[data-bc-setting]:disabled{opacity:.65;cursor:not-allowed}

@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 
 
 SCHEMA = r"""
@@ -4179,6 +4179,402 @@ CREATE INDEX IF NOT EXISTS idx_p24_reports_type ON p24_reports(report_type, id D
 """
 
 
+SCHEMA25 = r"""
+CREATE TABLE IF NOT EXISTS p25_sources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_uid TEXT NOT NULL UNIQUE, source TEXT NOT NULL DEFAULT '',
+  source_ref TEXT NOT NULL DEFAULT '', document_hash TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '{}', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_settings (
+  key TEXT NOT NULL UNIQUE, value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL, updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS p25_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, event_uid TEXT NOT NULL UNIQUE,
+  actor TEXT NOT NULL DEFAULT 'system', actor_id INTEGER,
+  action TEXT NOT NULL DEFAULT '', object_uid TEXT NOT NULL DEFAULT '',
+  old_values TEXT NOT NULL DEFAULT '{}', new_values TEXT NOT NULL DEFAULT '{}',
+  detail TEXT NOT NULL DEFAULT '{}', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_audit_action ON p25_audit_events(action, id DESC);
+CREATE TABLE IF NOT EXISTS p25_connectors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, connector_uid TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL DEFAULT '', provider TEXT NOT NULL DEFAULT '',
+  account_ref TEXT NOT NULL DEFAULT '', auth_mode TEXT NOT NULL DEFAULT '',
+  credential_ref TEXT NOT NULL DEFAULT '', credential_fingerprint TEXT NOT NULL DEFAULT '',
+  endpoint TEXT NOT NULL DEFAULT '[REDACTED]', status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  enabled INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0,
+  health TEXT NOT NULL DEFAULT 'nicht abgefragt', quota_status TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  rate_limit_status TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  permission_status TEXT NOT NULL DEFAULT 'unbekannt', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_connector_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, test_uid TEXT NOT NULL UNIQUE,
+  connector_uid TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT 'prepared_unverified',
+  detail TEXT NOT NULL DEFAULT '{}', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p25_business_processes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, process_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '',
+  department TEXT NOT NULL DEFAULT '', criticality TEXT NOT NULL DEFAULT 'medium',
+  priority INTEGER NOT NULL DEFAULT 3, purpose TEXT NOT NULL DEFAULT 'unbekannt',
+  status TEXT NOT NULL DEFAULT 'active', tags TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_processes_criticality ON p25_business_processes(criticality, id DESC);
+CREATE TABLE IF NOT EXISTS p25_impact_assessments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, assessment_uid TEXT NOT NULL UNIQUE,
+  process_uid TEXT NOT NULL DEFAULT '', financial_impact INTEGER NOT NULL DEFAULT 0,
+  operational_impact INTEGER NOT NULL DEFAULT 0, legal_impact INTEGER NOT NULL DEFAULT 0,
+  reputational_impact INTEGER NOT NULL DEFAULT 0, impact_score INTEGER NOT NULL DEFAULT 0,
+  dependencies TEXT NOT NULL DEFAULT '[]', notes TEXT NOT NULL DEFAULT '',
+  assessed_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_dependencies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, dependency_uid TEXT NOT NULL UNIQUE,
+  process_uid TEXT NOT NULL DEFAULT '', dependency_type TEXT NOT NULL DEFAULT 'system',
+  name TEXT NOT NULL DEFAULT '', ref_uid TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'medium', status TEXT NOT NULL DEFAULT 'active',
+  owner TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_dependencies_process ON p25_dependencies(process_uid);
+CREATE TABLE IF NOT EXISTS p25_recovery_objectives (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, objective_uid TEXT NOT NULL UNIQUE,
+  scope_type TEXT NOT NULL DEFAULT 'process', scope_uid TEXT NOT NULL DEFAULT '',
+  rto_minutes INTEGER NOT NULL DEFAULT 0, rpo_minutes INTEGER NOT NULL DEFAULT 0,
+  actual_rto_minutes INTEGER NOT NULL DEFAULT -1, actual_rpo_minutes INTEGER NOT NULL DEFAULT -1,
+  violation INTEGER NOT NULL DEFAULT 0, last_measured_at TEXT, status TEXT NOT NULL DEFAULT 'ok',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_objectives_scope ON p25_recovery_objectives(scope_type, scope_uid);
+CREATE TABLE IF NOT EXISTS p25_recovery_metrics (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, metric_uid TEXT NOT NULL UNIQUE,
+  objective_uid TEXT NOT NULL DEFAULT '', rto_target INTEGER NOT NULL DEFAULT 0,
+  rto_actual INTEGER NOT NULL DEFAULT 0, rpo_target INTEGER NOT NULL DEFAULT 0,
+  rpo_actual INTEGER NOT NULL DEFAULT 0, delta_rto INTEGER NOT NULL DEFAULT 0,
+  delta_rpo INTEGER NOT NULL DEFAULT 0, result TEXT NOT NULL DEFAULT 'ok',
+  measured_at TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'lokal', reason TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS p25_contacts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, contact_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT '',
+  email_ref TEXT NOT NULL DEFAULT '[REDACTED]', phone_ref TEXT NOT NULL DEFAULT '[REDACTED]',
+  availability TEXT NOT NULL DEFAULT 'unbekannt', owner TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p25_dr_plans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, plan_uid TEXT NOT NULL UNIQUE,
+  plan_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  scope TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '', priority INTEGER NOT NULL DEFAULT 3,
+  rto_minutes INTEGER NOT NULL DEFAULT 0, rpo_minutes INTEGER NOT NULL DEFAULT 0,
+  resources TEXT NOT NULL DEFAULT '[]', contacts TEXT NOT NULL DEFAULT '[]',
+  escalation TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'draft',
+  approval_status TEXT NOT NULL DEFAULT 'pending', last_reviewed_at TEXT,
+  next_review_at TEXT, version INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_plans_status ON p25_dr_plans(status, id DESC);
+CREATE TABLE IF NOT EXISTS p25_plan_versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, version_uid TEXT NOT NULL UNIQUE,
+  plan_uid TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
+  snapshot TEXT NOT NULL DEFAULT '{}', changed_by TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_recovery_steps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, step_uid TEXT NOT NULL UNIQUE,
+  plan_uid TEXT NOT NULL DEFAULT '', sequence INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  phase TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
+  due_at TEXT, completed_at TEXT, evidence_ref TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_steps_plan ON p25_recovery_steps(plan_uid, sequence);
+CREATE TABLE IF NOT EXISTS p25_backup_systems (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, system_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '', provider TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '',
+  encryption TEXT NOT NULL DEFAULT 'unbekannt', immutable INTEGER NOT NULL DEFAULT 0,
+  offline INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'unbekannt',
+  integrity TEXT NOT NULL DEFAULT 'unbekannt', last_success_at TEXT, last_failure_at TEXT,
+  failures INTEGER NOT NULL DEFAULT 0, retention_days INTEGER NOT NULL DEFAULT 0,
+  owner TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_backup_jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, job_uid TEXT NOT NULL UNIQUE,
+  system_uid TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', schedule TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'unbekannt', last_run_at TEXT, last_success_at TEXT,
+  last_failure_at TEXT, failures INTEGER NOT NULL DEFAULT 0, size_bytes INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_backup_jobs_system ON p25_backup_jobs(system_uid);
+CREATE TABLE IF NOT EXISTS p25_backup_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, snapshot_uid TEXT NOT NULL UNIQUE,
+  system_uid TEXT NOT NULL DEFAULT '', job_uid TEXT NOT NULL DEFAULT '', captured_at TEXT,
+  size_bytes INTEGER NOT NULL DEFAULT 0, integrity TEXT NOT NULL DEFAULT 'unbekannt',
+  encryption TEXT NOT NULL DEFAULT 'unbekannt', immutable INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'unbekannt', hash TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_restore_points (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, point_uid TEXT NOT NULL UNIQUE,
+  system_uid TEXT NOT NULL DEFAULT '', snapshot_uid TEXT NOT NULL DEFAULT '',
+  label TEXT NOT NULL DEFAULT '', captured_at TEXT, integrity TEXT NOT NULL DEFAULT 'unbekannt',
+  status TEXT NOT NULL DEFAULT 'unbekannt', verified_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_restore_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, test_uid TEXT NOT NULL UNIQUE,
+  system_uid TEXT NOT NULL DEFAULT '', point_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  planned_at TEXT, performed_at TEXT, status TEXT NOT NULL DEFAULT 'planned',
+  expected_rto INTEGER NOT NULL DEFAULT 0, actual_rto INTEGER NOT NULL DEFAULT -1,
+  result TEXT NOT NULL DEFAULT '', issues TEXT NOT NULL DEFAULT '',
+  approval_status TEXT NOT NULL DEFAULT 'pending', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_ransomware_cases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, case_uid TEXT NOT NULL UNIQUE,
+  crisis_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
+  encryption_activity TEXT NOT NULL DEFAULT 'unbekannt', affected_systems TEXT NOT NULL DEFAULT '[]',
+  affected_processes TEXT NOT NULL DEFAULT '[]', affected_data TEXT NOT NULL DEFAULT '[]',
+  backup_impact TEXT NOT NULL DEFAULT 'unbekannt', isolation_status TEXT NOT NULL DEFAULT 'unbekannt',
+  priority INTEGER NOT NULL DEFAULT 1, owner TEXT NOT NULL DEFAULT '',
+  approval_status TEXT NOT NULL DEFAULT 'pending', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_ransomware_steps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, step_uid TEXT NOT NULL UNIQUE,
+  case_uid TEXT NOT NULL DEFAULT '', sequence INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open', owner TEXT NOT NULL DEFAULT '',
+  completed_at TEXT, evidence_ref TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_recovery_operations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, operation_uid TEXT NOT NULL UNIQUE,
+  plan_uid TEXT NOT NULL DEFAULT '', crisis_uid TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'restore', scope TEXT NOT NULL DEFAULT '',
+  dry_run INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'pending_approval',
+  approval_status TEXT NOT NULL DEFAULT 'pending', started_at TEXT, completed_at TEXT,
+  result TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_operations_status ON p25_recovery_operations(status, id DESC);
+
+CREATE TABLE IF NOT EXISTS p25_crises (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, crisis_uid TEXT NOT NULL UNIQUE,
+  crisis_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  crisis_type TEXT NOT NULL DEFAULT 'cyber', status TEXT NOT NULL DEFAULT 'open',
+  level INTEGER NOT NULL DEFAULT 1, start_at TEXT, locations TEXT NOT NULL DEFAULT '[]',
+  business_units TEXT NOT NULL DEFAULT '[]', systems TEXT NOT NULL DEFAULT '[]',
+  lead TEXT NOT NULL DEFAULT '', teams TEXT NOT NULL DEFAULT '[]', summary TEXT NOT NULL DEFAULT '',
+  closure_report TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, closed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_p25_crises_status ON p25_crises(status, level, id DESC);
+CREATE TABLE IF NOT EXISTS p25_crisis_levels (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, level_uid TEXT NOT NULL UNIQUE,
+  level INTEGER NOT NULL UNIQUE, label TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  escalation_minutes INTEGER NOT NULL DEFAULT 0, default_roles TEXT NOT NULL DEFAULT '[]', active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS p25_escalation_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, rule_uid TEXT NOT NULL UNIQUE,
+  level INTEGER NOT NULL DEFAULT 1, trigger TEXT NOT NULL DEFAULT '', target_level INTEGER NOT NULL DEFAULT 2,
+  roles TEXT NOT NULL DEFAULT '[]', delay_minutes INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1, created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_crisis_teams (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, team_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '', crisis_uid TEXT NOT NULL DEFAULT '', lead TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'prepared', contact_ref TEXT NOT NULL DEFAULT '[REDACTED]',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_team_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, member_uid TEXT NOT NULL UNIQUE,
+  team_uid TEXT NOT NULL DEFAULT '', user_ref TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT '', deputy_for TEXT NOT NULL DEFAULT '', availability TEXT NOT NULL DEFAULT 'unbekannt',
+  reachability TEXT NOT NULL DEFAULT '[REDACTED]', responsibility TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_team_members_team ON p25_team_members(team_uid);
+CREATE TABLE IF NOT EXISTS p25_tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, task_uid TEXT NOT NULL UNIQUE,
+  crisis_uid TEXT NOT NULL DEFAULT '', team_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
+  priority TEXT NOT NULL DEFAULT 'medium', owner TEXT NOT NULL DEFAULT '', due_at TEXT,
+  dependencies TEXT NOT NULL DEFAULT '[]', checklist TEXT NOT NULL DEFAULT '[]',
+  escalation_status TEXT NOT NULL DEFAULT 'none', completed_at TEXT,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_tasks_status ON p25_tasks(status, priority, id DESC);
+CREATE INDEX IF NOT EXISTS idx_p25_tasks_crisis ON p25_tasks(crisis_uid);
+CREATE TABLE IF NOT EXISTS p25_task_dependencies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  task_uid TEXT NOT NULL DEFAULT '', depends_on TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'blocks', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_task_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, history_uid TEXT NOT NULL UNIQUE,
+  task_uid TEXT NOT NULL DEFAULT '', old_status TEXT NOT NULL DEFAULT '', new_status TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system', reason TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_communications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, communication_uid TEXT NOT NULL UNIQUE,
+  crisis_uid TEXT NOT NULL DEFAULT '', template_id TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL DEFAULT 'internal', subject TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT 'internal',
+  recipients TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'draft',
+  delivery_status TEXT NOT NULL DEFAULT 'nicht versendet', acknowledgement TEXT NOT NULL DEFAULT 'nicht bestätigt',
+  external INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_comms_crisis ON p25_communications(crisis_uid, id DESC);
+CREATE TABLE IF NOT EXISTS p25_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, notification_uid TEXT NOT NULL UNIQUE,
+  communication_uid TEXT NOT NULL DEFAULT '', recipient TEXT NOT NULL DEFAULT '[REDACTED]',
+  channel TEXT NOT NULL DEFAULT 'internal', status TEXT NOT NULL DEFAULT 'prepared',
+  sent_at TEXT, acknowledged_at TEXT, reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, template_uid TEXT NOT NULL UNIQUE,
+  template_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL DEFAULT '', channel TEXT NOT NULL DEFAULT 'internal',
+  subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT 'internal',
+  external_allowed INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_distribution_groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, group_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '', members TEXT NOT NULL DEFAULT '[]', channel TEXT NOT NULL DEFAULT 'internal',
+  owner TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p25_infrastructure (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, asset_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '', asset_type TEXT NOT NULL DEFAULT 'server',
+  criticality TEXT NOT NULL DEFAULT 'medium', location TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active', recovery_status TEXT NOT NULL DEFAULT 'unknown',
+  rto_minutes INTEGER NOT NULL DEFAULT 0, rpo_minutes INTEGER NOT NULL DEFAULT 0,
+  last_test_at TEXT, risks TEXT NOT NULL DEFAULT '[]', source_system TEXT NOT NULL DEFAULT 'lokal',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_infra_criticality ON p25_infrastructure(criticality, id DESC);
+CREATE TABLE IF NOT EXISTS p25_infra_dependencies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  asset_uid TEXT NOT NULL DEFAULT '', depends_on TEXT NOT NULL DEFAULT '',
+  dependency_type TEXT NOT NULL DEFAULT 'system', criticality TEXT NOT NULL DEFAULT 'medium',
+  status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_exercises (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, exercise_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', exercise_type TEXT NOT NULL DEFAULT 'tabletop',
+  scenario TEXT NOT NULL DEFAULT '', planned_at TEXT, performed_at TEXT, owner TEXT NOT NULL DEFAULT '',
+  participants TEXT NOT NULL DEFAULT '[]', objectives TEXT NOT NULL DEFAULT '[]',
+  steps TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'planned', result TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_exercise_results (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, result_uid TEXT NOT NULL UNIQUE,
+  exercise_uid TEXT NOT NULL DEFAULT '', expected TEXT NOT NULL DEFAULT '', actual TEXT NOT NULL DEFAULT '',
+  rto_target INTEGER NOT NULL DEFAULT 0, rto_actual INTEGER NOT NULL DEFAULT -1,
+  rpo_target INTEGER NOT NULL DEFAULT 0, rpo_actual INTEGER NOT NULL DEFAULT -1,
+  issues TEXT NOT NULL DEFAULT '[]', improvements TEXT NOT NULL DEFAULT '[]',
+  rating TEXT NOT NULL DEFAULT 'offen', created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_suppliers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, supplier_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '', criticality TEXT NOT NULL DEFAULT 'medium',
+  services TEXT NOT NULL DEFAULT '[]', processes TEXT NOT NULL DEFAULT '[]',
+  sla TEXT NOT NULL DEFAULT 'unbekannt', emergency_contact TEXT NOT NULL DEFAULT '[REDACTED]',
+  outage_history TEXT NOT NULL DEFAULT '[]', recovery_commitment TEXT NOT NULL DEFAULT 'unbekannt',
+  redundancy TEXT NOT NULL DEFAULT 'unbekannt', single_point_of_failure INTEGER NOT NULL DEFAULT 0,
+  risk_score INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', owner TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_suppliers_criticality ON p25_suppliers(criticality, id DESC);
+
+CREATE TABLE IF NOT EXISTS p25_timeline_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, event_uid TEXT NOT NULL UNIQUE,
+  crisis_uid TEXT NOT NULL DEFAULT '', event_type TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '{}', actor TEXT NOT NULL DEFAULT 'system',
+  object_uid TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_timeline_crisis ON p25_timeline_events(crisis_uid, id);
+CREATE TABLE IF NOT EXISTS p25_decisions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, decision_uid TEXT NOT NULL UNIQUE,
+  crisis_uid TEXT NOT NULL DEFAULT '', decision TEXT NOT NULL DEFAULT '', rationale TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '', affected_systems TEXT NOT NULL DEFAULT '[]', impact TEXT NOT NULL DEFAULT '',
+  approval_status TEXT NOT NULL DEFAULT 'pending', documents TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_decisions_crisis ON p25_decisions(crisis_uid, id DESC);
+CREATE TABLE IF NOT EXISTS p25_evidence (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, evidence_uid TEXT NOT NULL UNIQUE,
+  crisis_uid TEXT NOT NULL DEFAULT '', source_type TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '',
+  artifact_type TEXT NOT NULL DEFAULT 'record_snapshot', hash_sha256 TEXT NOT NULL DEFAULT '',
+  integrity TEXT NOT NULL DEFAULT 'verified_local', p17_case_uid TEXT NOT NULL DEFAULT '',
+  p17_evidence_uid TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, approval_uid TEXT NOT NULL UNIQUE,
+  action_uid TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL DEFAULT '', actor_id INTEGER,
+  decision TEXT NOT NULL DEFAULT 'approved', reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+  UNIQUE(action_uid, actor)
+);
+CREATE TABLE IF NOT EXISTS p25_ai_analyses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, analysis_uid TEXT NOT NULL UNIQUE,
+  crisis_uid TEXT NOT NULL DEFAULT '', question TEXT NOT NULL DEFAULT '', answer TEXT NOT NULL DEFAULT '',
+  citations TEXT NOT NULL DEFAULT '[]', uncertainties TEXT NOT NULL DEFAULT '[]',
+  mode TEXT NOT NULL DEFAULT 'local_deterministic', provider_status TEXT NOT NULL DEFAULT 'no_external_provider',
+  injection_flags TEXT NOT NULL DEFAULT '[]', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, report_uid TEXT NOT NULL UNIQUE,
+  report_type TEXT NOT NULL DEFAULT '', format TEXT NOT NULL DEFAULT '', period_from TEXT NOT NULL DEFAULT '',
+  period_to TEXT NOT NULL DEFAULT '', method TEXT NOT NULL DEFAULT '', sources TEXT NOT NULL DEFAULT '[]',
+  data_stand TEXT NOT NULL DEFAULT '', rows INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p25_reports_type ON p25_reports(report_type, id DESC);
+CREATE TABLE IF NOT EXISTS p25_event_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  source_type TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '',
+  event_uid TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_incident_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  source_type TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '',
+  incident_uid TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_risk_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  source_type TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '',
+  assessment_uid TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_asset_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  source_type TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '',
+  asset_uid TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_cloud_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  source_type TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '',
+  resource_uid TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p25_data_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  source_type TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '',
+  asset_uid TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -4197,6 +4593,7 @@ def init_db():
         con.executescript(SCHEMA22)
         con.executescript(SCHEMA23)
         con.executescript(SCHEMA24)
+        con.executescript(SCHEMA25)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -4320,6 +4717,57 @@ def init_db():
         _seed_web(con)
         _seed_cloud(con)
         _seed_data_security(con)
+        _seed_business_continuity(con)
+
+
+def _seed_business_continuity(con):
+    """P25-Defaults: lokale Krisenlogik, keine externen Provider, keine Produktiv-Restore."""
+    from . import config, business_continuity
+    ts = now()
+    settings = (
+        ("bc.spec.max_bytes", str(config.BC_MAX_DOC_BYTES)),
+        ("bc.processes.max", str(config.BC_MAX_PROCESSES)),
+        ("bc.dependencies.max", str(config.BC_MAX_DEPENDENCIES)),
+        ("bc.tasks.max", str(config.BC_MAX_TASKS)),
+        ("bc.report.max_rows", str(config.BC_MAX_REPORT_ROWS)),
+        ("bc.inline.max_chars", str(config.BC_MAX_INLINE_CHARS)),
+        ("bc.rto.warn_ratio", str(config.BC_RTO_WARN_RATIO)),
+        ("bc.approvals.required", str(config.BC_REQUIRED_APPROVALS)),
+        ("bc.discovery.fetch_enabled", "0"),
+        ("bc.restore.production_enabled", "0"),
+        ("bc.backup.mutation_enabled", "0"),
+        ("bc.communication.external_enabled", "0"),
+        ("bc.ai.external_enabled", "0"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p25_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
+    for level, label, description, minutes, roles in business_continuity.CRISIS_LEVELS:
+        con.execute(
+            "INSERT OR IGNORE INTO p25_crisis_levels(level_uid,level,label,description,"
+            "escalation_minutes,default_roles,active) VALUES(?,?,?,?,?,?,1)",
+            ("PHASE25-LVL-" + str(level), level, label, description, minutes,
+             json.dumps(list(roles), ensure_ascii=False, sort_keys=True)))
+        con.execute(
+            "INSERT OR IGNORE INTO p25_escalation_rules(rule_uid,level,trigger,target_level,roles,"
+            "delay_minutes,active,created_by,created_at) VALUES(?,?,?,?,?,?,1,?,?)",
+            ("PHASE25-ESC-" + str(level), level, "level_reached", min(5, level + 1),
+             json.dumps(list(roles), ensure_ascii=False, sort_keys=True), minutes, "system", ts))
+    for template in business_continuity.COMMUNICATION_TEMPLATES:
+        con.execute(
+            "INSERT OR IGNORE INTO p25_templates(template_uid,template_id,title,channel,subject,body,"
+            "audience,external_allowed,active,created_by,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,1,?,?,?)",
+            ("PHASE25-TPL-" + template["template_id"], template["template_id"], template["title"],
+             template["channel"], template["subject"], template["body"], template["audience"],
+             int(template["external_allowed"]), "system", ts, ts))
+    con.execute(
+        "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,"
+        "created_by,created_at,category,threshold,window_seconds,group_by,version,status) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("p25-crisis-high", "P25 Business Continuity Krise",
+         "Regelbasierte Auswertung lokaler Krisen- und Wiederherstellungsereignisse aus P25",
+         1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE25"}}',
+         "high", "alert", "T1486", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
 
 
 def _seed_data_security(con):
