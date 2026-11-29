@@ -147,8 +147,9 @@ Datenbankserver und keinen separaten Worker-Prozess.
 
 - Ein Prozess, eine SQLite-Datei, ein zentraler Writer; keine verifizierte
   horizontale Skalierung.
-- `origin` auf GitHub (siehe Nachtrag oben), keine PRs und keine Merges; Push
-  aller 27 Branches am 2026-11-29.
+- `origin` auf GitHub (siehe Nachtrag oben); Push aller 27 Branches am
+  2026-11-29. Nachtrag 2026-11-30: PR #8 kontrolliert gemergt, `main` auf
+  `97b9994`; PRs #4–#7 bleiben bewusst offen. Kein Force-Push.
 - Kein Docker-Image-Build verifiziert; TLS-Terminierung nicht integriert;
   `X-Forwarded-For` nicht vertraut.
 - Keine externen Feeds, keine externe KI, keine HR-/Kosten-Feeds, keine

@@ -142,10 +142,10 @@ Alle Läufe nutzten ein isoliertes `SOC_DATA_DIR`. Der einzige Skip ist der bere
 
 ## 11. Git- und Release-Status
 
-- Bestehender GitHub-Stand: `https://github.com/Xonni-star/soc-platform`, Default-Branch `main`, PRs #1–#3 gemergt, `origin/main` entsprach `5846b0d`.
+- GitHub-Stand: `https://github.com/Xonni-star/soc-platform`, Default-Branch `main`. Vor der Integration entsprach `origin/main` dem P32-Stand `5846b0d` (PR #1-Merge `6020e01` mit identischem Tree); nach dem Merge von PR #8 steht `main` auf `97b9994`. PRs #1–#3 und #8 sind gemergt.
 - Neue Branches: `audit/p7-p10-test-completion`, `feature/p23-network-intelligence`, `feature/p28-original-phase-implementation`, `feature/p29-original-phase-implementation`, `integration/open-phases-completion`.
 - Kein Force-Push, kein Reset, kein destruktiver Merge.
-- Push- und PR-Status: alle fünf neuen Branches wurden ohne Force-Push gepusht. PRs #4 (`audit/p7-p10-test-completion`), #5 (`feature/p28-original-phase-implementation`), #6 (`feature/p23-network-intelligence`) und #7 (`feature/p29-original-phase-implementation`) sind Provenanz-/Review-PRs und **nicht zum Merge vorgesehen**. PR #8 (`integration/open-phases-completion` → `main`) enthält alle Änderungen und ist der einzige für einen kontrollierten Merge vorgesehene PR. Es wurde kein PR gemergt.
+- Push- und PR-Status: alle fünf neuen Branches wurden ohne Force-Push gepusht. PRs #4 (`audit/p7-p10-test-completion`), #5 (`feature/p28-original-phase-implementation`), #6 (`feature/p23-network-intelligence`) und #7 (`feature/p29-original-phase-implementation`) sind Provenanz-/Review-PRs und bleiben bewusst offen. PR #8 (`integration/open-phases-completion` → `main`) wurde am 2026-11-30 als einziger Merge-Kandidat kontrolliert gemergt; Merge-Commit `97b9994`. `main` entspricht damit exakt dem geprüften Integrationsstand. Kein Force-Push, kein Reset, kein destruktiver Merge.
 
 ## 12. Gesamtbewertung
 

@@ -1,6 +1,6 @@
 # P32 – Known Issues und offene Punkte
 
-Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`. Alle Einträge stammen aus der erhobenen Faktenbasis (`/tmp/opencode/p32-staging/FACTS.md`), aus dem Repo bzw. aus dem GitHub-Nachtrag im `P32_FINAL_REPORT.md`. Es werden keine Merges, PRs oder Produktiv-Deployments durchgeführt.
+Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`. Alle Einträge stammen aus der erhobenen Faktenbasis (`/tmp/opencode/p32-staging/FACTS.md`), aus dem Repo bzw. aus dem GitHub-Nachtrag im `P32_FINAL_REPORT.md`. Zum Erstellungszeitpunkt wurden keine Merges, PRs oder Produktiv-Deployments durchgeführt. **Nachtrag 2026-11-30:** PR #8 wurde kontrolliert in `main` gemergt (`97b9994`); PRs #4–#7 bleiben bewusst offen. Produktiv-Deployments weiterhin nicht behauptet.
 
 ## 1. Nachtrag: ehemals offene Phasen und Testmarker
 
@@ -24,9 +24,9 @@ Auswirkung: Kein verifizierbarer Restore auf den ursprünglichen Zustand, keine 
 
 ## 3. Remote und Publishing (ursprünglich fehlend, jetzt nachgeholt)
 
-Zum Erstellungszeitpunkt waren `git remote -v` leer und `gh` nicht installiert. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert und als `Xonni-star` angemeldet; `origin = https://github.com/Xonni-star/soc-platform.git`; alle 27 lokalen Branches gepusht. Es gibt weiterhin keine PRs und keine Merges. P32 bleibt auf dem Branch `feature/p32-system-integration-production-readiness` mit Basis P31-Commit `541ec9e`; der Dokumentationscommit `33b6161` ist Teil des Pushes. Die Faktenbasis erfasste ursprünglich keine P32-Commit-Hash.
+Zum Erstellungszeitpunkt waren `git remote -v` leer und `gh` nicht installiert. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert und als `Xonni-star` angemeldet; `origin = https://github.com/Xonni-star/soc-platform.git`; alle 27 lokalen Branches gepusht. P32 blieb zunächst auf dem Branch `feature/p32-system-integration-production-readiness` mit Basis P31-Commit `541ec9e`; der Dokumentationscommit `33b6161` ist Teil des Pushes. Die Faktenbasis erfasste ursprünglich keine P32-Commit-Hash. **Nachtrag 2026-11-30:** PR #8 (`integration/open-phases-completion` → `main`) ist gemergt; `main` steht auf `97b9994`. PRs #4–#7 bleiben als Provenanz-PRs offen.
 
-Auswirkung: Quellcode ist öffentlich auf GitHub verfügbar; weiterhin keine Integration in andere Branches, kein Release-Tag und kein PR. Das Repo ist keine Fachintegration und kein Backup.
+Auswirkung: Quellcode ist öffentlich auf GitHub verfügbar. Nachtrag 2026-11-30: die offenen Phasen sind über PR #8 in `main` integriert; PRs #4–#7 bleiben bewusst offen. Kein Release-Tag. Das Repo ist keine Fachintegration und kein Backup.
 
 ## 4. Optionale Test-Skips und Warnungen
 

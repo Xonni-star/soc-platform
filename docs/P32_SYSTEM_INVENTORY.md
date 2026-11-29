@@ -57,5 +57,6 @@ folgenden Tabelle sind unverändert aus `FACTS.md` übernommen.
   wurden keine Merges durchgeführt. **Nachtrag 2026-11-29:** GitHub CLI
   `2.23.0` wurde installiert, `origin` auf
   `https://github.com/Xonni-star/soc-platform.git` gesetzt und alle 27 lokalen
-  Branches dorthin gepusht. Es wurden keine Pull Requests erstellt und keine
-  Branches gemergt. Details: `P32_FINAL_REPORT.md`.
+  Branches dorthin gepusht. **Nachtrag 2026-11-30:** PR #8 wurde kontrolliert
+  gemergt; `main` steht auf `97b9994` und enthält P7–P10, P23, P28 und P29.
+  PRs #4–#7 bleiben bewusst offen. Details: `P32_FINAL_REPORT.md`.

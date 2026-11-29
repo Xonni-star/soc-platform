@@ -8,18 +8,18 @@ Ein eigenständiges Security Operations Center mit SIEM-/SOAR-Grundfunktionen, I
 
 - **GitHub:** <https://github.com/Xonni-star/soc-platform> (öffentlich)
 - **Clone:** `git clone https://github.com/Xonni-star/soc-platform.git`
-- **Default-Branch:** `main`; alle 27 lokalen Branches wurden am 2026-11-29
-  gepusht, u. a. `feature/p27-vulnerability-remediation-patch-management`,
-  `feature/p30-soc-metrics-performance-executive-intelligence`,
-  `feature/p31-global-threat-intelligence-geopolitical-risk` und
-  `feature/p32-system-integration-production-readiness`.
-- Keine Pull Requests, keine Merges, keine Tags, keine Force-Pushes.
+- **Default-Branch:** `main`; die 27 ursprünglichen Branches wurden am 2026-11-29
+  gepusht. Am 2026-11-30 kamen die fünf Branches für P7–P10, P23, P28, P29 und
+  die Integration hinzu.
+- PRs #1–#3 und #8 sind gemergt. PRs #4–#7 dokumentieren die einzelnen Phasen
+  und bleiben bewusst offen. Keine Tags, keine Force-Pushes.
 - `data/` und `.env` sind via `.gitignore` ausgeschlossen; Secrets, Tokens und
   `data/soc.sqlite3` wurden nicht veröffentlicht.
 - Der GitHub-Remote dient ausschließlich der Quellcode-Verwaltung; er ist keine
   Verbindung zu `SecurityOps Platform` und kein Backup.
-- Abschluss- und Integrationsdoku: `docs/P32_FINAL_REPORT.md`,
-  `docs/P32_PRODUCTION_READINESS.md` und die weiteren `docs/P32_*.md`.
+- Abschluss- und Integrationsdoku: `SOC_OPEN_PHASES_COMPLETION_REPORT.md`,
+  `docs/P32_FINAL_REPORT.md`, `docs/P32_PRODUCTION_READINESS.md` und die
+  weiteren `docs/P32_*.md`.
 
 ## 1. Funktionsumfang
 

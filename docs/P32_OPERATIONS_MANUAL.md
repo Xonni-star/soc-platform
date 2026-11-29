@@ -99,6 +99,6 @@ Die Antwort quittiert nur `queued`; die Verarbeitung erfolgt asynchron im Worker
 
 ## 8. Update und Grenzen
 
-Update lokal: Dienst stoppen, Code aktualisieren, Tests ausführen, Dienst erneut starten; die Datenbank wird beim Start migriert (additiv, Schema 29). Es gibt keine automatischen Merges und keine PRs. Quellcode kann über `origin = https://github.com/Xonni-star/soc-platform.git` bezogen werden (Nachtrag 2026-11-29, siehe `P32_FINAL_REPORT.md`); `data/` bleibt lokal.
+Update lokal: Dienst stoppen, Code aktualisieren, Tests ausführen, Dienst erneut starten; die Datenbank wird beim Start migriert (additiv, Schema 29). Es gibt keine automatischen Merges. Nachtrag 2026-11-30: PR #8 wurde kontrolliert gemergt, `main` steht auf `97b9994`; PRs #4–#7 bleiben bewusst offen. Quellcode kann über `origin = https://github.com/Xonni-star/soc-platform.git` bezogen werden (Nachtrag 2026-11-29, siehe `P32_FINAL_REPORT.md`); `data/` bleibt lokal.
 
 Bekannte Grenzen: regelbasierte, lokale Erkennung statt vollständigem Enterprise-SIEM; SIGMA nur als validierte Teilmenge; SQLite mit einem zentralen Writer; keine integrierte TLS-Terminierung; keine verifizierten externen Integrationen; keine externen Backups; keine produktive Wiederherstellung; keine externen Benachrichtigungen oder Deployments aus P25/P26/P27. Performance-Werte aus kleinen lokalen Messungen sind keine Produktiv-Benchmarks und keine SLAs.

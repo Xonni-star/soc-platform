@@ -50,4 +50,4 @@ Die zuvor fehlenden Phasen vollständig prüfen, implementieren, testen, dokumen
 
 ## Status
 
-Branches gepusht. Dies ist PR #8; PRs #4–#7 dokumentieren die einzelnen Phasen und sind ausdrücklich nicht zum Merge vorgesehen. Kein Merge durchgeführt.
+PR #8 wurde am 2026-11-30 kontrolliert in `main` gemergt; Merge-Commit `97b9994`. PRs #4–#7 dokumentieren die einzelnen Phasen, bleiben bewusst offen und wurden nicht gemergt. Kein Force-Push, kein Reset. Der geprüfte Integrationsstand ist unverändert: `550 passed, 1 skipped, 3 warnings in 662.09s`.

@@ -1,6 +1,6 @@
 # P32 – Abschlussbericht zum realen Stand
 
-Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`, Basis P31-Commit `541ec9e`. P32 umfasst ausschließlich Dokumentation und Abschlussbericht; es wurden keine Merges, PRs oder Versionssprünge durchgeführt. Zum Erstellungszeitpunkt existierte kein Git-Remote und kein `gh`. **Nachtrag 2026-11-29:** GitHub CLI installiert, Remote gesetzt, alle 27 Branches gepusht (siehe Abschnitt 8).
+Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`, Basis P31-Commit `541ec9e`. P32 umfasst ausschließlich Dokumentation und Abschlussbericht; zum Erstellungszeitpunkt wurden keine Merges, PRs oder Versionssprünge durchgeführt und existierte kein Git-Remote und kein `gh`. **Nachtrag 2026-11-29:** GitHub CLI installiert, Remote gesetzt, alle 27 Branches gepusht. **Nachtrag 2026-11-30:** PR #8 wurde kontrolliert gemergt, `main` steht auf `97b9994` (siehe Abschnitt 8). Die ursprüngliche P32-Einstufung bleibt unverändert.
 
 ## 1. Scope und Branch-Commits
 
@@ -73,7 +73,7 @@ Demodaten sind immer gekennzeichnet (`is_demo=1`, `DEMO-FEED`, Anzeige `DEMODATE
 
 1. **Nachtrag:** P23/P28/P29 und eigene P7–P10-Tests sind nachgeholt; P28/P29 bleiben Neuspezifikationen ohne externe Verifikation. Die ursprüngliche P32-Bewertung war „nicht produktionsreif“ und bleibt bestehen.
 2. DB-Zwischenfall aus P30: versehentliche additive Migration 27→28; Original-Hash `4595de21610c936d1cb74ba9ea099aa1a52b5be52f9854b397064b66d6e69154` nicht wiederherstellbar, kein Backup gefunden; P31 hat die Datei nicht verändert.
-3. Zum Erstellungszeitpunkt kein Remote und kein `gh`; keine PRs und keine Merges. Nachtrag: GitHub-Anbindung und Push aller 27 Branches wie in Abschnitt 8 beschrieben.
+3. Zum Erstellungszeitpunkt kein Remote und kein `gh`; keine PRs und keine Merges. Nachtrag 2026-11-29: GitHub-Anbindung und Push aller 27 Branches. Nachtrag 2026-11-30: PR #8 gemergt, `main` auf `97b9994`; PRs #4–#7 bleiben bewusst offen (siehe Abschnitt 8).
 4. Ein optionaler Test-Skip und drei Warnungen: zwei doppelte Operation-IDs in `intelligence.py`/`governance.py` und eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`.
 5. `data/soc.sqlite3` Modus `0644`.
 6. Kein Docker-Socket, kein verifizierter Image-Build; Compose nur konfigurationsgeprüft.
@@ -83,7 +83,7 @@ Demodaten sind immer gekennzeichnet (`is_demo=1`, `DEMO-FEED`, Anzeige `DEMODATE
 
 ## 7. Einordnung
 
-Die Einstufung lautet **nicht produktionsreif / with conditions für lokale Weiterentwicklung**. Begründung und Bedingungen stehen in `P32_PRODUCTION_READINESS.md`; einzelne Befunde in `P32_KNOWN_ISSUES.md`, `P32_DEPLOYMENT_GUIDE.md` und `P32_OPERATIONS_MANUAL.md`. Dieser Bericht behauptet keine Merges, PRs, Produktiv-Deployments, erfundenen SLAs oder Fachintegration mit `SecurityOps Platform`. Der tatsächliche Quellcode-Push ist in Abschnitt 8 dokumentiert.
+Die Einstufung lautet **nicht produktionsreif / with conditions für lokale Weiterentwicklung**. Begründung und Bedingungen stehen in `P32_PRODUCTION_READINESS.md`; einzelne Befunde in `P32_KNOWN_ISSUES.md`, `P32_DEPLOYMENT_GUIDE.md` und `P32_OPERATIONS_MANUAL.md`. Der P32-Erstellungsbericht behauptete keine PRs oder Merges; der spätere, kontrollierte Merge von PR #8 ist in Abschnitt 8 nachgetragen. Produktiv-Deployments, erfundene SLAs und eine Fachintegration mit `SecurityOps Platform` werden weiterhin nicht behauptet.
 
 ## 8. Nachtrag: GitHub-Anbindung (2026-11-29)
 
@@ -97,9 +97,15 @@ Die Einstufung lautet **nicht produktionsreif / with conditions für lokale Weit
   `feature/p30-soc-metrics-performance-executive-intelligence`,
   `feature/p31-global-threat-intelligence-geopolitical-risk` und
   `feature/p32-system-integration-production-readiness` bleiben getrennt.
-- Keine Pull Requests, keine Merges, keine Force-Pushes.
+- Zum 2026-11-29: keine Pull Requests, keine Merges, keine Force-Pushes. Nachtrag 2026-11-30: PRs #1–#3 und #8 sind gemergt, PRs #4–#7 bleiben offen, keine Force-Pushes.
 - `data/` und `.env` sind via `.gitignore` ausgeschlossen; keine Secrets,
   Tokens oder `data/soc.sqlite3` wurden übertragen. Der GitHub-Remote ist keine
   Verbindung zu `SecurityOps Platform` und kein Backup.
 - Der P32-Dokumentationscommit `33b6161` wurde mitgepusht; dieser Nachtrag wird
   in einem separaten Follow-up-Commit erfasst und ebenfalls gepusht.
+- **Nachtrag 2026-11-30:** PR #8 (`integration/open-phases-completion` → `main`)
+  wurde nach erfolgreicher Verifikation kontrolliert gemergt; Merge-Commit
+  `97b9994`. `main` enthält damit P7–P10, P23, P28, P29 und die Statuskorrektur.
+  Die Provenanz-PRs #4–#7 bleiben bewusst offen. Kein Force-Push, kein Reset.
+  Vollständige Suite auf dem integrierten Stand: `550 passed, 1 skipped, 3 warnings in 662.09s` (Exit 0). Details:
+  `SOC_OPEN_PHASES_COMPLETION_REPORT.md`.
