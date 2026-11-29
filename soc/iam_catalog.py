@@ -128,6 +128,12 @@ PERMISSIONS: dict[str, str] = {
     "quality.slo.manage": "Quality-SLO-Ziele verwalten",
     "quality.report.manage": "Qualitätsberichte erstellen und exportieren",
     "quality.settings.manage": "Qualitätsgrenzwerte und Runner-Einstellungen ändern",
+    "range.view": "SOC Cyber Range ansehen",
+    "range.simulate": "Harmlose Range-Simulationen starten",
+    "range.cancel": "Laufende Range-Simulationen abbrechen",
+    "range.rule.manage": "Simulationsregeln und Versionen verwalten",
+    "range.report.manage": "Range-Validierungsberichte erstellen",
+    "range.settings.manage": "Range-Grenzwerte und Isolationseinstellungen ändern",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -185,6 +191,10 @@ _QUALITY_MANAGE = _QUALITY_REVIEW | {
     "quality.slo.manage", "quality.report.manage",
 }
 _QUALITY_ADMIN = _QUALITY_MANAGE | {"quality.settings.manage"}
+_RANGE_VIEW = {"range.view"}
+_RANGE_SIMULATE = _RANGE_VIEW | {"range.simulate", "range.cancel"}
+_RANGE_MANAGE = _RANGE_SIMULATE | {"range.rule.manage", "range.report.manage"}
+_RANGE_ADMIN = _RANGE_MANAGE | {"range.settings.manage"}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
@@ -199,7 +209,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "sla.configure", "notifications.view", "notifications.configure",
         "saved_filters.manage", "incident_categories.manage", "incident_rules.manage",
-    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN |
+    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN |
       {"command_center.manage"},
     "soc_manager": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
@@ -214,14 +224,14 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk_case.create", "risk_case.update", "recommendation.manage",
                        "risk_acceptance.approve"} | _COMPLIANCE_MANAGE | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE,
+      _QUALITY_MANAGE | _RANGE_MANAGE,
     "analyst_l1": {
         "dashboard.view", "events.view", "events.search", "events.ack",
         "alerts.view", "alerts.update", "alerts.assign",
         "incidents.view", "incidents.create", "incidents.update", "incidents.comment",
         "reports.view", "alerts.prioritize", "incidents.tasks", "sla.view",
         "notifications.view", "saved_filters.manage",
-    } | _INTEL_VIEW | _COMPLIANCE_VIEW | _AI_CHAT | _COMMAND_VIEW | _QUALITY_VIEW,
+    } | _INTEL_VIEW | _COMPLIANCE_VIEW | _AI_CHAT | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW,
     "analyst_l2": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -233,7 +243,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"} | _COMPLIANCE_VIEW | _AI_WRITE |
-      _COMMAND_VIEW | _QUALITY_REVIEW | {"tasks.assign"},
+      _COMMAND_VIEW | _QUALITY_REVIEW | _RANGE_SIMULATE | {"tasks.assign"},
     "analyst_l3": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -247,7 +257,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update",
                        "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE,
+      _QUALITY_MANAGE | _RANGE_MANAGE,
     "auditor": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
@@ -257,8 +267,8 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "policies.view", "sessions.view", "system.view", "sources.view",
         "sla.view", "notifications.view",
     } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"} | _AI_VIEW | _COMMAND_VIEW |
-      _QUALITY_VIEW | {"quality.report.manage"},
-    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW,
+      _QUALITY_VIEW | _RANGE_VIEW | {"quality.report.manage"},
+    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW,
 }
 
 # Berechtigungen, die nur ein Super Admin vergeben darf.
@@ -269,6 +279,7 @@ CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "ai.manage", "ai.execute", "ai.approve",
     "command_center.manage", "operations.manage", "shift_management.manage",
     "quality.settings.manage", "quality.test.run", "quality.test.cancel",
+    "range.simulate", "range.cancel", "range.rule.manage", "range.settings.manage",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

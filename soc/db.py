@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 
 SCHEMA = r"""
@@ -1910,6 +1910,165 @@ CREATE TABLE IF NOT EXISTS quality_settings (
 """
 
 
+SCHEMA16 = r"""
+CREATE TABLE IF NOT EXISTS p16_mitre_techniques (
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  tactic TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS p16_scenarios (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  scenario_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'generic',
+  difficulty TEXT NOT NULL DEFAULT 'basic',
+  mitre TEXT NOT NULL DEFAULT '[]',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p16_rules (
+  rule_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  conditions TEXT NOT NULL,
+  severity TEXT NOT NULL DEFAULT 'medium',
+  mitre TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'simulation',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p16_rule_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  old_value TEXT NOT NULL DEFAULT '',
+  new_value TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(rule_id) REFERENCES p16_rules(rule_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p16_history_rule ON p16_rule_history(rule_id, id DESC);
+CREATE TABLE IF NOT EXISTS p16_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_uid TEXT NOT NULL UNIQUE,
+  scenario_id INTEGER NOT NULL,
+  scenario_uid TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued',
+  namespace TEXT NOT NULL UNIQUE,
+  seed INTEGER NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  requested_by TEXT NOT NULL DEFAULT 'system',
+  requested_by_id INTEGER,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  summary TEXT NOT NULL DEFAULT '{}',
+  egress_enabled INTEGER NOT NULL DEFAULT 0,
+  destructive_actions_allowed INTEGER NOT NULL DEFAULT 0,
+  simulated_only INTEGER NOT NULL DEFAULT 1,
+  cancel_requested INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY(scenario_id) REFERENCES p16_scenarios(id)
+);
+CREATE INDEX IF NOT EXISTS idx_p16_runs_status ON p16_runs(status, id DESC);
+CREATE TABLE IF NOT EXISTS p16_generated_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER NOT NULL,
+  event_uid TEXT NOT NULL UNIQUE,
+  sequence INTEGER NOT NULL,
+  ts TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  source_ip TEXT NOT NULL DEFAULT '',
+  target_host TEXT NOT NULL DEFAULT '',
+  user_name TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'low',
+  mitre TEXT NOT NULL DEFAULT '',
+  payload TEXT NOT NULL DEFAULT '{}',
+  namespace TEXT NOT NULL,
+  FOREIGN KEY(run_id) REFERENCES p16_runs(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p16_events_run ON p16_generated_events(run_id, sequence);
+CREATE INDEX IF NOT EXISTS idx_p16_events_type ON p16_generated_events(event_type, ts);
+CREATE TABLE IF NOT EXISTS p16_expected_detections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER NOT NULL,
+  expectation_uid TEXT NOT NULL UNIQUE,
+  rule_id TEXT NOT NULL,
+  mitre TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  window_seconds INTEGER NOT NULL DEFAULT 300,
+  rationale TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(run_id) REFERENCES p16_runs(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_p16_expected_run ON p16_expected_detections(run_id, id);
+CREATE TABLE IF NOT EXISTS p16_actual_detections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER NOT NULL,
+  detection_uid TEXT NOT NULL UNIQUE,
+  expectation_id INTEGER,
+  event_uid TEXT NOT NULL,
+  alert_id INTEGER,
+  rule_id TEXT NOT NULL,
+  mitre TEXT NOT NULL DEFAULT '',
+  detected_at TEXT NOT NULL,
+  latency_ms REAL NOT NULL DEFAULT 0,
+  alert_generated INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(run_id) REFERENCES p16_runs(id) ON DELETE CASCADE,
+  FOREIGN KEY(expectation_id) REFERENCES p16_expected_detections(id) ON DELETE SET NULL,
+  FOREIGN KEY(alert_id) REFERENCES alerts(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p16_actual_run ON p16_actual_detections(run_id, rule_id);
+CREATE TABLE IF NOT EXISTS p16_validation_results (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER NOT NULL,
+  expectation_id INTEGER,
+  outcome TEXT NOT NULL,
+  rule_id TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(run_id) REFERENCES p16_runs(id) ON DELETE CASCADE,
+  FOREIGN KEY(expectation_id) REFERENCES p16_expected_detections(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p16_validation_run ON p16_validation_results(run_id, outcome);
+CREATE TABLE IF NOT EXISTS p16_validation_metrics (
+  run_id INTEGER PRIMARY KEY,
+  true_positive INTEGER NOT NULL DEFAULT 0,
+  false_positive INTEGER NOT NULL DEFAULT 0,
+  false_negative INTEGER NOT NULL DEFAULT 0,
+  true_negative INTEGER NOT NULL DEFAULT 0,
+  precision REAL,
+  recall REAL,
+  f1 REAL,
+  detection_latency_ms REAL,
+  coverage REAL,
+  alert_generation_success_rate REAL,
+  calculated_at TEXT NOT NULL,
+  FOREIGN KEY(run_id) REFERENCES p16_runs(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS p16_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS p16_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_uid TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p16_audit_run ON p16_audit_events(run_uid, id DESC);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -1919,6 +2078,7 @@ def init_db():
         con.executescript(SCHEMA13)
         con.executescript(SCHEMA14)
         con.executescript(SCHEMA15)
+        con.executescript(SCHEMA16)
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
             "cooldown_minutes": "INTEGER NOT NULL DEFAULT 0",
@@ -2033,6 +2193,72 @@ def init_db():
         _seed_phase12(con)
         _seed_phase13(con)
         _seed_quality(con)
+        _seed_range(con)
+
+
+def _seed_range(con):
+    ts = now()
+    techniques = (
+        ("T1046", "Network Service Discovery", "Discovery", "Synthetic service discovery simulation"),
+        ("T1110", "Brute Force", "Credential Access", "Synthetic repeated authentication failures"),
+        ("T1566", "Phishing", "Initial Access", "Synthetic phishing message and click events"),
+        ("T1071", "Application Layer Protocol", "Command and Control", "Synthetic beaconing pattern"),
+        ("T1098", "Account Manipulation", "Persistence", "Synthetic account manipulation pattern"),
+        ("T1021", "Remote Services", "Lateral Movement", "Synthetic remote service access pattern"),
+        ("T1059", "Command and Scripting Interpreter", "Execution", "Synthetic command execution pattern"),
+        ("T1530", "Data from Cloud Storage", "Collection", "Synthetic storage enumeration pattern"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p16_mitre_techniques(code,name,tactic,description) "
+                    "VALUES(?,?,?,?)", techniques)
+    scenarios = (
+        ("P16-SC-RECON", "Synthetic Recon", "Discovery simulation with harmless TEST-NET addresses",
+         "discovery", "basic", '["T1046"]'),
+        ("P16-SC-AUTH", "Synthetic Credential Attack", "Deterministic brute-force pattern without real accounts",
+         "credential", "basic", '["T1110"]'),
+        ("P16-SC-PHISH", "Synthetic Phishing Click", "Message and click events using synthetic identifiers only",
+         "phishing", "intermediate", '["T1566"]'),
+        ("P16-SC-C2", "Synthetic Beaconing", "Periodic benign marker events representing C2-shaped traffic",
+         "c2", "advanced", '["T1071"]'),
+        ("P16-SC-PERSIST", "Synthetic Persistence", "Account manipulation markers against a simulated identity",
+         "persistence", "advanced", '["T1098"]'),
+        ("P16-SC-LATERAL", "Synthetic Lateral Movement", "Remote service markers between simulated hosts",
+         "lateral", "advanced", '["T1021"]'),
+        ("P16-SC-EXEC", "Synthetic Execution", "Command marker events with no executable payload",
+         "execution", "intermediate", '["T1059"]'),
+        ("P16-SC-STORAGE", "Synthetic Storage Collection", "Storage enumeration markers with no data access",
+         "collection", "intermediate", '["T1530"]'),
+    )
+    con.executemany("INSERT OR IGNORE INTO p16_scenarios(scenario_uid,name,description,category,difficulty,mitre,created_at) "
+                    "VALUES(?,?,?,?,?,?,?)",
+                    [(a, b, c, d, e, f, ts) for a, b, c, d, e, f in scenarios])
+    rules = (
+        ("P16-R-RECON", "P16 Synthetic Recon Rule", '{"event_type":["sim_recon"],"severity":["medium"]}',
+         "medium", "T1046"),
+        ("P16-R-AUTH", "P16 Synthetic Brute Force Rule", '{"event_type":["sim_auth_failed"],"severity":["high"]}',
+         "high", "T1110"),
+        ("P16-R-PHISH", "P16 Synthetic Phishing Rule", '{"event_type":["sim_phishing_click"],"severity":["high"]}',
+         "high", "T1566"),
+        ("P16-R-C2", "P16 Synthetic Beacon Rule", '{"event_type":["sim_beacon"],"severity":["high"]}',
+         "high", "T1071"),
+        ("P16-R-PERSIST", "P16 Synthetic Persistence Rule", '{"event_type":["sim_account_change"],"severity":["high"]}',
+         "high", "T1098"),
+        ("P16-R-LATERAL", "P16 Synthetic Lateral Rule", '{"event_type":["sim_remote_service"],"severity":["high"]}',
+         "high", "T1021"),
+        ("P16-R-EXEC", "P16 Synthetic Execution Rule", '{"event_type":["sim_command"],"severity":["high"]}',
+         "high", "T1059"),
+        ("P16-R-STORAGE", "P16 Synthetic Storage Rule", '{"event_type":["sim_storage_enum"],"severity":["medium"]}',
+         "medium", "T1530"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p16_rules(rule_id,name,conditions,severity,mitre,category,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,?,?,?)",
+                    [(a, b, c, d, e, "simulation", ts, ts) for a, b, c, d, e in rules])
+    settings = (
+        ("range.egress_allowed", "0"), ("range.destructive_actions_allowed", "0"),
+        ("range.simulated_only", "1"), ("range.max_events_per_run", "200"),
+        ("range.max_parallel_runs", "2"), ("range.retention_days", "30"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p16_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
 
 
 def _seed_quality(con):

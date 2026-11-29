@@ -258,7 +258,13 @@
     'qa-integrations': 'quality.view', 'qa-soar': 'quality.view',
     'qa-performance': 'quality.view', 'qa-slo': 'quality.view', 'qa-issues': 'quality.view',
     'qa-rca': 'quality.view', 'qa-improvements': 'quality.view', 'qa-changes': 'quality.view',
-    'qa-security': 'quality.view', 'qa-reports': 'quality.view', 'qa-settings': 'quality.view'
+    'qa-security': 'quality.view', 'qa-reports': 'quality.view', 'qa-settings': 'quality.view',
+    'range-dashboard': 'range.view', 'range-scenarios': 'range.view', 'range-runs': 'range.view',
+    'range-events': 'range.view', 'range-expected': 'range.view', 'range-detections': 'range.view',
+    'range-validation': 'range.view', 'range-metrics': 'range.view', 'range-mitre': 'range.view',
+    'range-gaps': 'range.view', 'range-timeline': 'range.view', 'range-replay': 'range.view',
+    'range-rules': 'range.view', 'range-rule-history': 'range.view', 'range-alerts': 'range.view',
+    'range-reports': 'range.report.manage', 'range-audit': 'range.view', 'range-settings': 'range.view'
   };
 
   function applyNavPermissions() {
@@ -635,7 +641,15 @@
     'qa-issues': 'Quality Issues', 'qa-rca': 'Root Cause Analysis',
     'qa-improvements': 'Continuous Improvement', 'qa-changes': 'Regression & Change',
     'qa-security': 'Security Quality', 'qa-reports': 'Quality Reports',
-    'qa-settings': 'Einstellungen'
+    'qa-settings': 'Einstellungen',
+    'range-dashboard': 'Range Dashboard', 'range-scenarios': 'Simulation Scenarios',
+    'range-runs': 'Simulation Runs', 'range-events': 'Generated Events',
+    'range-expected': 'Ground Truth', 'range-detections': 'Actual Detections',
+    'range-validation': 'Validation Results', 'range-metrics': 'Detection Metrics',
+    'range-mitre': 'MITRE ATT&CK Matrix', 'range-gaps': 'Detection Gaps',
+    'range-timeline': 'Timeline', 'range-replay': 'Replay', 'range-rules': 'Simulation Rules',
+    'range-rule-history': 'Rule History', 'range-alerts': 'Synthetic Alerts',
+    'range-reports': 'Range Reports', 'range-audit': 'Range Audit', 'range-settings': 'Settings'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -669,6 +683,15 @@
     'qa-improvements': 'SOC QUALITY ASSURANCE', 'qa-changes': 'SOC QUALITY ASSURANCE',
     'qa-security': 'SOC QUALITY ASSURANCE', 'qa-reports': 'SOC QUALITY ASSURANCE',
     'qa-settings': 'SOC QUALITY ASSURANCE',
+    'range-dashboard': 'SOC CYBER RANGE', 'range-scenarios': 'SOC CYBER RANGE',
+    'range-runs': 'SOC CYBER RANGE', 'range-events': 'SOC CYBER RANGE',
+    'range-expected': 'SOC CYBER RANGE', 'range-detections': 'SOC CYBER RANGE',
+    'range-validation': 'SOC CYBER RANGE', 'range-metrics': 'SOC CYBER RANGE',
+    'range-mitre': 'SOC CYBER RANGE', 'range-gaps': 'SOC CYBER RANGE',
+    'range-timeline': 'SOC CYBER RANGE', 'range-replay': 'SOC CYBER RANGE',
+    'range-rules': 'SOC CYBER RANGE', 'range-rule-history': 'SOC CYBER RANGE',
+    'range-alerts': 'SOC CYBER RANGE', 'range-reports': 'SOC CYBER RANGE',
+    'range-audit': 'SOC CYBER RANGE', 'range-settings': 'SOC CYBER RANGE',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -6066,6 +6089,8 @@
     if (liveTarget) { await handleLiveClick(liveTarget); return; }
     const qaTarget = e.target.closest('[data-qa]');
     if (qaTarget) { await handleQaClick(qaTarget); return; }
+    const rngTarget = e.target.closest('[data-rng]');
+    if (rngTarget) { await handleRngClick(rngTarget); return; }
     const cmdTarget = e.target.closest('[data-cmd]');
     if (cmdTarget) { await handleCmdClick(cmdTarget); return; }
     const siemAction = e.target.closest('[data-siem-action]');
@@ -6476,6 +6501,383 @@
       await fn(payload);
       closeModal();
       S.qaSubmit = null;
+      toast('Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  // ---------- P16: SOC CYBER RANGE ----------
+
+  function rngHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function rngRefresh() {
+    return '<button class="btn ghost small" type="button" data-act="refresh">Aktualisieren</button>';
+  }
+  function rngNote(items) {
+    if (!items || !items.length) return '';
+    return '<div class="cmd-note warn">' + items.map(x => '<div>' + esc(x) + '</div>').join('') + '</div>';
+  }
+  function rngKV(rows) {
+    return table([{ t: 'Feld', r: r => esc(r[0]) }, { t: 'Wert', r: r => esc(r[1]) }],
+      Object.entries(rows || {}).map(x => [x[0], x[1] == null ? 'unbekannt' : x[1]]),
+      { empty: 'Keine Daten' });
+  }
+  function rngModal(title, body) {
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2></div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' + body);
+  }
+  function rngForm(title, fields, submitFn) {
+    S.rngSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-rng-field="' + esc(f.id) + '">' + (f.options || []).map(o =>
+          '<option value="' + esc(o[0]) + '"' + (value === String(o[0]) ? ' selected' : '') + '>' +
+          esc(o[1]) + '</option>').join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        input = '<textarea data-rng-field="' + esc(f.id) + '" rows="3">' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type || 'text') + '" data-rng-field="' + esc(f.id) +
+          '" value="' + esc(value) + '">';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    rngModal(title, '<form id="rng-form" class="qa-form">' + body +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function rngReason() {
+    return { id: 'reason', label: 'Begründung', type: 'textarea', required: true };
+  }
+  async function rngRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => api(p)));
+        const node = $('#rng-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#rng-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = rngHead(title, sub, [rngRefresh()].concat(actions || [])) +
+      '<div id="rng-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function rngLatest(title, sub, actions, pathFn, renderer) {
+    const load = async () => {
+      try {
+        const node = $('#rng-content');
+        const runs = await api('/api/range/runs?limit=1');
+        if (!runs.items.length) {
+          node.innerHTML = '<div class="cmd-note">Noch keine Simulation vorhanden. Simulationsergebnisse entstehen erst nach einem autorisierten Lauf.</div>';
+          return;
+        }
+        const run = runs.items[0];
+        const data = await pathFn(run.run_uid);
+        node.innerHTML = renderer(run, data);
+      } catch (e) {
+        const node = $('#rng-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = rngHead(title, sub + ' (letzter Lauf)', [rngRefresh()].concat(actions || [])) +
+      '<div id="rng-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  function rngKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1], k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function rngNum(v) { return v == null ? 'unbekannt' : Number(v).toFixed(v < 10 ? 3 : 1); }
+  function rngPct(v) { return v == null ? 'unbekannt' : (Number(v) * 100).toFixed(1) + '%'; }
+
+  VIEWS['range-dashboard'] = async function () {
+    const actions = can('range.simulate') ? [] : ['<span class="pill">Keine Simulationsberechtigung</span>'];
+    return rngRender('Cyber Range Dashboard',
+      'Harmlose, reproduzierbare Simulationen mit echter Ground-Truth-Validierung; kein Egress, keine destruktiven Aktionen.',
+      actions, ['/api/range/overview', '/api/range/runs?limit=10', '/api/range/metrics?limit=10'],
+      (d, runs, metrics) => rngKpis([
+        ['Szenarien', d.scenarios, '', '--cyan'], ['Regeln', d.rules, '', '--cyan'],
+        ['Läufe', d.runs, '', '--cyan'], ['Generierte Events', d.events, 'synthetisch', '--cyan'],
+        ['Precision', rngPct(d.precision), '', '--green'], ['Recall', rngPct(d.recall), '', '--green'],
+        ['F1', rngNum(d.f1), '', '--green'], ['Coverage', rngPct(d.coverage), '', '--cyan'],
+        ['Detektionslatenz', d.latency_ms == null ? 'unbekannt' : Math.round(d.latency_ms) + ' ms', '', '--cyan']
+      ]) + rngNote(['Alle angezeigten Events sind synthetisch und wurden nicht über ein Netzwerk gesendet.']) +
+      panel('Isolation', rngKV(d.isolation)) +
+      panel('Letzte Läufe', table([
+        { t: 'Lauf', r: r => esc(r.run_uid) }, { t: 'Szenario', r: r => esc(r.scenario_uid) },
+        { t: 'Status', r: r => '<span class="pill ' + esc(r.status) + '">' + esc(r.status) + '</span>' },
+        { t: 'Namespace', r: r => esc(r.namespace) },
+        { t: 'Zeit', r: r => esc(short(r.started_at)), ts: true }
+      ], runs.items, { empty: 'Noch keine Simulation gelaufen' })));
+  };
+
+  VIEWS['range-scenarios'] = async function () {
+    const actions = can('range.simulate') ?
+      ['<button class="btn" type="button" data-rng="start-run">Simulation starten</button>'] : [];
+    return rngRender('Simulation Scenarios', 'Nur freigegebene, harmlose Szenarien mit dokumentierten TEST-NET-Adressen.',
+      actions, ['/api/range/scenarios'], d => rngKpis([['Szenarien', d.total, '', '--cyan']]) +
+      panel('Szenarien', table([
+        { t: 'ID', r: r => esc(r.scenario_uid) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Schwierigkeit', r: r => esc(r.difficulty) },
+        { t: 'MITRE', r: r => esc((r.mitre || []).join(', ')) },
+        { t: 'Events', r: r => num(r.event_count), num: true },
+        { t: 'Erwartungen', r: r => num(r.expected_count), num: true },
+        { t: 'Aktion', r: r => can('range.simulate') ?
+          '<button class="btn small" type="button" data-rng="start-run" data-id="' + esc(r.scenario_uid) + '">Starten</button>' : '–' }
+      ], d.items, { empty: 'Keine Szenarien freigegeben' })));
+  };
+
+  VIEWS['range-runs'] = async function () {
+    return rngRender('Simulation Runs', 'Läufe mit Namespace, Seed, Status und auditiertem Abschluss.',
+      [], ['/api/range/runs'], d => rngKpis([['Läufe', d.total, '', '--cyan']]) +
+      panel('Läufe', table([
+        { t: 'Lauf', r: r => '<button class="btn ghost small" type="button" data-rng="run-detail" data-id="' + esc(r.run_uid) + '">' + esc(r.run_uid) + '</button>' },
+        { t: 'Szenario', r: r => esc(r.scenario_uid) }, { t: 'Status', r: r => esc(r.status) },
+        { t: 'Seed', r: r => num(r.seed), num: true }, { t: 'Namespace', r: r => esc(r.namespace) },
+        { t: 'Actor', r: r => esc(r.requested_by) }, { t: 'Grund', r: r => esc(r.reason) },
+        { t: 'Zeit', r: r => esc(short(r.started_at)), ts: true },
+        { t: 'Aktion', r: r => (can('range.cancel') && ['queued', 'running'].includes(r.status)) ?
+          '<button class="btn ghost small danger" type="button" data-rng="cancel-run" data-id="' + esc(r.run_uid) + '">Abbrechen</button>' : '–' }
+      ], d.items, { empty: 'Noch keine Läufe' })));
+  };
+
+  VIEWS['range-events'] = async function () {
+    return rngLatest('Generated Events', 'Synthetische Ereignisse mit Sequence, Ziel und Nachweis.',
+      [], uid => api('/api/range/runs/' + encodeURIComponent(uid) + '/events?limit=200'),
+      (run, d) => panel('Events (' + esc(run.run_uid) + ')', table([
+        { t: 'Seq', r: r => num(r.sequence), num: true }, { t: 'Zeit', r: r => esc(short(r.ts)), ts: true },
+        { t: 'Typ', r: r => esc(r.event_type) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Quell-IP', r: r => esc(r.source_ip) }, { t: 'Ziel', r: r => esc(r.target_host) },
+        { t: 'Severity', r: r => esc(r.severity) }, { t: 'MITRE', r: r => esc(r.mitre) },
+        { t: 'Namespace', r: r => esc(r.namespace) }
+      ], d.items, { empty: 'Keine Events generiert' })));
+  };
+
+  VIEWS['range-expected'] = async function () {
+    return rngLatest('Ground Truth', 'Erwartete Detections sind vor dem Lauf festgelegt und nicht aus Ergebnissen abgeleitet.',
+      [], uid => api('/api/range/runs/' + encodeURIComponent(uid)),
+      (run, d) => panel('Erwartete Detections', table([
+        { t: 'ID', r: r => esc(r.expectation_uid) }, { t: 'Regel', r: r => esc(r.rule_id) },
+        { t: 'MITRE', r: r => esc(r.mitre) }, { t: 'Severity', r: r => esc(r.severity) },
+        { t: 'Fenster s', r: r => num(r.window_seconds), num: true },
+        { t: 'Begründung', r: r => esc(r.rationale) }
+      ], d.expected, { empty: 'Keine Ground Truth vorhanden' })));
+  };
+
+  VIEWS['range-detections'] = async function () {
+    return rngLatest('Actual Detections', 'Tatsächliche Erkennungen aus der bestehenden Detection-Bedingungslogik.',
+      [], uid => api('/api/range/runs/' + encodeURIComponent(uid)),
+      (run, d) => panel('Detections', table([
+        { t: 'ID', r: r => esc(r.detection_uid) }, { t: 'Regel', r: r => esc(r.rule_id) },
+        { t: 'Event', r: r => esc(r.event_uid) }, { t: 'Alert', r: r => esc(r.alert_id || '–') },
+        { t: 'Latenz ms', r: r => num(r.latency_ms), num: true },
+        { t: 'Alert erzeugt', r: r => r.alert_generated ? 'ja' : 'nein' },
+        { t: 'Begründung', r: r => esc(r.reason) }
+      ], d.actual, { empty: 'Keine Detections' })));
+  };
+
+  VIEWS['range-validation'] = async function () {
+    return rngLatest('Validation Results', 'TP/FP/FN/TN je Erwartung; TN zählt harmlose Events ohne Erwartung und ohne Detection.',
+      [], uid => api('/api/range/validation?run_uid=' + encodeURIComponent(uid)),
+      (run, d) => panel('Validierung', table([
+        { t: 'Ergebnis', r: r => '<span class="pill ' + esc(r.outcome) + '">' + esc(r.outcome) + '</span>' },
+        { t: 'Regel', r: r => esc(r.rule_id) }, { t: 'Detail', r: r => esc(r.detail) },
+        { t: 'Zeit', r: r => esc(short(r.created_at)), ts: true }
+      ], d.items, { empty: 'Keine Validierung' })));
+  };
+
+  VIEWS['range-metrics'] = async function () {
+    return rngRender('Detection Metrics', 'Precision, Recall, F1, Latenz, Coverage und Alert-Erfolg aus echten Simulationsergebnissen.',
+      [], ['/api/range/metrics'], d => panel('Metriken je Lauf', table([
+        { t: 'Lauf', r: r => esc(r.run_uid) }, { t: 'Szenario', r: r => esc(r.scenario_uid) },
+        { t: 'TP', r: r => num(r.true_positive), num: true }, { t: 'FP', r: r => num(r.false_positive), num: true },
+        { t: 'FN', r: r => num(r.false_negative), num: true }, { t: 'TN', r: r => num(r.true_negative), num: true },
+        { t: 'Precision', r: r => rngPct(r.precision) }, { t: 'Recall', r: r => rngPct(r.recall) },
+        { t: 'F1', r: r => rngNum(r.f1) }, { t: 'Latenz', r: r => r.detection_latency_ms == null ? 'unbekannt' : Math.round(r.detection_latency_ms) + ' ms' },
+        { t: 'Coverage', r: r => rngPct(r.coverage) }, { t: 'Alert-Erfolg', r: r => rngPct(r.alert_generation_success_rate) }
+      ], d.items, { empty: 'Noch keine Metriken berechnet' })));
+  };
+
+  VIEWS['range-mitre'] = async function () {
+    return rngRender('MITRE ATT&CK Matrix', 'Techniken mit erwarteten, erkannten und verpassten Detections.',
+      [], ['/api/range/mitre/matrix'], d => panel('Matrix', table([
+        { t: 'Taktik', r: r => esc(r.tactic) }, { t: 'Code', r: r => esc(r.code) },
+        { t: 'Technik', r: r => esc(r.name) }, { t: 'Erwartet', r: r => num(r.expected), num: true },
+        { t: 'Erkannt', r: r => num(r.detected), num: true }, { t: 'Verpasst', r: r => num(r.missed), num: true }
+      ], d.items, { empty: 'Keine Techniken katalogisiert' })));
+  };
+
+  VIEWS['range-gaps'] = async function () {
+    return rngRender('Detection Gaps', 'Lücken entstehen nur aus tatsächlich verpassten oder grundlosen Detections.',
+      [], ['/api/range/mitre/matrix', '/api/range/validation?limit=200'], (matrix, validation) =>
+      rngKpis([['Technik-Lücken', matrix.gaps.length, '', '--orange'],
+        ['False Negatives', validation.items.filter(x => x.outcome === 'false_negative').length, '', '--red'],
+        ['False Positives', validation.items.filter(x => x.outcome === 'false_positive').length, '', '--orange']]) +
+      panel('Technik-Lücken', table([
+        { t: 'Code', r: r => esc(r.code) }, { t: 'Technik', r: r => esc(r.name) },
+        { t: 'Taktik', r: r => esc(r.tactic) }, { t: 'Erwartet', r: r => num(r.expected), num: true }
+      ], matrix.gaps, { empty: 'Keine Technik-Lücke festgestellt' })) +
+      panel('Fehlklassifikationen', table([
+        { t: 'Ergebnis', r: r => esc(r.outcome) }, { t: 'Regel', r: r => esc(r.rule_id) },
+        { t: 'Detail', r: r => esc(r.detail) }
+      ], validation.items.filter(x => x.outcome !== 'true_positive' && x.outcome !== 'true_negative'),
+      { empty: 'Keine Fehlklassifikation' })));
+  };
+
+  VIEWS['range-timeline'] = async function () {
+    return rngLatest('Simulation Timeline', 'Chronologie aus generierten Events und tatsächlichen Detections.',
+      [], uid => api('/api/range/runs/' + encodeURIComponent(uid) + '/timeline'),
+      (run, d) => panel('Timeline ' + esc(run.run_uid), table([
+        { t: 'Zeit', r: r => esc(short(r.ts)), ts: true }, { t: 'Art', r: r => esc(r.kind) },
+        { t: 'Typ/Regel', r: r => esc(r.event_type || r.rule_id || '–') },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Severity', r: r => esc(r.severity) },
+        { t: 'MITRE', r: r => esc(r.mitre || '–') }, { t: 'Detail', r: r => esc(r.detail || r.id || '') }
+      ], d.steps, { empty: 'Keine Timeline' })));
+  };
+
+  VIEWS['range-replay'] = async function () {
+    return rngLatest('Replay', 'Schrittweise Wiedergabe bereits aufgezeichneter Simulationsergebnisse ohne erneute Ausführung.',
+      [], uid => api('/api/range/runs/' + encodeURIComponent(uid) + '/replay', { method: 'POST', body: '{}' }),
+      (run, d) => rngNote(['Replay zeigt nur aufgezeichnete Schritte; es werden keine Events erneut erzeugt.']) +
+      panel('Replay ' + esc(run.run_uid), table([
+        { t: 'Schritt', r: r => num(r.step), num: true }, { t: 'Zeit', r: r => esc(short(r.ts)), ts: true },
+        { t: 'Art', r: r => esc(r.kind) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Ergebnis', r: r => esc(r.detail || r.id || '–') }
+      ], d.replay, { empty: 'Keine Replay-Schritte' })));
+  };
+
+  VIEWS['range-rules'] = async function () {
+    const actions = can('range.rule.manage') ? [] : ['<span class="pill">Nur Lesen</span>'];
+    return rngRender('Simulation Rules', 'Regeln nutzen die bestehende Detection-Bedingungslogik; keine zweite Engine.',
+      actions, ['/api/range/rules'], d => panel('Regeln', table([
+        { t: 'ID', r: r => esc(r.rule_id) }, { t: 'Name', r: r => esc(r.name) },
+        { t: 'Kategorie', r: r => esc(r.category) }, { t: 'Severity', r: r => esc(r.severity) },
+        { t: 'MITRE', r: r => esc(r.mitre) }, { t: 'Version', r: r => num(r.version), num: true },
+        { t: 'Aktiv', r: r => r.enabled ? 'ja' : 'nein' },
+        { t: 'Aktion', r: r => can('range.rule.manage') ?
+          '<button class="btn ghost small" type="button" data-rng="toggle-rule" data-id="' + esc(r.rule_id) +
+          '" data-enabled="' + (r.enabled ? '0' : '1') + '">' + (r.enabled ? 'Deaktivieren' : 'Aktivieren') + '</button>' : '–' }
+      ], d.items, { empty: 'Keine Regeln' })));
+  };
+
+  VIEWS['range-rule-history'] = async function () {
+    return rngRender('Rule History', 'Änderungen an Simulationsregeln mit Actor und Begründung im zentralen Audit.',
+      [], ['/api/range/rules/history'], d => panel('Historie', table([
+        { t: 'Regel', r: r => esc(r.rule_id) }, { t: 'Aktion', r: r => esc(r.action) },
+        { t: 'Alt', r: r => esc(r.old_value) }, { t: 'Neu', r: r => esc(r.new_value) },
+        { t: 'Actor', r: r => esc(r.actor) }, { t: 'Zeit', r: r => esc(short(r.created_at)), ts: true }
+      ], d.items, { empty: 'Keine Regeländerungen' })));
+  };
+
+  VIEWS['range-alerts'] = async function () {
+    return rngLatest('Synthetic Alerts', 'Kontrollierte Alerts mit PHASE16-Namespace; keine SOAR-Ausführung.',
+      [], uid => api('/api/range/runs/' + encodeURIComponent(uid)),
+      (run, d) => panel('Alerts', table([
+        { t: 'Alert-ID', r: r => esc(r.alert_id) }, { t: 'Regel', r: r => esc(r.rule_id) },
+        { t: 'Event', r: r => esc(r.event_uid) }, { t: 'Erzeugt', r: r => esc(short(r.detected_at)), ts: true },
+        { t: 'Begründung', r: r => esc(r.reason) }
+      ], d.actual.filter(x => x.alert_id), { empty: 'Keine Alerts erzeugt' })));
+  };
+
+  VIEWS['range-reports'] = async function () {
+    return rngRender('Range Reports', 'Validierungsbericht mit Datenstand, Zeitraum und Bewertungsmethode.',
+      [], ['/api/range/reports?days=7'], d => rngKpis([
+        ['Zeitraum', d.window_days + ' Tage', '', '--cyan'],
+        ['Läufe', d.runs.length, '', '--cyan'],
+        ['MITRE-Techniken', d.mitre.length, '', '--cyan']
+      ]) + rngNote(d.sources) + panel('Läufe im Bericht', table([
+        { t: 'Lauf', r: r => esc(r.run_uid) }, { t: 'Szenario', r: r => esc(r.scenario_uid) },
+        { t: 'Status', r: r => esc(r.status) }, { t: 'Ergebnis', r: r => esc(JSON.stringify(r.summary)).slice(0, 160) }
+      ], d.runs, { empty: 'Keine Läufe im Zeitraum' })));
+  };
+
+  VIEWS['range-audit'] = async function () {
+    return rngRender('Range Audit', 'Range-spezifische Ereignisse; zusätzlich schreibt jeder Schritt ins zentrale audit_log.',
+      [], ['/api/range/audit'], d => panel('Audit-Ereignisse', table([
+        { t: 'Lauf', r: r => esc(r.run_uid) }, { t: 'Aktion', r: r => esc(r.action) },
+        { t: 'Actor', r: r => esc(r.actor) }, { t: 'Detail', r: r => esc(r.detail) },
+        { t: 'Zeit', r: r => esc(short(r.created_at)), ts: true }
+      ], d.items, { empty: 'Keine Range-Audit-Ereignisse' })));
+  };
+
+  VIEWS['range-settings'] = async function () {
+    const actions = can('range.settings.manage') ?
+      ['<button class="btn" type="button" data-rng="save-settings">Einstellungen speichern</button>'] : [];
+    return rngRender('Settings', 'Egress, destruktive Aktionen und simulated_only sind serverseitig dauerhaft gesperrt.',
+      actions, ['/api/range/settings'], d => rngNote([
+        'Egress: ' + (d.egress_allowed ? 'erlaubt' : 'deaktiviert'),
+        'Destruktive Aktionen: ' + (d.destructive_actions_allowed ? 'erlaubt' : 'deaktiviert'),
+        'Simulated only: ' + (d.simulated_only ? 'ja' : 'nein')
+      ]) + panel('Einstellungen', table([
+        { t: 'Schlüssel', r: r => esc(r.key) },
+        { t: 'Wert', r: r => '<input type="number" data-rng-setting="' + esc(r.key) + '" value="' + esc(r.value) + '"' +
+          (can('range.settings.manage') ? '' : ' disabled') + '>' },
+        { t: 'Quelle', r: r => esc(r.source) }
+      ], d.items, { empty: 'Keine Einstellungen' })));
+  };
+
+  async function rngRunDetail(uid) {
+    try {
+      const d = await api('/api/range/runs/' + encodeURIComponent(uid));
+      rngModal('Lauf ' + d.run_uid, '<div class="qa-detail">' + rngKV({
+        'Szenario': d.scenario_uid, 'Status': d.status, 'Namespace': d.namespace,
+        'Seed': d.seed, 'Actor': d.requested_by, 'Begründung': d.reason,
+        'Egress': d.egress_enabled ? 'ja' : 'nein',
+        'Destruktive Aktionen': d.destructive_actions_allowed ? 'ja' : 'nein',
+        'Ergebnis': JSON.stringify(d.summary)
+      }) + '</div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function handleRngClick(el) {
+    const act = el.dataset.rng;
+    const id = el.dataset.id;
+    try {
+      if (act === 'start-run') {
+        const scenarios = await api('/api/range/scenarios');
+        rngForm('Harmlose Simulation starten', [
+          { id: 'scenario_uid', label: 'Szenario', type: 'select', value: id || (scenarios.items[0] || {}).scenario_uid,
+            options: scenarios.items.map(s => [s.scenario_uid, s.name]), required: true },
+          rngReason()
+        ], async p => api('/api/range/runs', { method: 'POST',
+          body: JSON.stringify({ scenario_uid: p.scenario_uid, reason: p.reason }) }));
+      } else if (act === 'cancel-run') {
+        rngForm('Simulation abbrechen', [rngReason()], async p =>
+          api('/api/range/runs/' + encodeURIComponent(id) + '/cancel',
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'run-detail') await rngRunDetail(id);
+      else if (act === 'toggle-rule') {
+        rngForm('Simulationsregel ändern', [rngReason()], async p =>
+          api('/api/range/rules/' + encodeURIComponent(id), { method: 'PATCH',
+            body: JSON.stringify({ enabled: el.dataset.enabled === '1', reason: p.reason }) }));
+      } else if (act === 'save-settings') {
+        const updates = {};
+        $$('[data-rng-setting]').forEach(input => { updates[input.dataset.rngSetting] = Number(input.value); });
+        rngForm('Einstellungen speichern', [rngReason()], async p =>
+          api('/api/range/settings', { method: 'POST',
+            body: JSON.stringify({ updates: updates, reason: p.reason }) }));
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'rng-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#rng-form [data-rng-field]').forEach(field => { payload[field.dataset.rngField] = field.value.trim(); });
+    const fn = S.rngSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.rngSubmit = null;
       toast('Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { toast(err.message, 'err'); }

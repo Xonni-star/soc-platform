@@ -408,3 +408,9 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .qa-form input,.qa-form select,.qa-form textarea{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:7px 8px}
 .qa-detail h3{margin:12px 0 4px;font-size:12px;color:var(--muted)}
 .json-view{white-space:pre-wrap;word-break:break-word;max-height:380px;overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);padding:10px;font-size:11px}
+/* P16 – SOC CYBER RANGE:Results and isolation indicators. */
+.pill.true_positive,.pill.completed{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+.pill.false_positive,.pill.cancelled,.pill.running{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.false_negative,.pill.error{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+.pill.queued{color:var(--muted)}
+[data-rng-setting]{max-width:190px}
