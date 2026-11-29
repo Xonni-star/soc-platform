@@ -44,8 +44,14 @@ def test_ingest_token_and_pipeline(client, admin_headers):
         "payload": {"message": f"{marker} suspicious login from 198.19.0.9", "severity": "high"},
         "source": "pytest-agent", "format": "json"})
     assert response.status_code == 200, response.text
-    assert worker.process_batch() >= 1
+    # Der Hintergrund-Worker kann den Batch bereits verarbeitet haben; dann liefert
+    # process_batch() 0, obwohl das Event sichtbar ist. Entscheidend ist das Ergebnis.
+    processed = worker.process_batch()
     events = client.get("/api/events", headers=admin_headers, params={"q": marker, "demo": "all"})
+    if events.status_code != 200 or events.json()["total"] < 1:
+        processed += worker.process_batch()
+        events = client.get("/api/events", headers=admin_headers, params={"q": marker, "demo": "all"})
+    assert processed >= 1 or events.json()["total"] >= 1
     assert events.status_code == 200 and events.json()["total"] >= 1
     row = events.json()["items"][0]
     assert row["is_demo"] == 0

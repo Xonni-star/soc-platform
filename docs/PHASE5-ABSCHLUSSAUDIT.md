@@ -107,3 +107,21 @@ Browser-Smoke (isoliertes `SOC_DATA_DIR`, Loopback, Admin-Zugang): alle neuen Vi
 ## 9. Abschluss
 
 Phase 5 ist lokal vollständig implementiert, getestet und dokumentiert. Es bestehen keine offenen P0-/P1-Befunde aus der Phase-5-Prüfung. Nicht verifizierte externe Systeme sind in Abschnitt 4 und in `docs/PHASE5-LIVE-MONITORING.md` ausdrücklich gekennzeichnet. Der Branch bleibt zur Review lokal erhalten; es wurden keine destruktiven Änderungen an produktiven Daten vorgenommen.
+
+
+---
+
+## Nachtrag 2026-11-29 – GitHub-Veröffentlichung
+
+Zum Zeitpunkt des ursprünglichen Berichts gab es in dieser Umgebung kein
+Git-Remote und kein `gh`-CLI; Push und Pull Request waren nicht möglich.
+Inzwischen ist GitHub CLI `2.23.0` installiert und als `Xonni-star` angemeldet;
+`origin = https://github.com/Xonni-star/soc-platform.git`. Alle 27 lokalen
+Branches wurden am 2026-11-29 dorthin gepusht. Es wurden **keine** Pull
+Requests erstellt und **keine** Branches gemergt. `data/` und `.env` sind via
+`.gitignore` ausgeschlossen; keine Secrets oder Datenbankdateien wurden
+übertragen.
+
+Der GitHub-Remote ist ausschließlich Quellcode-Verwaltung und keine
+Fachintegration mit `SecurityOps Platform`. Details: `docs/P32_FINAL_REPORT.md`,
+Abschnitt 8.

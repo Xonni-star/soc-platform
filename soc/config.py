@@ -256,6 +256,44 @@ PATCH_RISK_WARN_RATIO = float(os.getenv("SOC_PATCH_RISK_WARN_RATIO", "0.8"))
 PATCH_CONNECTOR_KINDS = ("ticketing", "asset", "patch_source", "identity",
                          "notification", "ai")
 
+# Phase 30: SOC Metrics, Performance & Executive Intelligence. P30 aggregiert nur
+# lokal vorhandene SOC-Daten. Externe Feeds, KI, Kosten-, HR-Feeds, automatische
+# Veröffentlichung und externer Versand sind hart deaktiviert.
+SECMETRICS_EXTERNAL_FEED_ENABLED = False
+SECMETRICS_EXTERNAL_AI_ENABLED = False
+SECMETRICS_EXTERNAL_COST_FEED_ENABLED = False
+SECMETRICS_HR_FEED_ENABLED = False
+SECMETRICS_AUTO_PUBLISH_ENABLED = False
+SECMETRICS_EXTERNAL_NOTIFICATIONS_ENABLED = False
+SECMETRICS_REQUIRED_APPROVALS = 2
+SECMETRICS_MAX_DOC_BYTES = int(os.getenv("SOC_SECMETRICS_MAX_DOC_BYTES", "524288"))
+SECMETRICS_MAX_ITEMS = int(os.getenv("SOC_SECMETRICS_MAX_ITEMS", "500"))
+SECMETRICS_MAX_REPORT_ROWS = int(os.getenv("SOC_SECMETRICS_REPORT_MAX_ROWS", "5000"))
+SECMETRICS_MAX_INLINE_CHARS = int(os.getenv("SOC_SECMETRICS_INLINE_CHARS", "512"))
+SECMETRICS_TREND_WINDOW_DAYS = int(os.getenv("SOC_SECMETRICS_TREND_WINDOW_DAYS", "30"))
+SECMETRICS_FORECAST_DAYS = int(os.getenv("SOC_SECMETRICS_FORECAST_DAYS", "30"))
+SECMETRICS_CONNECTOR_KINDS = ("source", "cost", "hr", "ai", "notification", "executive")
+
+# Phase 31: Global Threat Intelligence & Geopolitical Risk. P31 referenziert
+# ausschließlich lokal vorhandene Daten aus P7 (System of Record für IOCs,
+# Actors, Campaigns, MITRE und Feeds) und P8 (Owner von Vulnerabilities/Assets).
+# Externe Feeds, Live-Collection, externe KI, externe Benachrichtigungen und
+# automatische Attribution sind hart deaktiviert – auch per Environment.
+GTINTEL_EXTERNAL_FEED_ENABLED = False
+GTINTEL_CONNECTOR_VERIFICATION_ENABLED = False
+GTINTEL_EXTERNAL_AI_ENABLED = False
+GTINTEL_EXTERNAL_NOTIFICATIONS_ENABLED = False
+GTINTEL_LIVE_COLLECTION_ENABLED = False
+GTINTEL_AUTO_ATTRIBUTION_ENABLED = False
+GTINTEL_REQUIRED_APPROVALS = 2
+GTINTEL_MAX_DOC_BYTES = int(os.getenv("SOC_GTINTEL_MAX_DOC_BYTES", "524288"))
+GTINTEL_MAX_ITEMS = int(os.getenv("SOC_GTINTEL_MAX_ITEMS", "500"))
+GTINTEL_MAX_REPORT_ROWS = int(os.getenv("SOC_GTINTEL_REPORT_MAX_ROWS", "5000"))
+GTINTEL_MAX_INLINE_CHARS = int(os.getenv("SOC_GTINTEL_INLINE_CHARS", "512"))
+GTINTEL_TREND_WINDOW_DAYS = int(os.getenv("SOC_GTINTEL_TREND_WINDOW_DAYS", "30"))
+GTINTEL_CONNECTOR_KINDS = ("source", "feed", "ti", "actor", "campaign", "geo",
+                           "ai", "notification", "executive")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

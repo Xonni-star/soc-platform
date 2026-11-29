@@ -471,12 +471,12 @@ def p27_imported(client, admin_headers):
 def test_schema_v27_additive_and_idempotent():
     db.init_db()
     db.init_db()
-    assert db.SCHEMA_VERSION == 27
+    assert db.SCHEMA_VERSION >= 27
     assert hasattr(db, "SCHEMA27")
     assert hasattr(db, "SCHEMA26")
     with db.session() as con:
         version = int(db.one(con, "SELECT value FROM schema_meta WHERE key='version'")["value"])
-        assert version == 27
+        assert version >= 27
         tables = [r["name"] for r in db.rows(
             con, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'p27_%'")]
         assert sorted(tables) == sorted(PATCH_TABLES)

@@ -181,3 +181,21 @@ curl -sS -X POST http://127.0.0.1:8443/api/auth/emergency \
 ```
 
 Die Antwort enthält einen Token mit Scope `password_reset`. Damit ist ausschließlich `/api/auth/password` erreichbar; nach dem Passwortwechsel ist eine normale Anmeldung nötig. Der Code ist danach ungültig, der Vorgang wird als `emergency_access_used` mit Schweregrad `critical` protokolliert. Einen neuen Notfallcode stellt nur ein Super Admin über `POST /api/admin/users/{id}/emergency-code` aus; die Antwort wird einmal angezeigt und nicht in der Datei gespeichert.
+
+
+---
+
+## Nachtrag 2026-11-29 – GitHub-Veröffentlichung
+
+Zum Zeitpunkt des ursprünglichen Berichts gab es in dieser Umgebung kein
+Git-Remote und kein `gh`-CLI; Push und Pull Request waren nicht möglich.
+Inzwischen ist GitHub CLI `2.23.0` installiert und als `Xonni-star` angemeldet;
+`origin = https://github.com/Xonni-star/soc-platform.git`. Alle 27 lokalen
+Branches wurden am 2026-11-29 dorthin gepusht. Es wurden **keine** Pull
+Requests erstellt und **keine** Branches gemergt. `data/` und `.env` sind via
+`.gitignore` ausgeschlossen; keine Secrets oder Datenbankdateien wurden
+übertragen.
+
+Der GitHub-Remote ist ausschließlich Quellcode-Verwaltung und keine
+Fachintegration mit `SecurityOps Platform`. Details: `docs/P32_FINAL_REPORT.md`,
+Abschnitt 8.

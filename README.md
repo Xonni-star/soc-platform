@@ -4,6 +4,23 @@ Ein eigenständiges Security Operations Center mit SIEM-/SOAR-Grundfunktionen, I
 
 **Wichtig:** Dieses Projekt ist unabhängig von `SecurityOps-Platform`. Es gibt keine Verbindung zu dessen GitHub-Repository, Datenbank, Benutzern, Modulen oder APIs. Es wurden keine Produktivdienste (Mailserver, Nginx auf 80/443, `pi-monitor` auf 127.0.0.1:8080) verändert.
 
+## Repository (Stand 2026-11-29)
+
+- **GitHub:** <https://github.com/Xonni-star/soc-platform> (öffentlich)
+- **Clone:** `git clone https://github.com/Xonni-star/soc-platform.git`
+- **Default-Branch:** `main`; alle 27 lokalen Branches wurden am 2026-11-29
+  gepusht, u. a. `feature/p27-vulnerability-remediation-patch-management`,
+  `feature/p30-soc-metrics-performance-executive-intelligence`,
+  `feature/p31-global-threat-intelligence-geopolitical-risk` und
+  `feature/p32-system-integration-production-readiness`.
+- Keine Pull Requests, keine Merges, keine Tags, keine Force-Pushes.
+- `data/` und `.env` sind via `.gitignore` ausgeschlossen; Secrets, Tokens und
+  `data/soc.sqlite3` wurden nicht veröffentlicht.
+- Der GitHub-Remote dient ausschließlich der Quellcode-Verwaltung; er ist keine
+  Verbindung zu `SecurityOps Platform` und kein Backup.
+- Abschluss- und Integrationsdoku: `docs/P32_FINAL_REPORT.md`,
+  `docs/P32_PRODUCTION_READINESS.md` und die weiteren `docs/P32_*.md`.
+
 ## 1. Funktionsumfang
 
 - Echte SIEM-Pipeline: REST-Ingest, Syslog UDP/TCP/TLS, Validierung, unveränderte Rohspeicherung, Normalisierung auf ECS/OCSF, getrennte Anreicherung, Kategorisierung, Detection Rules, fünf Korrelationsszenarien, Alerts mit Dedup/Suppression/Eskalation und SOAR-Auswertung.
@@ -12,7 +29,7 @@ Ein eigenständiges Security Operations Center mit SIEM-/SOAR-Grundfunktionen, I
 - SQLite/WAL als lokale Datenbank; keine externe Datenbank erforderlich.
 - Incident-Lebenszyklus mit Status, Zuweisung, Kommentaren, Beweisen, Aktionen, Eskalation und Abschlussbericht.
 - SOAR mit Freigabepflicht für `block_ip`, `isolate_endpoint` und `change_firewall`. Freigaben werden auditiert; die Plattform führt keine destruktiven Aktionen aus.
-- Rollbasiertes Zugriffsmodell mit sieben Rollen, MFA/TOTP, Argon2id-Passwort-Hashes (Legacy-PBKDF2 verifizierbar), JWT-Sessions, Audit-Log und verschlüsselten Secrets.
+- Rollbasiertes Zugriffsmodell mit acht Rollen (`admin`, `soc_admin`, `soc_manager`, `analyst_l1`–`l3`, `auditor`, `read_only`), MFA/TOTP, Argon2id-Passwort-Hashes (Legacy-PBKDF2 verifizierbar), JWT-Sessions, Audit-Log und verschlüsselten Secrets.
 - Live-WebSocket `/ws/live` für Ereignisströmung und Benachrichtigungen.
 - Echte Exporte: Lagebericht als PDF und CSV-Exporte für Events, Alerts, Incidents, IoCs, Assets, Vulnerabilities und Audit.
 - Vanilla-JS-SPA ohne externe CDN-Abhängigkeiten; responsives Dark Theme.
@@ -20,6 +37,10 @@ Ein eigenständiges Security Operations Center mit SIEM-/SOAR-Grundfunktionen, I
 - Phase-5-Live-Monitoring mit echten Events/s, Events/Minute/Stunde, Queue-, Latenz-, Fehler- und Quellenstatus, Live Event Stream mit Filtern/Drilldown/CSV-Export, zentraler Datenquellen-/Collector-/Agentenverwaltung und technischer Ingestion-Health getrennt von Security-Alerts.
 - Wazuh-Connector für Manager-API (Agenten) und Indexer-Alerts, Firewall-Syslog-Normalisierung für pfSense/OPNsense/Fortinet/Sophos/Cisco/Palo Alto und sichere Collector-Ingestion mit kurzlebigen Tokens, Nonce-Replay-Schutz und Secret-Rotation. Externe Systeme bleiben standardmäßig deaktiviert und werden ohne echten Test nicht als verbunden ausgegeben.
 - Berechtigungsbewusste globale Suche und Benachrichtigungszentrale mit Priorität, Verlauf, Referenz und per-User-Lesestatus.
+- P27 Vulnerability Remediation / Patch Operations: 55 Endpunkte, 21 Views und 43 `p27_*`-Tabellen; ohne echtes Deployment.
+- P30 SOC Metrics, Performance & Executive Intelligence: 55 `/api/secmetrics`-Endpunkte, 24 Views, 13 Rechte, 43 `p30_*`-Tabellen; nur lesende Aggregation, lokale deterministische KI, keine HR-/Kosten-Feeds.
+- P31 Global Threat Intelligence & Geopolitical Risk: 55 `/api/global-threat-intelligence`-Endpunkte, 24 Views, 21 Rechte, 43 `p31_*`-Tabellen; Connectoren `prepared_unverified`, keine Live-Feeds und keine automatische Attribution.
+- P32 System Integration & Production Readiness: 15 Dokumente unter `docs/P32_*.md`; inventory, Audits, Tests, Betrieb und echte Statusbewertung. Keine neuen Fachfunktionen.
 
 ## 2. Schnellstart lokal
 
@@ -198,7 +219,7 @@ PY
 .venv/bin/pytest -q
 ```
 
-Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand: **66 Tests bestanden**, 1 Starlette/httpx-Deprecation-Warning (API, Pipeline, RBAC, Regressions, Phase 2–5 inklusive Ingestion, Normalisierung, Explorer, Korrelation, Rules/SIGMA, Alerts, Queue, Collector-Auth, Wazuh-Logik, Health, Lastmessung). Browserprüfungen sind in `docs/PHASE2-BROWSER-TESTS.md`, `docs/SIEM-PHASE4-AUDIT.md` und `docs/PHASE5-LIVE-MONITORING.md` dokumentiert; gemessene Lastwerte ebendort.
+Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand (Verifikation auf dem P32-Branch, 2026-11-29): **443 passed, 1 skipped, 3 warnings in 305,58 s** (Exit-Code 0); 395 Testfunktionen ergeben durch Parametrisierung 443 Fälle. Der einzige Skip ist der optionale Demo-Readonly-Benutzer in `tests/test_phase30.py`. Die drei Warnungen sind zwei doppelte OpenAPI-Operation-IDs (`intelligence.py`, `governance.py`) und eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`. Details: `docs/P32_TEST_REPORT.md`. Ältere Browserprüfungen und Lastwerte stehen in `docs/PHASE2-BROWSER-TESTS.md`, `docs/SIEM-PHASE4-AUDIT.md` und `docs/PHASE5-LIVE-MONITORING.md`; die P27/P30/P31-Browserprüfungen in den jeweiligen `P*_TEST_REPORT.md`.
 
 ## 8. Docker / Compose
 
@@ -233,6 +254,9 @@ Compose veröffentlicht nur `127.0.0.1:8443`. Im Container läuft Uvicorn auf `0
 - Externe Threat-Intel-Integrationen benötigen gültige Zugangsdaten und Netzwerkzugriff; ohne Test bleiben sie `not_configured`. Wazuh, Windows Event Forwarding, echte Firewalls und entfernte Collector wurden in Phase 5 **nicht gegen echte Zielsysteme verifiziert**; der HTTP-Transport von Wazuh wurde nur gemockt getestet.
 - SOAR-Freigaben dokumentieren die manuelle Umsetzung; die Plattform greift nicht in Firewalls, IPs oder Endpoints ein.
 - Die Phase-1-Browserprüfung nutzte eine 390px-Viewport-Emulation. In Phase 2 wurden die echten `@media`-Regeln im Browser angewendet und der Drawer geprüft; eine erneute Touch-Emulation steht noch aus.
+- **P23 Network Intelligence, P28 Security Architecture und P29 Supply Chain sind nicht implementiert** (kein Modul, kein Testmarker, keine API/Views). P7–P10 haben Marker ohne eigene Testdateien; P9 ist nur implizit über P4/P5 abgedeckt.
+- Die Produktivdatenbank `data/soc.sqlite3` wurde während P30 versehentlich additiv von Schema 27 auf 28 migriert; der Original-Hash ist nicht wiederherstellbar und es wurde kein Backup gefunden. Aktuell `SCHEMA_VERSION = 29`, 528 Tabellen. P31 hat die Datei nicht verändert; der Modus `0644` ist ein offener Befund.
+- Aktuell **nicht produktionsreif**; mit Bedingungen für lokale Weiterentwicklung geeignet. Keine verifizierten Produktiv-Deployments, kein TLS-Reverse-Proxy, kein externes Backup, kein Produktiv-Benchmark und keine SLAs. Bewertung: `docs/P32_PRODUCTION_READINESS.md`.
 
 ## 11. Projektstruktur
 
@@ -241,7 +265,7 @@ soc-platform/
 ├── soc/                 # FastAPI-App, Pipeline, Sicherheit, Router, Berichte
 ├── static/              # SPA, CSS, Charts
 ├── tests/               # Backend-, API-, Pipeline-, RBAC-, Phasen-2/3/4/5-Prüfungen
-├── docs/                # ADRs, Abschlussbericht, IAM-, SIEM- und Phase-5-Prüfberichte
+├── docs/                # ADRs, Phasenberichte, IAM/SIEM-Audits und P32_Abschlussdokumente
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .env.example
