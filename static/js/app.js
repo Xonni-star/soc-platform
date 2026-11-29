@@ -1429,7 +1429,7 @@
   function renderRiskCaseTab(tab) {
     const d = window.__riskCaseDetail;
     if (!d) return;
-    $$('#rc-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    $$('#inc-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     const node = $('#rc-tab-body');
     if (!node) return;
     node.innerHTML = tab === 'links' ? table([
@@ -3897,7 +3897,7 @@
     if (mb) { await doModalAction(mb); return; }
     const tab = e.target.closest('[data-tab]');
     if (tab) {
-      if ($('#rc-tabs') && $('#rc-tabs').contains(tab)) renderRiskCaseTab(tab.dataset.tab);
+      if (window.__riskCaseDetail && $('#modal-root') && $('#modal-root').contains(tab)) renderRiskCaseTab(tab.dataset.tab);
       else renderIncidentTab(tab.dataset.tab);
       return;
     }
