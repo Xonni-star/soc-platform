@@ -305,7 +305,27 @@
     'assets-adoption': 'assets.view',
     'assets-reports': 'assets.view',
     'assets-settings': 'assets.view',
-    'assets-audit': 'assets.view'
+    'assets-audit': 'assets.view',
+    'identity-dashboard': 'identity.view',
+    'identity-inventory': 'identity.view',
+    'role-catalog': 'identity.view',
+    'permission-catalog': 'identity.view',
+    'effective-access': 'identity.view',
+    'privileged-access': 'identity.view',
+    'mfa-posture': 'identity.view',
+    'session-monitor': 'identity.view',
+    'login-activity': 'identity.view',
+    'auth-events': 'identity.view',
+    'identity-systems': 'identity.view',
+    'access-dependencies': 'identity.view',
+    'secrets-inventory': 'identity.view',
+    'secret-rotation': 'identity.view',
+    'dormant-accounts': 'identity.view',
+    'risk-scoring': 'identity.view',
+    'identity-findings': 'identity.view',
+    'access-reviews': 'identity.view',
+    'identity-audit': 'identity.view',
+    'identity-settings': 'identity.view'
   };
 
   function applyNavPermissions() {
@@ -731,7 +751,27 @@
     'assets-adoption': 'Discovery Adoption',
     'assets-reports': 'Asset Reports',
     'assets-settings': 'Asset Settings',
-    'assets-audit': 'Asset Audit'
+    'assets-audit': 'Asset Audit',
+    'identity-dashboard': 'Identity Dashboard',
+    'identity-inventory': 'Identity Inventory',
+    'role-catalog': 'Role Catalog',
+    'permission-catalog': 'Permission Catalog',
+    'effective-access': 'Effective Access',
+    'privileged-access': 'Privileged Access',
+    'mfa-posture': 'MFA Posture',
+    'session-monitor': 'Session Monitor',
+    'login-activity': 'Login Activity',
+    'auth-events': 'Auth Events',
+    'identity-systems': 'Identity Systems',
+    'access-dependencies': 'Access Dependencies',
+    'secrets-inventory': 'Secrets Inventory',
+    'secret-rotation': 'Secret Rotation',
+    'dormant-accounts': 'Dormant Accounts',
+    'risk-scoring': 'Risk Scoring',
+    'identity-findings': 'Identity Findings',
+    'access-reviews': 'Access Reviews',
+    'identity-audit': 'Identity Audit',
+    'identity-settings': 'Identity Settings'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -814,6 +854,26 @@
     'assets-reports': 'SOC ASSET INTELLIGENCE',
     'assets-settings': 'SOC ASSET INTELLIGENCE',
     'assets-audit': 'SOC ASSET INTELLIGENCE',
+    'identity-dashboard': 'SOC IDENTITY INTELLIGENCE',
+    'identity-inventory': 'SOC IDENTITY INTELLIGENCE',
+    'role-catalog': 'SOC IDENTITY INTELLIGENCE',
+    'permission-catalog': 'SOC IDENTITY INTELLIGENCE',
+    'effective-access': 'SOC IDENTITY INTELLIGENCE',
+    'privileged-access': 'SOC IDENTITY INTELLIGENCE',
+    'mfa-posture': 'SOC IDENTITY INTELLIGENCE',
+    'session-monitor': 'SOC IDENTITY INTELLIGENCE',
+    'login-activity': 'SOC IDENTITY INTELLIGENCE',
+    'auth-events': 'SOC IDENTITY INTELLIGENCE',
+    'identity-systems': 'SOC IDENTITY INTELLIGENCE',
+    'access-dependencies': 'SOC IDENTITY INTELLIGENCE',
+    'secrets-inventory': 'SOC IDENTITY INTELLIGENCE',
+    'secret-rotation': 'SOC IDENTITY INTELLIGENCE',
+    'dormant-accounts': 'SOC IDENTITY INTELLIGENCE',
+    'risk-scoring': 'SOC IDENTITY INTELLIGENCE',
+    'identity-findings': 'SOC IDENTITY INTELLIGENCE',
+    'access-reviews': 'SOC IDENTITY INTELLIGENCE',
+    'identity-audit': 'SOC IDENTITY INTELLIGENCE',
+    'identity-settings': 'SOC IDENTITY INTELLIGENCE',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -6213,6 +6273,8 @@
     if (qaTarget) { await handleQaClick(qaTarget); return; }
     const rngTarget = e.target.closest('[data-rng]');
     if (rngTarget) { await handleRngClick(rngTarget); return; }
+    const idnTarget = e.target.closest('[data-idn]');
+    if (idnTarget) { await handleIdnClick(idnTarget); return; }
     const assTarget = e.target.closest('[data-ass]');
     if (assTarget) { await handleAssClick(assTarget); return; }
     const frnTarget = e.target.closest('[data-frn]');
@@ -7943,6 +8005,490 @@
       closeModal();
       S.assSubmit = null;
       toast('Asset-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  // ---------- P19 – IDENTITY INTELLIGENCE & ACCESS SECURITY ----------
+
+  function idnHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function idnRefresh() { return '<button class="btn ghost small" type="button" data-act="refresh">Aktualisieren</button>'; }
+  function idnKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1], k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function idnBtn(id, title) {
+    return '<button class="btn ghost small" type="button" data-idn="identity-detail" data-id="' +
+      esc(id) + '">' + esc(title) + '</button>';
+  }
+  function idnPill(value) {
+    const key = String(value == null ? 'unbekannt' : value);
+    return '<span class="pill ' + esc(key) + '">' + esc(key) + '</span>';
+  }
+  function idnForm(title, fields, submitFn) {
+    S.idnSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-idn-field="' + esc(f.id) + '">' + (f.options || []).map(o =>
+          '<option value="' + esc(o[0]) + '"' + (value === String(o[0]) ? ' selected' : '') + '>' +
+          esc(o[1]) + '</option>').join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        input = '<textarea data-idn-field="' + esc(f.id) + '" rows="3">' + esc(value) + '</textarea>';
+      } else if (f.type === 'number') {
+        input = '<input type="number" data-idn-field="' + esc(f.id) + '" value="' + esc(value) + '">';
+      } else {
+        input = '<input type="' + esc(f.type || 'text') + '" data-idn-field="' + esc(f.id) +
+          '" value="' + esc(value) + '">';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2></div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="idn-form" class="qa-form">' + body +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function idnReason() { return { id: 'reason', label: 'Begründung', type: 'textarea', required: true }; }
+  async function idnRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => api(p)));
+        const node = $('#idn-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#idn-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = idnHead(title, sub, [idnRefresh()].concat(actions || [])) +
+      '<div id="idn-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function idnIdentityDetail(id) {
+    try {
+      const d = await api('/api/identity/identities/' + encodeURIComponent(id));
+      openModal('<div class="modal-heading"><div><h2>' + esc(d.username) + '</h2></div>' +
+        '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+        '<div class="qa-detail"><h3>Identity</h3><div class="json-view">' +
+        esc(JSON.stringify({ identity: d, note: 'Keine Passwort-, MFA-, Session- oder Geheimniswerte' }, null, 2).slice(0, 7000)) +
+        '</div></div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  function idnDownload(path, body, filename) {
+    fetch(path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' },
+      S.token ? { Authorization: 'Bearer ' + S.token } : {}), body: JSON.stringify(body) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+        a.download = filename; a.click(); URL.revokeObjectURL(a.href); })
+      .catch(e => toast(e.message, 'err'));
+  }
+  function idnRisk(r) {
+    return '<span class="pill ' + (r === 'critical' || r === 'high' ? 'mismatch' :
+      r === 'medium' ? 'missing' : 'good') + '">' + esc(r || 'unbekannt') + '</span>';
+  }
+
+  VIEWS['identity-dashboard'] = async function () {
+    const actions = [];
+    if (can('identity.review.manage')) {
+      actions.push('<button class="btn primary small" type="button" data-idn="refresh">Analyse aktualisieren</button>');
+      actions.push('<button class="btn small" type="button" data-idn="sync-links">Systeme abgleichen</button>');
+    }
+    return idnRender('Identity Intelligence Dashboard',
+      'Identitäten, Berechtigungen, Anmeldungen, Systeme und Risiken aus P3/P4/P11/P18 – ohne Kontenänderungen.',
+      actions, ['/api/identity/overview', '/api/identity/identities?limit=10', '/api/identity/findings?limit=10'],
+      (d, users, findings) => idnKpis([
+        ['Identitäten', d.users_total, 'aktiv: ' + d.users_active],
+        ['Rollen', d.roles], ['Berechtigungen', d.permissions_catalog],
+        ['Privilegiert', d.privileged_users], ['MFA-Lücke', d.mfa_required_gap],
+        ['aktive Sessions', d.active_sessions], ['Logins 24h', d.logins_24h],
+        ['Systeme', d.systems, 'unverifiziert: ' + d.unverified_systems],
+        ['Geheimnisse', d.secrets_tracked, 'nur Metadaten'],
+        ['offene Findings', d.findings_open], ['Reviews', d.reviews_open],
+        ['hohes Risiko', d.high_risk_identities]]) +
+        '<div class="grid two"><section class="panel"><h2>Identitäten</h2>' +
+        table([{ t: 'Benutzer', r: r => idnBtn(r.id, r.username) }, { t: 'Rolle', r: r => esc(r.role) },
+               { t: 'Risiko', r: r => idnRisk(r.risk_level) }, { t: 'MFA', r: r => idnPill(r.mfa_enabled ? 'enabled' : 'disabled') }],
+          users.items, { empty: 'Keine Identitäten' }) + '</section>' +
+        '<section class="panel"><h2>Findings</h2>' +
+        table([{ t: 'Kategorie', r: r => esc(r.category) }, { t: 'Schwere', r: r => idnPill(r.severity) },
+               { t: 'Benutzer', r: r => esc(r.username) }, { t: 'Status', r: r => idnPill(r.status) }],
+          findings.items, { empty: 'Keine Findings' }) + '</section></div>' +
+        '<div class="cmd-note">' + esc(d.note || 'P19 ändert keine Konten, MFA oder Berechtigungen') + '</div>');
+  };
+
+  VIEWS['identity-inventory'] = async function () {
+    return idnRender('Identity Inventory', 'Schreibgeschützte Ansicht der P3-Benutzer inklusive abgeleitetem Risiko.',
+      [], ['/api/identity/identities?limit=500'],
+      d => '<div class="panel"><h2>Identitäten (' + esc(d.total) + ')</h2>' +
+        table([{ t: 'Benutzer', r: r => idnBtn(r.id, r.username) }, { t: 'Name', r: r => esc(r.full_name) },
+               { t: 'Rolle', r: r => esc(r.role) }, { t: 'Status', r: r => idnPill(r.status) },
+               { t: 'MFA', r: r => idnPill(r.mfa_required && !r.mfa_enabled ? 'mfa_gap' : r.mfa_enabled ? 'enabled' : 'disabled') },
+               { t: 'Letzter Login', r: r => esc(short(r.last_login)) },
+               { t: 'Risiko', r: r => idnRisk(r.risk_level) }, { t: 'Score', r: r => esc(r.risk_score) }],
+          d.items, { empty: 'Keine Identitäten' }) + '</div>');
+  };
+
+  VIEWS['role-catalog'] = async function () {
+    return idnRender('Role Catalog', 'Rollen aus iam_catalog und P3-Rollentabelle, mit kritischen Rechten.',
+      [], ['/api/identity/roles'],
+      d => '<div class="panel"><h2>Rollen</h2>' +
+        table([{ t: 'Rolle', r: r => esc(r.role_key) }, { t: 'Label', r: r => esc(r.label) },
+               { t: 'Berechtigungen', r: r => esc(r.permissions) },
+               { t: 'kritisch', r: r => esc(r.critical_permissions) },
+               { t: 'Benutzer', r: r => esc(r.users) }, { t: 'Systemrolle', r: r => idnPill(r.system_role ? 'true' : 'false') }],
+          d.items, { empty: 'Keine Rollen' }) + '</div>');
+  };
+
+  VIEWS['permission-catalog'] = async function () {
+    return idnRender('Permission Catalog', 'Zentraler Berechtigungskatalog; P19 vergibt keine Rechte.',
+      [], ['/api/identity/permissions?limit=500'],
+      d => '<div class="panel"><h2>Berechtigungen (' + esc(d.total) + ')</h2>' +
+        table([{ t: 'Berechtigung', r: r => esc(r.permission) }, { t: 'Beschreibung', r: r => esc(r.label) },
+               { t: 'kritisch', r: r => idnPill(r.critical ? 'high' : 'false') },
+               { t: 'Rollen', r: r => esc(r.roles) }], d.items, { empty: 'Keine Berechtigungen' }) + '</div>');
+  };
+
+  VIEWS['effective-access'] = async function () {
+    const users = await api('/api/identity/identities?limit=500');
+    const first = users.items[0];
+    let d = null;
+    if (first) d = await api('/api/identity/effective-access?user_id=' + encodeURIComponent(first.id));
+    const all = users.items;
+    const load = async (id) => {
+      if (!id) return;
+      const data = await api('/api/identity/effective-access?user_id=' + encodeURIComponent(id));
+      const node = $('#idn-content');
+      if (node) node.innerHTML = '<div class="panel"><h2>Effective Access: ' + esc(data.username) + '</h2>' +
+        '<div class="json-view">' + esc(JSON.stringify(data, null, 2).slice(0, 12000)) + '</div></div>';
+    };
+    $('#main').innerHTML = idnHead('Effective Access',
+      'Rollen plus direkte Allow/Deny-Regeln; nur Lesen – keine Rechterteilung.', [idnRefresh()]) +
+      '<div class="row-actions"><select id="idn-user-select">' + all.map(u =>
+        '<option value="' + esc(u.id) + '">' + esc(u.username) + '</option>').join('') +
+      '</select><button class="btn primary small" type="button" data-idn="effective-access">Anzeigen</button></div>' +
+      '<div id="idn-content">' + (d ? '<div class="panel"><h2>Effective Access: ' + esc(d.username) +
+        '</h2><div class="json-view">' + esc(JSON.stringify(d, null, 2).slice(0, 12000)) +
+        '</div></div>' : loading()) + '</div>';
+    S.idnEffective = load;
+  };
+
+  VIEWS['privileged-access'] = async function () {
+    return idnRender('Privileged Access', 'Konten mit kritischen Berechtigungen, inklusive Risiko und Begründungsbedarf.',
+      [], ['/api/identity/privileged'],
+      d => '<div class="panel"><h2>Privilegierte Identitäten</h2>' +
+        table([{ t: 'Benutzer', r: r => idnBtn(r.user_id, r.username) }, { t: 'Rolle', r: r => esc(r.role) },
+               { t: 'Risiko', r: r => idnRisk(r.risk) },
+               { t: 'kritische Rechte', r: r => '<div class="json-view">' + esc((r.critical_permissions || []).join('\n')) + '</div>' }],
+          d.items, { empty: 'Keine privilegierten Identitäten' }) + '</div>');
+  };
+
+  VIEWS['mfa-posture'] = async function () {
+    return idnRender('MFA Posture', 'MFA-Status ohne Secret-Werte; P19 aktiviert und deaktiviert nichts.',
+      [], ['/api/identity/mfa-posture'],
+      d => '<div class="panel"><h2>MFA-Status</h2>' +
+        table([{ t: 'Benutzer', r: r => idnBtn(r.user_id, r.username) }, { t: 'Rolle', r: r => esc(r.role) },
+               { t: 'MFA aktiv', r: r => idnPill(r.mfa_enabled ? 'enabled' : 'disabled') },
+               { t: 'MFA erforderlich', r: r => idnPill(r.mfa_required ? 'true' : 'false') },
+               { t: 'Status', r: r => idnPill(r.posture) }, { t: 'Secret', r: r => esc(r.secret) },
+               { t: 'Hinweis', r: r => esc(r.note) }], d.items, { empty: 'Keine MFA-Daten' }) + '</div>');
+  };
+
+  VIEWS['session-monitor'] = async function () {
+    return idnRender('Session Monitor', 'Sessions mit maskiertem JTI und ohne CSRF-Hash.',
+      [], ['/api/identity/sessions?active_only=true&limit=200'],
+      d => '<div class="panel"><h2>Aktive Sessions</h2>' +
+        table([{ t: 'JTI', r: r => esc(r.jti) }, { t: 'Benutzer', r: r => esc(r.username || 'unbekannt') },
+               { t: 'Erstellt', r: r => esc(short(r.created_at)) }, { t: 'Ablauf', r: r => esc(short(r.expires_at)) },
+               { t: 'IP', r: r => esc(r.ip || 'unbekannt') }, { t: 'Scope', r: r => esc(r.scope) },
+               { t: 'Zuletzt gesehen', r: r => esc(short(r.last_seen_at)) }],
+          d.items, { empty: 'Keine aktiven Sessions' }) + '</div>');
+  };
+
+  VIEWS['login-activity'] = async function () {
+    return idnRender('Login Activity', 'Anmeldungen aus P3; Begründungen werden redigiert.',
+      [], ['/api/identity/logins?limit=200'],
+      d => '<div class="panel"><h2>Anmeldungen</h2>' +
+        table([{ t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Benutzer', r: r => esc(r.username) },
+               { t: 'Ergebnis', r: r => idnPill(r.result) }, { t: 'Methode', r: r => esc(r.method || 'unbekannt') },
+               { t: 'IP', r: r => esc(r.ip || 'unbekannt') },
+               { t: 'Grund', r: r => esc(r.failure_reason || '–') }], d.items, { empty: 'Keine Anmeldungen' }) + '</div>');
+  };
+
+  VIEWS['auth-events'] = async function () {
+    return idnRender('Auth Events', 'Authentifizierungsereignisse mit redigierten Metadaten.',
+      [], ['/api/identity/auth-events?limit=200'],
+      d => '<div class="panel"><h2>Auth Events</h2>' +
+        table([{ t: 'Zeit', r: r => esc(short(r.ts)) }, { t: 'Typ', r: r => esc(r.event_type) },
+               { t: 'Ergebnis', r: r => idnPill(r.result) }, { t: 'Benutzer', r: r => esc(r.username) },
+               { t: 'IP', r: r => esc(r.ip || 'unbekannt') },
+               { t: 'Beschreibung', r: r => esc(r.description || '–') },
+               { t: 'Metadata', r: r => esc(r.metadata || '[REDACTED]') }], d.items, { empty: 'Keine Auth Events' }) + '</div>');
+  };
+
+  VIEWS['identity-systems'] = async function () {
+    const actions = can('identity.review.manage') ?
+      ['<button class="btn primary small" type="button" data-idn="create-link">System verknüpfen</button>',
+       '<button class="btn small" type="button" data-idn="sync-links">Aus Anmeldungen ableiten</button>'] : [];
+    return idnRender('Identity Systems', 'Verknüpfungen zu Assets und CMDB; automatische Treffer sind verifiziert, manuelle nicht.',
+      actions, ['/api/identity/links?limit=200'],
+      d => '<div class="panel"><h2>Systemzugriffe</h2>' +
+        table([{ t: 'Benutzer', r: r => esc(r.username || r.user_id) }, { t: 'Typ', r: r => esc(r.system_type) },
+               { t: 'Referenz', r: r => esc(r.system_ref) }, { t: 'Name', r: r => esc(r.system_name) },
+               { t: 'Zugriff', r: r => esc(r.access_level) }, { t: 'Quelle', r: r => esc(r.source) },
+               { t: 'Beleg', r: r => esc(r.evidence) },
+               { t: 'verifiziert', r: r => idnPill(r.verified ? 'verified' : 'unverified') }],
+          d.items, { empty: 'Keine Systemverknüpfungen' }) + '</div>');
+  };
+
+  VIEWS['access-dependencies'] = async function () {
+    const actions = can('identity.review.manage') ?
+      ['<button class="btn primary small" type="button" data-idn="create-dependency">Abhängigkeit anlegen</button>'] : [];
+    return idnRender('Access Dependencies', 'Eigene Abhängigkeiten und CMDB-Kanten aus P18.',
+      actions, ['/api/identity/dependencies?limit=200'],
+      d => '<div class="panel"><h2>Abhängigkeiten</h2>' +
+        table([{ t: 'Quelle', r: r => esc(r.source) }, { t: 'Von', r: r => esc(r.from_ref) },
+               { t: 'Nach', r: r => esc(r.to_ref) }, { t: 'Typ', r: r => esc(r.relation_type) },
+               { t: 'Kritikalität', r: r => idnPill(r.criticality) },
+               { t: 'Aktion', r: r => r.source === 'identity' && can('identity.review.manage') ?
+                 '<button class="btn ghost small danger" type="button" data-idn="del-dependency" data-id="' +
+                 esc(r.dependency_uid) + '">Löschen</button>' : '–' }], d.items, { empty: 'Keine Abhängigkeiten' }) + '</div>');
+  };
+
+  VIEWS['secrets-inventory'] = async function () {
+    return idnRender('Secrets Inventory', 'Nur Metadaten zu Tokens und Zugangsdaten; keine Klartextwerte oder Hashes.',
+      [], ['/api/identity/secrets?limit=200'],
+      d => '<div class="panel"><h2>Geheimnisse</h2>' +
+        table([{ t: 'ID', r: r => esc(r.secret_uid) }, { t: 'Typ', r: r => esc(r.kind) },
+               { t: 'Label', r: r => esc(r.label) }, { t: 'Owner', r: r => esc(r.owner) },
+               { t: 'Quelle', r: r => esc(r.source_id) }, { t: 'Alter', r: r => esc(r.age_days == null ? 'unbekannt' : r.age_days + ' Tage') },
+               { t: 'Rotation', r: r => idnPill(r.rotation_state) }, { t: 'Wert', r: r => esc(r.value) }],
+          d.items, { empty: 'Keine Geheimnis-Metadaten' }) + '</div><div class="cmd-note">' + esc(d.note) + '</div>');
+  };
+
+  VIEWS['secret-rotation'] = async function () {
+    return idnRender('Secret Rotation', 'Auswertung veralteter Geheimnisse; Rotation erfolgt nicht durch P19.',
+      [], ['/api/identity/rotation?limit=200'],
+      d => idnKpis([['aktive Geheimnisse', d.items.length], ['veraltet', d.stale]]) +
+        '<div class="panel"><h2>Rotationsstatus</h2>' +
+        table([{ t: 'ID', r: r => esc(r.secret_uid) }, { t: 'Label', r: r => esc(r.label) },
+               { t: 'Erstellt', r: r => esc(short(r.created_at)) },
+               { t: 'Zuletzt genutzt', r: r => esc(short(r.last_used_at)) },
+               { t: 'Status', r: r => idnPill(r.rotation_state) }], d.items, { empty: 'Keine Geheimnisse' }) +
+        '</div><div class="cmd-note">' + esc(d.note) + '</div>');
+  };
+
+  VIEWS['dormant-accounts'] = async function () {
+    return idnRender('Dormant Accounts', 'Konten ohne aktuellen Login; unbekannte Zeitpunkte werden explizit ausgewiesen.',
+      [], ['/api/identity/dormant?limit=200'],
+      d => '<div class="panel"><h2>Inaktive Konten (Grenze ' + esc(d.threshold_days) + ' Tage)</h2>' +
+        table([{ t: 'Benutzer', r: r => idnBtn(r.user_id, r.username) }, { t: 'Rolle', r: r => esc(r.role) },
+               { t: 'Status', r: r => idnPill(r.status) }, { t: 'Letzter Login', r: r => esc(short(r.last_login)) },
+               { t: 'Tage', r: r => r.days == null ? 'unbekannt' : esc(r.days) },
+               { t: 'Klasse', r: r => idnPill(r.classification) }], d.items, { empty: 'Keine inaktiven Konten' }) + '</div>');
+  };
+
+  VIEWS['risk-scoring'] = async function () {
+    return idnRender('Risk Scoring', 'Nachvollziehbare Risiko-Snapshots mit Faktoren aus echten P3/P4-Daten.',
+      [], ['/api/identity/risk-snapshots?limit=200', '/api/identity/snapshots?limit=20'],
+      (risk, snapshots) => '<div class="grid two"><section class="panel"><h2>Risiko-Snapshots</h2>' +
+        table([{ t: 'Benutzer', r: r => esc(r.username) }, { t: 'Score', r: r => esc(r.risk_score) },
+               { t: 'Level', r: r => idnRisk(r.risk_level) },
+               { t: 'Faktoren', r: r => '<div class="json-view">' + esc(r.factors) + '</div>' },
+               { t: 'Zeit', r: r => esc(short(r.created_at)) }], risk.items, { empty: 'Keine Risiko-Snapshots' }) +
+        '</section><section class="panel"><h2>Identity-Snapshots</h2>' +
+        table([{ t: 'Benutzer', r: r => esc(r.username) }, { t: 'Risiko', r: r => esc(r.risk_level) },
+               { t: 'Datenqualität', r: r => esc(r.data_quality) }], snapshots.items,
+          { empty: 'Keine Identity-Snapshots' }) + '</section></div>');
+  };
+
+  VIEWS['identity-findings'] = async function () {
+    const actions = can('identity.review.manage') ?
+      ['<button class="btn primary small" type="button" data-idn="refresh">Findings neu berechnen</button>'] : [];
+    return idnRender('Identity Findings', 'Regelbasierte Findings; das Schließen dokumentiert nur die Entscheidung.',
+      actions, ['/api/identity/findings?limit=200'],
+      d => '<div class="panel"><h2>Findings</h2>' +
+        table([{ t: 'Finding', r: r => esc(r.finding_uid) }, { t: 'Kategorie', r: r => esc(r.category) },
+               { t: 'Schwere', r: r => idnPill(r.severity) }, { t: 'Benutzer', r: r => esc(r.username) },
+               { t: 'Titel', r: r => esc(r.title) }, { t: 'Beleg', r: r => esc(r.evidence) },
+               { t: 'Status', r: r => idnPill(r.status) },
+               { t: 'Aktion', r: r => can('identity.review.manage') && r.status !== 'closed' ?
+                 '<button class="btn ghost small" type="button" data-idn="resolve-finding" data-id="' +
+                 esc(r.finding_uid) + '">Entscheiden</button>' : '–' }], d.items, { empty: 'Keine Findings' }) + '</div>');
+  };
+
+  VIEWS['access-reviews'] = async function () {
+    const actions = can('identity.review.manage') ?
+      ['<button class="btn primary small" type="button" data-idn="create-review">Review starten</button>'] : [];
+    return idnRender('Access Reviews', 'Reviews und Entscheidungen; propose_revoke erzeugt nur eine Empfehlung.',
+      actions, ['/api/identity/reviews?limit=100', '/api/identity/reviews/items?limit=500',
+                '/api/identity/recommendations?limit=200'],
+      (reviews, items, recommendations) => '<div class="grid two"><section class="panel"><h2>Reviews</h2>' +
+        table([{ t: 'Review', r: r => esc(r.review_uid) }, { t: 'Titel', r: r => esc(r.title) },
+               { t: 'Scope', r: r => esc(r.scope) }, { t: 'Status', r: r => idnPill(r.status) },
+               { t: 'Einträge', r: r => esc(r.items_total) }, { t: 'offen', r: r => esc(r.items_pending) },
+               { t: 'Aktionen', r: r => r.status === 'open' && can('identity.review.manage') ?
+                 '<button class="btn primary small" type="button" data-idn="decide-review" data-id="' +
+                 esc(r.review_uid) + '">Entscheiden</button>' +
+                 '<button class="btn ghost small" type="button" data-idn="close-review" data-id="' +
+                 esc(r.review_uid) + '">Abschließen</button>' : '–' }], reviews.items, { empty: 'Keine Reviews' }) +
+        '</section><section class="panel"><h2>Empfehlungen</h2>' +
+        table([{ t: 'Empfehlung', r: r => esc(r.recommendation_uid) }, { t: 'Aktion', r: r => esc(r.action) },
+               { t: 'Benutzer-ID', r: r => esc(r.user_id) }, { t: 'Status', r: r => idnPill(r.status) },
+               { t: 'Begründung', r: r => esc(r.rationale) },
+               { t: 'Aktion', r: r => can('identity.review.manage') && r.status === 'proposed' ?
+                 '<button class="btn ghost small" type="button" data-idn="decide-recommendation" data-id="' +
+                 esc(r.recommendation_uid) + '">Entscheiden</button>' : '–' }],
+          recommendations.items, { empty: 'Keine Empfehlungen' }) + '</section></div>' +
+        '<div class="panel"><h2>Review-Einträge (' + esc(items.items.length) + ')</h2>' +
+        table([{ t: 'Eintrag', r: r => esc(r.review_item_uid) }, { t: 'Benutzer', r: r => esc(r.username) },
+               { t: 'Rolle', r: r => esc(r.role) }, { t: 'Entscheidung', r: r => idnPill(r.decision) },
+               { t: 'Prüfer', r: r => esc(r.reviewer || '–') }], items.items, { empty: 'Keine Einträge' }) + '</div>');
+  };
+
+  VIEWS['identity-audit'] = async function () {
+    return idnRender('Identity Audit', 'Identity-Kette zusätzlich zum zentralen audit_log – ohne Geheimniswerte.',
+      can('identity.export') ? ['<button class="btn primary small" type="button" data-idn="report">Bericht erstellen</button>'] : [],
+      ['/api/identity/audit', '/api/audit?limit=200&action=identity'],
+      (own, central) => '<div class="grid two"><section class="panel"><h2>Identity Audit</h2>' +
+        table([{ t: 'Aktion', r: r => esc(r.action) }, { t: 'Objekt', r: r => esc(r.object_uid || 'system') },
+               { t: 'Actor', r: r => esc(r.actor) },
+               { t: 'Details', r: r => '<div class="json-view">' + esc(r.detail) + '</div>' },
+               { t: 'Zeit', r: r => esc(short(r.created_at)) }], own.items, { empty: 'Keine Identity-Audits' }) +
+        '</section><section class="panel"><h2>Zentraler Audit Trail</h2>' +
+        table([{ t: 'Aktion', r: r => esc(r.action) }, { t: 'Actor', r: r => esc(r.actor) },
+               { t: 'Objekt', r: r => esc(r.entity_id) },
+               { t: 'Zeit', r: r => esc(short(r.ts)) }], central.items, { empty: 'Keine zentralen Einträge' }) +
+        '</section></div>');
+  };
+
+  VIEWS['identity-settings'] = async function () {
+    const actions = can('identity.settings.manage') ?
+      ['<button class="btn primary small" type="button" data-idn="save-settings">Einstellungen speichern</button>'] : [];
+    return idnRender('Identity Settings', 'Grenzwerte für Analyse und Reviews; Kontenänderungen bleiben dauerhaft deaktiviert.',
+      actions, ['/api/identity/settings'],
+      d => idnKpis([['Kontenänderungen', d.account_changes_allowed ? 'erlaubt' : 'deaktiviert'],
+                    ['Hinweis', d.note]]) +
+        '<div class="panel"><h2>Grenzwerte</h2>' +
+        table([{ t: 'Schlüssel', r: r => esc(r.key) },
+               { t: 'Wert', r: r => can('identity.settings.manage') && /dormant_days|secret_stale_days|review_days|risk_high/.test(r.key) ?
+                 '<input type="number" data-idn-setting="' + esc(r.key) + '" value="' + esc(r.value) + '">' : esc(r.value) }],
+          d.items, { empty: 'Keine Einstellungen' }) + '</div>');
+  };
+
+  async function handleIdnClick(el) {
+    const act = el.dataset.idn;
+    const id = el.dataset.id;
+    try {
+      if (act === 'identity-detail') return await idnIdentityDetail(id);
+      if (act === 'refresh' || act === 'sync-links') {
+        const path = act === 'refresh' ? '/api/identity/refresh' : '/api/identity/links/sync';
+        idnForm(act === 'refresh' ? 'Identity-Analyse aktualisieren' : 'Systemverknüpfungen ableiten',
+          [idnReason()], async p => api(path, { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'effective-access') {
+        await S.idnEffective($('#idn-user-select') ? $('#idn-user-select').value : '');
+      } else if (act === 'create-link') {
+        const users = await api('/api/identity/identities?limit=500');
+        if (!users.items.length) throw new Error('Keine Identität vorhanden');
+        idnForm('System verknüpfen', [
+          { id: 'user_id', label: 'Benutzer', type: 'select', value: users.items[0].id,
+            options: users.items.map(u => [u.id, u.username]) },
+          { id: 'system_type', label: 'Systemtyp', type: 'select',
+            options: [['asset', 'asset'], ['ci', 'ci'], ['system', 'system']] },
+          { id: 'system_ref', label: 'Referenz', required: true },
+          { id: 'access_level', label: 'Zugriffs niveau' },
+          { id: 'evidence', label: 'Beleg', type: 'textarea' }, idnReason()
+        ], async p => api('/api/identity/links', { method: 'POST', body: JSON.stringify({
+          user_id: Number(p.user_id), system_type: p.system_type, system_ref: p.system_ref,
+          access_level: p.access_level, evidence: p.evidence, reason: p.reason }) }));
+      } else if (act === 'create-dependency') {
+        idnForm('Abhängigkeit anlegen', [
+          { id: 'from_type', label: 'Von Typ', required: true, value: 'user' },
+          { id: 'from_ref', label: 'Von Referenz', required: true },
+          { id: 'to_type', label: 'Nach Typ', required: true, value: 'ci' },
+          { id: 'to_ref', label: 'Nach Referenz', required: true },
+          { id: 'relation_type', label: 'Beziehung', required: true, value: 'accesses' },
+          { id: 'criticality', label: 'Kritikalität', type: 'select',
+            options: [['unknown', 'unbekannt'], ['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['critical', 'critical']] },
+          { id: 'description', label: 'Beschreibung' }, idnReason()
+        ], async p => api('/api/identity/dependencies', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'del-dependency') {
+        idnForm('Abhängigkeit löschen', [idnReason()], async p => api(
+          '/api/identity/dependencies/' + encodeURIComponent(id), { method: 'DELETE',
+            body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'resolve-finding') {
+        idnForm('Finding entscheiden', [
+          { id: 'status', label: 'Status', type: 'select', options: [['acknowledged', 'acknowledged'], ['closed', 'closed']] },
+          idnReason()
+        ], async p => api('/api/identity/findings/' + encodeURIComponent(id), { method: 'PATCH',
+          body: JSON.stringify({ status: p.status, reason: p.reason }) }));
+      } else if (act === 'create-review') {
+        idnForm('Access Review starten', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'scope', label: 'Scope', type: 'select', value: 'all',
+            options: [['all', 'alle'], ['active', 'aktiv'], ['inactive', 'inaktiv'],
+                      ['privileged', 'privilegiert'], ['mfa_gap', 'MFA-Lücke']] },
+          { id: 'owner', label: 'Verantwortlich', value: 'unbekannt' },
+          { id: 'due_date', label: 'Fällig bis (ISO)' }, idnReason()
+        ], async p => api('/api/identity/reviews', { method: 'POST', body: JSON.stringify(p) }));
+      } else if (act === 'decide-review') {
+        const items = await api('/api/identity/reviews/items?review_uid=' + encodeURIComponent(id) + '&limit=500');
+        const pending = items.items.filter(x => x.decision === 'pending');
+        if (!pending.length) throw new Error('Keine offenen Review-Einträge');
+        idnForm('Review-Eintrag entscheiden', [
+          { id: 'review_item_uid', label: 'Eintrag', type: 'select', value: pending[0].review_item_uid,
+            options: pending.map(x => [x.review_item_uid, x.username + ' (' + x.role + ')']) },
+          { id: 'decision', label: 'Entscheidung', type: 'select',
+            options: [['keep', 'keep'], ['escalate', 'escalate'], ['propose_revoke', 'propose_revoke']] },
+          idnReason()
+        ], async p => api('/api/identity/reviews/items/' + encodeURIComponent(p.review_item_uid),
+          { method: 'PATCH', body: JSON.stringify({ decision: p.decision, reason: p.reason }) }));
+      } else if (act === 'close-review') {
+        idnForm('Review abschließen', [idnReason()], async p => api(
+          '/api/identity/reviews/' + encodeURIComponent(id) + '/close',
+          { method: 'POST', body: JSON.stringify({ reason: p.reason }) }));
+      } else if (act === 'decide-recommendation') {
+        idnForm('Empfehlung entscheiden', [
+          { id: 'decision', label: 'Entscheidung', type: 'select', options: [['accepted', 'accepted'], ['rejected', 'rejected']] },
+          idnReason()
+        ], async p => api('/api/identity/recommendations/' + encodeURIComponent(id), { method: 'PATCH',
+          body: JSON.stringify({ decision: p.decision, reason: p.reason }) }));
+      } else if (act === 'report') {
+        const users = await api('/api/identity/identities?limit=500');
+        if (!users.items.length) throw new Error('Kein Benutzer für einen Bericht vorhanden');
+        idnForm('Identity-Bericht erstellen', [
+          { id: 'user_id', label: 'Benutzer', type: 'select', value: users.items[0].id,
+            options: users.items.map(u => [u.id, u.username]) },
+          { id: 'format', label: 'Format', type: 'select', options: [['json', 'json'], ['csv', 'csv']] }, idnReason()
+        ], async p => idnDownload('/api/identity/identities/' + encodeURIComponent(p.user_id) + '/report',
+          { format: p.format, reason: p.reason }, 'PHASE19-identity.' + p.format));
+      } else if (act === 'save-settings') {
+        const updates = {};
+        $$('[data-idn-setting]').forEach(input => { updates[input.dataset.idnSetting] = Number(input.value); });
+        idnForm('Einstellungen speichern', [idnReason()], async p => api('/api/identity/settings',
+          { method: 'POST', body: JSON.stringify({ updates: updates, reason: p.reason }) }));
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'idn-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#idn-form [data-idn-field]').forEach(field => { payload[field.dataset.idnField] = field.value.trim(); });
+    const fn = S.idnSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.idnSubmit = null;
+      toast('Identity-Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { toast(err.message, 'err'); }
   });

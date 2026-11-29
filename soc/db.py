@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 
 SCHEMA = r"""
@@ -2408,6 +2408,139 @@ CREATE INDEX IF NOT EXISTS idx_p18_audit_ci ON p18_audit_events(ci_uid, id DESC)
 """
 
 
+SCHEMA19 = r"""
+CREATE TABLE IF NOT EXISTS p19_identities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  snapshot_uid TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'unknown',
+  status TEXT NOT NULL DEFAULT 'unknown',
+  risk_score REAL NOT NULL DEFAULT 0,
+  risk_level TEXT NOT NULL DEFAULT 'unknown',
+  factors TEXT NOT NULL DEFAULT '[]',
+  data_quality REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p19_identity_user ON p19_identities(user_id, id DESC);
+CREATE TABLE IF NOT EXISTS p19_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL,
+  system_type TEXT NOT NULL,
+  system_ref TEXT NOT NULL,
+  system_name TEXT NOT NULL DEFAULT '',
+  access_level TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'manual',
+  evidence TEXT NOT NULL DEFAULT '',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  UNIQUE(user_id, system_type, system_ref)
+);
+CREATE INDEX IF NOT EXISTS idx_p19_links_user ON p19_links(user_id);
+CREATE TABLE IF NOT EXISTS p19_dependencies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dependency_uid TEXT NOT NULL UNIQUE,
+  from_type TEXT NOT NULL,
+  from_ref TEXT NOT NULL,
+  to_type TEXT NOT NULL,
+  to_ref TEXT NOT NULL,
+  relation_type TEXT NOT NULL,
+  criticality TEXT NOT NULL DEFAULT 'unknown',
+  description TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  UNIQUE(from_type,from_ref,to_type,to_ref,relation_type)
+);
+CREATE TABLE IF NOT EXISTS p19_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  finding_uid TEXT NOT NULL UNIQUE,
+  category TEXT NOT NULL,
+  severity TEXT NOT NULL DEFAULT 'unknown',
+  user_id INTEGER,
+  username TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  evidence TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  resolved_at TEXT,
+  resolution_reason TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_p19_findings_status ON p19_findings(status, severity);
+CREATE TABLE IF NOT EXISTS p19_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  review_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT 'all',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  due_date TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  closed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS p19_review_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  review_item_uid TEXT NOT NULL UNIQUE,
+  review_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'unknown',
+  decision TEXT NOT NULL DEFAULT 'pending',
+  reviewer TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  decided_at TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(review_id) REFERENCES p19_reviews(id) ON DELETE CASCADE,
+  UNIQUE(review_id,user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_p19_review_items_review ON p19_review_items(review_id);
+CREATE TABLE IF NOT EXISTS p19_recommendations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recommendation_uid TEXT NOT NULL UNIQUE,
+  finding_uid TEXT NOT NULL DEFAULT '',
+  user_id INTEGER,
+  action TEXT NOT NULL,
+  rationale TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'proposed',
+  decided_by TEXT NOT NULL DEFAULT '',
+  decided_at TEXT,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT 'Empfehlung; keine automatische Änderung an P3'
+);
+CREATE TABLE IF NOT EXISTS p19_risk_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  snapshot_uid TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  risk_score REAL NOT NULL,
+  risk_level TEXT NOT NULL,
+  factors TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p19_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS p19_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  object_uid TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p19_audit_object ON p19_audit_events(object_uid, id DESC);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -2420,6 +2553,7 @@ def init_db():
         con.executescript(SCHEMA16)
         con.executescript(SCHEMA17)
         con.executescript(SCHEMA18)
+        con.executescript(SCHEMA19)
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
             "cooldown_minutes": "INTEGER NOT NULL DEFAULT 0",
@@ -2537,6 +2671,20 @@ def init_db():
         _seed_range(con)
         _seed_forensics(con)
         _seed_assets(con)
+        _seed_identity(con)
+
+
+def _seed_identity(con):
+    ts = now()
+    settings = (
+        ("identity.dormant_days", "90"),
+        ("identity.secret_stale_days", "180"),
+        ("identity.review_days", "90"),
+        ("identity.risk_high", "70"),
+        ("identity.allow_account_changes", "0"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p19_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
 
 
 def _seed_assets(con):

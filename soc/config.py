@@ -207,3 +207,7 @@ FORENSICS_ALLOWED_EXTENSIONS = (".txt", ".log", ".json", ".csv", ".xml", ".eml",
 ASSET_OUTBOUND_ALLOWED = False
 ASSET_MAX_IMPORT_RECORDS = int(os.getenv("SOC_ASSET_MAX_IMPORT", "500"))
 ASSET_MAX_CI = int(os.getenv("SOC_ASSET_MAX_CI", "10000"))
+
+# Phase 19: Identity Intelligence – keine Änderungen an Konten, MFA oder Rechten.
+IDENTITY_ALLOW_ACCOUNT_CHANGES = False
+IDENTITY_MAX_REVIEW_ITEMS = int(os.getenv("SOC_IDENTITY_MAX_REVIEW", "500"))

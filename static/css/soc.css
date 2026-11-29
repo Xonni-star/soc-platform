@@ -427,3 +427,11 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .pill.medium{color:#ffb454;border-color:rgba(255,180,84,.45)}
 .pill.verified_discovery{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
 .qa-form input,.qa-form select,.qa-form textarea{width:100%;color:var(--text);background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:8px 9px;font-size:12px}
+
+/* P19 – Identity Intelligence */
+.pill.enabled,.pill.true{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+.pill.disabled,.pill.false{color:var(--muted)}
+.pill.mfa_gap,.pill.escalate,.pill.propose_revoke{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+.pill.pending,.pill.proposed{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.keep,.pill.accepted,.pill.verified_source{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+.pill.low{color:#5fe0a8;border-color:rgba(95,224,168,.35)}
