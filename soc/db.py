@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 
 
 SCHEMA = r"""
@@ -1706,6 +1706,210 @@ CREATE INDEX IF NOT EXISTS idx_shift_handovers_shift ON shift_handovers(shift_id
 """
 
 
+# Phase 15 – SOC Quality Assurance. Die Tabellen speichern ausschließlich
+# Qualitätsaussagen, Bewertungen und Runner-Ergebnisse. Events, Alerts,
+# Incidents, SLA, SOAR, Risk, Governance und Audit bleiben die einzigen
+# fachlichen Datenquellen und werden nicht dupliziert.
+SCHEMA15 = r"""
+CREATE TABLE IF NOT EXISTS quality_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  scope TEXT NOT NULL,
+  key TEXT NOT NULL,
+  value REAL,
+  details TEXT NOT NULL DEFAULT '{}',
+  data_available INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quality_snapshots_scope ON quality_snapshots(scope, key, created_at);
+
+CREATE TABLE IF NOT EXISTS quality_test_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_uid TEXT NOT NULL UNIQUE,
+  profile TEXT NOT NULL,
+  command TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued',
+  requested_by TEXT NOT NULL DEFAULT 'system',
+  requested_by_id INTEGER,
+  reason TEXT NOT NULL DEFAULT '',
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  duration_ms INTEGER,
+  exit_code INTEGER,
+  stdout TEXT NOT NULL DEFAULT '',
+  stderr TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '{}',
+  data_dir TEXT NOT NULL DEFAULT '',
+  cancel_requested INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_quality_runs_status ON quality_test_runs(status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_quality_runs_profile ON quality_test_runs(profile, id DESC);
+
+CREATE TABLE IF NOT EXISTS quality_issues (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  issue_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'unknown',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  status TEXT NOT NULL DEFAULT 'open',
+  source_kind TEXT NOT NULL DEFAULT '',
+  source_id TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '{}',
+  recommendation TEXT NOT NULL DEFAULT '',
+  data_quality TEXT NOT NULL DEFAULT 'unknown',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  due_at TEXT,
+  closed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_quality_issues_status ON quality_issues(status, severity, id DESC);
+CREATE INDEX IF NOT EXISTS idx_quality_issues_source ON quality_issues(source_kind, source_id);
+
+CREATE TABLE IF NOT EXISTS quality_issue_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  issue_id INTEGER NOT NULL,
+  event_type TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  old_value TEXT NOT NULL DEFAULT '',
+  new_value TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(issue_id) REFERENCES quality_issues(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_quality_issue_events_issue ON quality_issue_events(issue_id, id);
+
+CREATE TABLE IF NOT EXISTS quality_rcas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rca_uid TEXT NOT NULL UNIQUE,
+  issue_id INTEGER NOT NULL,
+  method TEXT NOT NULL DEFAULT '5_why',
+  problem_statement TEXT NOT NULL,
+  contributing_factors TEXT NOT NULL DEFAULT '[]',
+  root_cause TEXT NOT NULL DEFAULT '',
+  corrective_action TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '{}',
+  confidence TEXT NOT NULL DEFAULT 'unknown',
+  status TEXT NOT NULL DEFAULT 'draft',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  reviewed_by TEXT NOT NULL DEFAULT '',
+  reviewed_at TEXT,
+  FOREIGN KEY(issue_id) REFERENCES quality_issues(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_quality_rcas_issue ON quality_rcas(issue_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS quality_improvements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  improvement_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  issue_id INTEGER,
+  rca_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'planned',
+  priority TEXT NOT NULL DEFAULT 'medium',
+  owner TEXT NOT NULL DEFAULT '',
+  success_criteria TEXT NOT NULL DEFAULT '',
+  measured_effect TEXT NOT NULL DEFAULT '',
+  due_at TEXT,
+  started_at TEXT,
+  completed_at TEXT,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(issue_id) REFERENCES quality_issues(id) ON DELETE SET NULL,
+  FOREIGN KEY(rca_id) REFERENCES quality_rcas(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quality_improvements_status ON quality_improvements(status, priority, id DESC);
+
+CREATE TABLE IF NOT EXISTS quality_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  change_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  change_type TEXT NOT NULL DEFAULT 'configuration',
+  scope TEXT NOT NULL DEFAULT '',
+  risk TEXT NOT NULL DEFAULT 'unknown',
+  verification_result TEXT NOT NULL DEFAULT 'unknown',
+  rollback_available INTEGER NOT NULL DEFAULT 0,
+  improvement_id INTEGER,
+  detail TEXT NOT NULL DEFAULT '',
+  implemented_at TEXT,
+  verified_at TEXT,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(improvement_id) REFERENCES quality_improvements(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quality_changes_time ON quality_changes(created_at, id DESC);
+
+CREATE TABLE IF NOT EXISTS quality_detection_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  alert_id INTEGER NOT NULL,
+  verdict TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  proposed_tuning TEXT NOT NULL DEFAULT '',
+  reviewer TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(alert_id) REFERENCES alerts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_quality_reviews_alert ON quality_detection_reviews(alert_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS quality_slo_targets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  metric_key TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT 'global',
+  comparator TEXT NOT NULL DEFAULT 'min',
+  target_value REAL NOT NULL,
+  window_minutes INTEGER NOT NULL DEFAULT 60,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  owner TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS quality_slo_evaluations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_id INTEGER NOT NULL,
+  window_start TEXT NOT NULL,
+  window_end TEXT NOT NULL,
+  observed_value REAL,
+  target_value REAL NOT NULL,
+  met INTEGER NOT NULL DEFAULT 0,
+  data_available INTEGER NOT NULL DEFAULT 0,
+  sample_count INTEGER NOT NULL DEFAULT 0,
+  details TEXT NOT NULL DEFAULT '{}',
+  evaluated_at TEXT NOT NULL,
+  FOREIGN KEY(target_id) REFERENCES quality_slo_targets(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_quality_slo_evals_target ON quality_slo_evaluations(target_id, window_end DESC);
+
+CREATE TABLE IF NOT EXISTS quality_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_uid TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL,
+  format TEXT NOT NULL,
+  filename TEXT NOT NULL,
+  filters TEXT NOT NULL DEFAULT '{}',
+  content BLOB,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quality_reports_created ON quality_reports(created_at, id DESC);
+
+CREATE TABLE IF NOT EXISTS quality_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -1714,6 +1918,7 @@ def init_db():
         con.executescript(SCHEMA12)
         con.executescript(SCHEMA13)
         con.executescript(SCHEMA14)
+        con.executescript(SCHEMA15)
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
             "cooldown_minutes": "INTEGER NOT NULL DEFAULT 0",
@@ -1827,6 +2032,25 @@ def init_db():
         _seed_phase11(con)
         _seed_phase12(con)
         _seed_phase13(con)
+        _seed_quality(con)
+
+
+def _seed_quality(con):
+    """P15-Defaults: keine erfundenen Messwerte, nur Auswertungsgrenzen."""
+    from . import config
+    ts = now()
+    defaults = {
+        "quality.dashboard.cache_seconds": str(config.QUALITY_SNAPSHOT_CACHE_SECONDS),
+        "quality.analytics.max_days": str(config.QUALITY_ANALYTICS_MAX_DAYS),
+        "quality.report.max_rows": str(config.QUALITY_REPORT_MAX_ROWS),
+        "quality.test.timeout_seconds": str(config.QUALITY_TEST_TIMEOUT_SECONDS),
+        "quality.test.max_output_bytes": str(config.QUALITY_TEST_MAX_OUTPUT_BYTES),
+        "quality.ai.optional": "1",
+        "quality.ai.auto_apply": "0",
+    }
+    for key, value in defaults.items():
+        con.execute("INSERT OR IGNORE INTO quality_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    (key, value, ts, "system"))
 
 
 def _seed_phase13(con):

@@ -12,8 +12,8 @@ from fastapi.staticfiles import StaticFiles
 
 from . import bridge, config, db, security, worker
 from .routers import (admin, ai, alerts, analytics, auth, command, endpoints, events, governance,
-                      incidents, incident_ops, intelligence, intel, live, network, rules, search,
-                      siem, soar, vulnerabilities)
+                      incidents, incident_ops, intelligence, intel, live, network, quality, rules,
+                      search, siem, soar, vulnerabilities)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("soc.app")
@@ -83,6 +83,7 @@ app.include_router(intelligence.router)
 app.include_router(governance.router)
 app.include_router(ai.router)
 app.include_router(command.router)
+app.include_router(quality.router)
 app.include_router(analytics.router)
 app.include_router(search.router)
 app.include_router(siem.admin_router)
@@ -104,7 +105,8 @@ def _ws_visible(payload: dict, message: dict) -> bool:
                   "collector": "sources.view", "alert": "alerts.view",
                   "incident": "incidents.view", "task": "incidents.view",
                   "sla": "sla.view", "notification": "notifications.view",
-                  "intel": "intel.read", "hunt": "hunting.view", "command": "command_center.view"}.get(kind, "events.view")
+                  "intel": "intel.read", "hunt": "hunting.view",
+                   "command": "command_center.view", "quality": "quality.view"}.get(kind, "events.view")
     return security.has_permission(payload, permission)
 
 

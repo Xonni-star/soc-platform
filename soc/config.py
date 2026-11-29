@@ -120,6 +120,19 @@ COMMAND_SNAPSHOT_CACHE_SECONDS = int(os.getenv("SOC_COMMAND_SNAPSHOT_CACHE", "3"
 COMMAND_ANALYTICS_MAX_DAYS = int(os.getenv("SOC_COMMAND_ANALYTICS_MAX_DAYS", "90"))
 COMMAND_SHIFT_PLAN_MAX_DAYS = int(os.getenv("SOC_COMMAND_SHIFT_PLAN_MAX_DAYS", "90"))
 
+# Phase 15: Quality Assurance, Reliability und Continuous Improvement.
+# Der Test Runner führt ausschließlich serverseitig definierte Profile in einem
+# temporären SOC_DATA_DIR aus; es gibt keine Freiform-Befehle aus der UI.
+QUALITY_SNAPSHOT_CACHE_SECONDS = int(os.getenv("SOC_QUALITY_SNAPSHOT_CACHE", "5"))
+QUALITY_ANALYTICS_MAX_DAYS = int(os.getenv("SOC_QUALITY_ANALYTICS_MAX_DAYS", "90"))
+QUALITY_DEFAULT_LIMIT = int(os.getenv("SOC_QUALITY_DEFAULT_LIMIT", "100"))
+QUALITY_MAX_LIMIT = int(os.getenv("SOC_QUALITY_MAX_LIMIT", "500"))
+QUALITY_REPORT_MAX_ROWS = int(os.getenv("SOC_QUALITY_REPORT_MAX_ROWS", "5000"))
+QUALITY_TEST_TIMEOUT_SECONDS = int(os.getenv("SOC_QUALITY_TEST_TIMEOUT", "180"))
+QUALITY_TEST_MAX_OUTPUT_BYTES = int(os.getenv("SOC_QUALITY_TEST_MAX_OUTPUT", "200000"))
+QUALITY_TEST_MAX_PARALLEL = int(os.getenv("SOC_QUALITY_TEST_MAX_PARALLEL", "1"))
+QUALITY_TEST_HISTORY_LIMIT = int(os.getenv("SOC_QUALITY_TEST_HISTORY", "100"))
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

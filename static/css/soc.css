@@ -399,3 +399,12 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
   .toolbar .field{flex:1 1 100%}
   .toolbar .field input,.toolbar .field select{width:100%}
 }
+
+.grid.four{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.qa-bar{display:inline-block;vertical-align:middle;width:90px;height:6px;border-radius:4px;background:var(--line);margin-right:8px;overflow:hidden}
+.qa-bar span{display:block;height:100%;background:var(--cyan)}
+.qa-form{display:grid;gap:10px;max-height:68vh;overflow:auto}
+.qa-form .field{display:grid;gap:4px}
+.qa-form input,.qa-form select,.qa-form textarea{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:7px 8px}
+.qa-detail h3{margin:12px 0 4px;font-size:12px;color:var(--muted)}
+.json-view{white-space:pre-wrap;word-break:break-word;max-height:380px;overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);padding:10px;font-size:11px}

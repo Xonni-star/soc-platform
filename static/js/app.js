@@ -252,7 +252,13 @@
     'cmd-planning': 'operations.view', 'cmd-incident': 'incidents.view',
     'cmd-escalation': 'operations.view', 'cmd-infrastructure': 'infrastructure.view',
     'cmd-analytics': 'command_center.view', 'cmd-notifications': 'notifications.view',
-    'cmd-settings': 'command_center.view'
+    'cmd-settings': 'command_center.view',
+    'qa-dashboard': 'quality.view', 'qa-modules': 'quality.view', 'qa-tests': 'quality.view',
+    'qa-runner': 'quality.view', 'qa-detection': 'quality.view', 'qa-data': 'quality.view',
+    'qa-integrations': 'quality.view', 'qa-soar': 'quality.view',
+    'qa-performance': 'quality.view', 'qa-slo': 'quality.view', 'qa-issues': 'quality.view',
+    'qa-rca': 'quality.view', 'qa-improvements': 'quality.view', 'qa-changes': 'quality.view',
+    'qa-security': 'quality.view', 'qa-reports': 'quality.view', 'qa-settings': 'quality.view'
   };
 
   function applyNavPermissions() {
@@ -620,7 +626,16 @@
     'cmd-planning': 'Einsatzplanung', 'cmd-incident': 'Incident Coordination',
     'cmd-escalation': 'Eskalationsmanagement', 'cmd-infrastructure': 'Infrastrukturübersicht',
     'cmd-analytics': 'Operations Analytics', 'cmd-notifications': 'Benachrichtigungen',
-    'cmd-settings': 'Command Center Einstellungen'
+    'cmd-settings': 'Command Center Einstellungen',
+    'qa-dashboard': 'Quality Dashboard', 'qa-modules': 'Modulqualität',
+    'qa-tests': 'Test Management', 'qa-runner': 'Test Runner',
+    'qa-detection': 'Detection Quality', 'qa-data': 'Data Quality',
+    'qa-integrations': 'Integration Reliability', 'qa-soar': 'SOAR Quality',
+    'qa-performance': 'Performance Monitoring', 'qa-slo': 'SLA & SLO',
+    'qa-issues': 'Quality Issues', 'qa-rca': 'Root Cause Analysis',
+    'qa-improvements': 'Continuous Improvement', 'qa-changes': 'Regression & Change',
+    'qa-security': 'Security Quality', 'qa-reports': 'Quality Reports',
+    'qa-settings': 'Einstellungen'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -645,6 +660,15 @@
     'cmd-escalation': 'MISSION CONTROL', 'cmd-infrastructure': 'MISSION CONTROL',
     'cmd-analytics': 'MISSION CONTROL', 'cmd-notifications': 'MISSION CONTROL',
     'cmd-settings': 'MISSION CONTROL',
+    'qa-dashboard': 'SOC QUALITY ASSURANCE', 'qa-modules': 'SOC QUALITY ASSURANCE',
+    'qa-tests': 'SOC QUALITY ASSURANCE', 'qa-runner': 'SOC QUALITY ASSURANCE',
+    'qa-detection': 'SOC QUALITY ASSURANCE', 'qa-data': 'SOC QUALITY ASSURANCE',
+    'qa-integrations': 'SOC QUALITY ASSURANCE', 'qa-soar': 'SOC QUALITY ASSURANCE',
+    'qa-performance': 'SOC QUALITY ASSURANCE', 'qa-slo': 'SOC QUALITY ASSURANCE',
+    'qa-issues': 'SOC QUALITY ASSURANCE', 'qa-rca': 'SOC QUALITY ASSURANCE',
+    'qa-improvements': 'SOC QUALITY ASSURANCE', 'qa-changes': 'SOC QUALITY ASSURANCE',
+    'qa-security': 'SOC QUALITY ASSURANCE', 'qa-reports': 'SOC QUALITY ASSURANCE',
+    'qa-settings': 'SOC QUALITY ASSURANCE',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
     users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
     policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
@@ -5450,6 +5474,573 @@
     } catch (e) { toast(e.message, 'err'); }
   }
 
+  // ---------- P15: SOC QUALITY ASSURANCE ----------
+
+  const QA_REPORT_KINDS = ['all', 'overview', 'modules', 'detection', 'data', 'integration',
+    'soar', 'performance', 'slo', 'issues', 'tests'];
+  const QA_SLO_METRICS = ['pipeline.latency_ms', 'pipeline.queue_utilization_percent',
+    'ingestion.error_rate_hour_percent', 'detection.hit_rate_percent',
+    'integration.connected_percent', 'quality.test_success_rate_percent'];
+
+  function qaHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function qaRefresh() {
+    return '<button class="btn ghost small" type="button" data-act="refresh">Aktualisieren</button>';
+  }
+  function qaNote(items) {
+    if (!items || !items.length) return '';
+    return '<div class="cmd-note warn">' + items.map(x => '<div>' + esc(x) + '</div>').join('') + '</div>';
+  }
+  function qaJson(value) {
+    return esc(JSON.stringify(value == null ? {} : value, null, 2));
+  }
+  function qaKV(rows) {
+    return table([{ t: 'Feld', r: r => esc(r[0]) }, { t: 'Wert', r: r => esc(r[1]) }],
+      Object.entries(rows || {}).map(x => [x[0], x[1] == null ? 'unbekannt' : x[1]]),
+      { empty: 'Keine Daten' });
+  }
+  function qaBar(value) {
+    if (value == null) return '<span class="muted">unbekannt</span>';
+    const pct = Math.max(0, Math.min(100, Number(value) * (Number(value) <= 1 ? 100 : 1)));
+    return '<div class="qa-bar"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
+      '<span class="num">' + esc(value) + '</span>';
+  }
+  function qaModal(title, body) {
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2></div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' + body);
+  }
+  function qaForm(title, fields, submitFn) {
+    S.qaSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-qa-field="' + esc(f.id) + '">' + (f.options || []).map(o =>
+          '<option value="' + esc(o[0]) + '"' + (value === String(o[0]) ? ' selected' : '') + '>' +
+          esc(o[1]) + '</option>').join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        input = '<textarea data-qa-field="' + esc(f.id) + '" rows="3">' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type || 'text') + '" data-qa-field="' + esc(f.id) +
+          '" value="' + esc(value) + '">';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    qaModal(title, '<form id="qa-form" class="qa-form">' + body +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function qaReasonField() {
+    return { id: 'reason', label: 'Begründung', type: 'textarea', required: true };
+  }
+
+  async function qaRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => api(p)));
+        const node = $('#qa-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#qa-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = qaHead(title, sub, [qaRefresh()].concat(actions || [])) +
+      '<div id="qa-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  function qaKpis(kpis) {
+    return '<div class="grid kpi">' + kpis.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1], k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+
+  async function loadQaDashboard() {
+    return qaRender('Quality Dashboard',
+      'Qualitätslage aus realen SOC-Daten; Testläufe und Reviews bleiben explizit gekennzeichnet.', [],
+      ['/api/quality/overview'], d => {
+        const c = d.counts || {};
+        return qaKpis([
+          ['Aktive Issues', c.active_issues, 'offen/in Bearbeitung', '--orange'],
+          ['Fehlgeschlagene Testläufe', c.failed_test_runs, 'aus isolierten Läufen', '--red'],
+          ['Laufende Tests', c.running_test_runs, '', '--cyan'],
+          ['SLO-Ziele', c.slo_targets, 'aktiv', '--green'],
+          ['Detection Reviews', c.detection_reviews, 'analystisch', '--cyan'],
+          ['Qualitätsberichte', c.reports, 'gespeichert', '--cyan']
+        ]) + qaNote(d.limitations) +
+          '<div class="grid two">' +
+          panel('System- und Pipeline-Status', qaKV({
+            'Systemstatus': d.health.status, 'Verfügbarkeit': d.health.availability,
+            'Pipeline': d.pipeline.status, 'Events 24h': d.pipeline.events_24h,
+            'Latenz ms': d.pipeline.latency_ms,
+            'Queue-Auslastung %': d.pipeline.queue_utilization_percent,
+            'Datenstand': d.generated_at
+          })) +
+          panel('Modulqualität', table([
+            { t: 'Modul', r: r => esc(r.module) },
+            { t: 'Wert', r: r => qaBar(r.value) },
+            { t: 'Status', r: r => '<span class="pill ' + esc(r.status) + '">' + esc(r.status) + '</span>' },
+            { t: 'Grund', r: r => esc(r.reason) }
+          ], d.modules, { empty: 'Keine Modulbewertung vorhanden' })) + '</div>';
+      });
+  }
+  VIEWS['qa-dashboard'] = loadQaDashboard;
+
+  VIEWS['qa-modules'] = async function () {
+    return qaRender('Modulqualität', 'Bewertung je Modul auf Basis vorhandener Daten; unbekannt bleibt unbekannt.',
+      [], ['/api/quality/modules'], d => qaKpis([
+        ['Module', d.items.length, '', '--cyan'],
+        ['Zeitraum', d.window_days + ' Tage', '', '--cyan']
+      ]) + panel('Modulbewertungen', table([
+        { t: 'Modul', r: r => esc(r.module) },
+        { t: 'Wert', r: r => qaBar(r.value) },
+        { t: 'Status', r: r => esc(r.status) },
+        { t: 'Begründung', r: r => esc(r.reason) }
+      ], d.items, { empty: 'Keine Modulbewertung' })));
+  };
+
+  VIEWS['qa-tests'] = async function () {
+    return qaRender('Test Management', 'Erfasste Testfälle und tatsächliche Testläufe mit Ergebnis und Begründung.',
+      [], ['/api/quality/test/cases', '/api/quality/test/runs'], (cases, runs) =>
+      qaKpis([['Testfälle', cases.total_tests, cases.items.length + ' Dateien', '--cyan'],
+        ['Testläufe', runs.total, '', '--cyan']]) +
+      '<div class="grid two">' + panel('Testfälle', table([
+        { t: 'Datei', r: r => esc(r.file) }, { t: 'Tests', r: r => num(r.tests), num: true },
+        { t: 'Marker', r: r => esc((r.markers || []).join(', ')) },
+        { t: 'PHASE15', r: r => r.phase15 ? 'ja' : 'nein' }
+      ], cases.items, { empty: 'Keine Testdateien' })) +
+      panel('Testläufe', table([
+        { t: 'ID', r: r => '<button class="btn ghost small" type="button" data-qa="run-detail" data-id="' + esc(r.run_uid) + '">' + esc(r.run_uid) + '</button>' },
+        { t: 'Profil', r: r => esc(r.profile) },
+        { t: 'Status', r: r => '<span class="pill ' + esc(r.status) + '">' + esc(r.status) + '</span>' },
+        { t: 'Dauer', r: r => esc(r.duration_ms == null ? '–' : r.duration_ms + ' ms') },
+        { t: 'Angefordert', r: r => esc(r.requested_by) },
+        { t: 'Zeit', r: r => esc(short(r.started_at)), ts: true }
+      ], runs.items, { empty: 'Noch keine Testläufe' })) + '</div>');
+  };
+
+  VIEWS['qa-runner'] = async function () {
+    const actions = can('quality.test.run') ? [] :
+      ['<span class="pill">Keine Startberechtigung</span>'];
+    return qaRender('Test Runner',
+      'Nur serverseitig freigegebene Profile, isoliertes SOC_DATA_DIR, keine freien Shell-Befehle.',
+      actions, ['/api/quality/test/profiles', '/api/quality/test/runs'], (profiles, runs) =>
+      qaNote(['Profile sind eine feste Allowlist; benutzerdefinierte Argumente sind nicht erlaubt.']) +
+      panel('Freigegebene Profile', table([
+        { t: 'Profil', r: r => esc(r.id) }, { t: 'Bezeichnung', r: r => esc(r.label) },
+        { t: 'Beschreibung', r: r => esc(r.description) },
+        { t: 'Marker', r: r => esc(r.marker) }, { t: 'Timeout', r: r => esc(r.timeout_seconds) + ' s' },
+        { t: 'Aktion', r: r => can('quality.test.run') ?
+          '<button class="btn small" type="button" data-qa="start-run" data-id="' + esc(r.id) + '">Starten</button>' : '–' }
+      ], profiles.items, { empty: 'Keine Profile' })) +
+      panel('Letzte Läufe', table([
+        { t: 'ID', r: r => '<button class="btn ghost small" type="button" data-qa="run-detail" data-id="' + esc(r.run_uid) + '">' + esc(r.run_uid) + '</button>' },
+        { t: 'Profil', r: r => esc(r.profile) },
+        { t: 'Status', r: r => '<span class="pill ' + esc(r.status) + '">' + esc(r.status) + '</span>' },
+        { t: 'Ergebnis', r: r => qaJson(r.summary).slice(0, 180) },
+        { t: 'Aktion', r: r => (can('quality.test.cancel') && ['queued', 'running'].includes(r.status)) ?
+          '<button class="btn ghost small danger" type="button" data-qa="cancel-run" data-id="' + esc(r.run_uid) + '">Abbrechen</button>' : '–' }
+      ], runs.items, { empty: 'Noch keine Testläufe' })));
+  };
+
+  VIEWS['qa-detection'] = async function () {
+    const actions = can('quality.review') ?
+      ['<button class="btn" type="button" data-qa="new-review">Detection Review erfassen</button>'] : [];
+    return qaRender('Detection Quality',
+      'Regelausführung und False-Positive-Rate aus echten Regel- und Alarmdaten; Reviews ändern keine Produktivregeln.',
+      actions, ['/api/quality/detection'], d => qaNote(d.limitations) + qaKpis([
+        ['Regeln', d.total, '', '--cyan'], ['Reviews', (d.reviews || []).length, '', '--cyan']
+      ]) + panel('Regelqualität', table([
+        { t: 'Regel', r: r => esc(r.name) }, { t: 'Severity', r: r => esc(r.severity) },
+        { t: 'Evals', r: r => num(r.eval_count), num: true },
+        { t: 'Hits', r: r => num(r.hit_count), num: true },
+        { t: 'Hit-Rate %', r: r => esc(r.hit_rate_percent == null ? 'unbekannt' : r.hit_rate_percent) },
+        { t: 'FP-Rate %', r: r => esc(r.false_positive_rate_percent == null ? 'unbekannt' : r.false_positive_rate_percent) }
+      ], d.items, { empty: 'Keine Regeln vorhanden' })) +
+      panel('Detection Reviews', table([
+        { t: 'Alert', r: r => esc(r.alert_id) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Urteil', r: r => esc(r.verdict) }, { t: 'Prüfer', r: r => esc(r.reviewer) },
+        { t: 'Zeit', r: r => esc(short(r.created_at)), ts: true }
+      ], d.reviews, { empty: 'Noch keine Reviews' })));
+  };
+
+  VIEWS['qa-data'] = async function () {
+    return qaRender('Data Quality', 'Rohereignisse, Normalisierung und Datenquellen aus der bestehenden SIEM-Pipeline.',
+      [], ['/api/quality/data'], d => qaNote(d.limitations) + qaKpis([
+        ['Events', d.events, 'im Zeitraum', '--cyan'],
+        ['Unnormalisiert', d.unnormalized_events, '', '--orange'],
+        ['Unenrichiert', d.unenriched_events, '', '--orange'],
+        ['Ungültige Events %', d.invalid_event_rate_percent, '', '--red']
+      ]) + '<div class="grid two">' +
+      panel('Rohereignis-Status', qaKV(d.raw_events || {})) +
+      panel('Datenquellen', table([
+        { t: 'Name', r: r => esc(r.name) }, { t: 'Status', r: r => esc(r.status) },
+        { t: 'Letzter Erfolg', r: r => esc(short(r.last_success)) },
+        { t: 'Fehler', r: r => esc(r.last_error || '–') },
+        { t: 'Events', r: r => num(r.event_count), num: true }
+      ], d.sources, { empty: 'Keine Datenquellen' })) + '</div>' +
+      panel('Offene Health Events', table([
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Level', r: r => esc(r.level) },
+        { t: 'Status', r: r => esc(r.status) }, { t: 'Zeit', r: r => esc(short(r.created_at)), ts: true }
+      ], d.health_events, { empty: 'Keine offenen Health Events' })));
+  };
+
+  VIEWS['qa-integrations'] = async function () {
+    return qaRender('Integration Reliability', 'Verbindungsstatus und Alter des letzten Tests; keine Simulation von Erfolgen.',
+      [], ['/api/quality/integrations'], d => qaNote(d.limitations) + qaKpis([
+        ['Verfügbarkeit %', d.availability_percent, '', '--cyan'],
+        ['Integrationen', (d.items || []).length, '', '--cyan']
+      ]) + panel('Integrationen', table([
+        { t: 'Name', r: r => esc(r.name) }, { t: 'Typ', r: r => esc(r.type) },
+        { t: 'Status', r: r => '<span class="pill ' + esc(r.status) + '">' + esc(r.status) + '</span>' },
+        { t: 'Letzter Test', r: r => esc(short(r.last_test)) },
+        { t: 'Alter s', r: r => esc(r.last_check_age_seconds == null ? 'unbekannt' : r.last_check_age_seconds) },
+        { t: 'Fehler', r: r => esc(r.error || '–') }
+      ], d.items, { empty: 'Keine Integrationen konfiguriert' })) +
+      panel('Verbundene Typen', '<pre class="json-view">' + qaJson(d.connected_types) + '</pre>'));
+  };
+
+  VIEWS['qa-soar'] = async function () {
+    return qaRender('SOAR Quality', 'Ausführungsstatus aus echten SOAR-Läufen; kritische Aktionen bleiben freigabepflichtig.',
+      [], ['/api/quality/soar'], d => qaNote(d.limitations) + qaKpis([
+        ['Ausführungen', d.total, '', '--cyan'],
+        ['Kritisch ausstehend', d.critical_actions_pending, 'manuelle Freigabe', '--orange']
+      ]) + panel('Statusverteilung', qaKV(d.statuses || {})) +
+      panel('Ausführungen', table([
+        { t: 'Zeit', r: r => esc(short(r.ts)), ts: true }, { t: 'Regel', r: r => esc(r.rule_id) },
+        { t: 'Aktion', r: r => esc(r.action) }, { t: 'Ziel', r: r => esc(r.target) },
+        { t: 'Status', r: r => '<span class="pill ' + esc(r.status) + '">' + esc(r.status) + '</span>' },
+        { t: 'Freigegeben von', r: r => esc(r.approved_by || '–') }
+      ], d.items, { empty: 'Keine SOAR-Ausführungen' })));
+  };
+
+  VIEWS['qa-performance'] = async function () {
+    return qaRender('Performance Monitoring', 'Performancewerte aus SIEM-Metriken und Worker-Status, ohne erfundene Messwerte.',
+      [], ['/api/quality/performance'], d => qaNote(d.limitations) + qaKpis([
+        ['Events/s', d.events_per_second, '', '--cyan'],
+        ['Events/h', d.events_per_hour, '', '--cyan'],
+        ['Latenz ms', d.processing_latency_ms, '', '--cyan'],
+        ['Queue %', d.queue_utilization_percent, '', '--orange'],
+        ['Worker aktiv', d.worker_alive ? 'ja' : 'nein', '', d.worker_alive ? '--green' : '--red']
+      ]) + '<div class="grid two">' + panel('Kennzahlen', qaKV({
+        'Pipeline': d.pipeline_status, 'Fehlerrate/h %': d.error_rate_hour_percent,
+        'WebSocket-Clients': d.websocket_clients, 'Datenstand': d.generated_at
+      })) + panel('Worker-Queue', '<pre class="json-view">' + qaJson(d.queue) + '</pre>') + '</div>');
+  };
+
+  VIEWS['qa-slo'] = async function () {
+    const actions = can('quality.slo.manage') ? [
+      '<button class="btn" type="button" data-qa="new-slo">SLO-Ziel anlegen</button>',
+      '<button class="btn ghost" type="button" data-qa="evaluate-slo">Auswerten</button>'] : [];
+    return qaRender('SLA & SLO', 'SLO-Ziele werden aus verfügbaren Metriken bewertet; fehlende Daten bleiben unbekannt.',
+      actions, ['/api/quality/slo'], d => qaKpis([
+        ['Ziele', (d.targets || []).length, '', '--cyan'],
+        ['Auswertungen', (d.evaluations || []).length, '', '--cyan']
+      ]) + '<div class="grid two">' + panel('Ziele', table([
+        { t: 'Name', r: r => esc(r.name) }, { t: 'Metrik', r: r => esc(r.metric_key) },
+        { t: 'Vergleich', r: r => esc(r.comparator) }, { t: 'Ziel', r: r => esc(r.target_value) },
+        { t: 'Fenster min', r: r => esc(r.window_minutes) },
+        { t: 'Aktiv', r: r => r.enabled ? 'ja' : 'nein' }
+      ], d.targets, { empty: 'Keine SLO-Ziele' })) +
+      panel('Incident-SLA', table([
+        { t: 'Status', r: r => esc(r.state) }, { t: 'Anzahl', r: r => num(r.n), num: true }
+      ], d.incident_sla, { empty: 'Keine SLA-Daten' })) + '</div>' +
+      panel('Auswertungen', table([
+        { t: 'Ziel', r: r => esc(r.name) }, { t: 'Beobachtet', r: r => esc(r.observed_value == null ? 'unbekannt' : r.observed_value) },
+        { t: 'Zielwert', r: r => esc(r.target_value) }, { t: 'Erfüllt', r: r => r.met ? 'ja' : 'nein' },
+        { t: 'Daten verfügbar', r: r => r.data_available ? 'ja' : 'nein' },
+        { t: 'Zeit', r: r => esc(short(r.evaluated_at)), ts: true }
+      ], d.evaluations, { empty: 'Noch keine Auswertungen' })));
+  };
+
+  VIEWS['qa-security'] = async function () {
+    return qaRender('Security Quality', 'Audit-, Auth- und KI-Sicherheitslage; KI-Empfehlungen sind rein beratend.',
+      [], ['/api/quality/security', '/api/quality/ai/recommendations'], (sec, ai) => qaNote(sec.limitations) +
+      qaKpis([
+        ['Audit-Ereignisse', sec.audit_events, '', '--cyan'],
+        ['Auth-Ereignisse', sec.auth_events, '', '--cyan'],
+        ['Fehlgeschlagene Logins', sec.failed_logins, '', '--orange'],
+        ['MFA-Nutzer', sec.mfa_users, 'von ' + sec.active_users, '--green'],
+        ['Kritische Rechte', sec.critical_permission_grants, 'Zuweisungen', '--orange'],
+        ['KI-Injektionen', sec.ai_injections, '', '--red']
+      ]) + panel('Health Findings', table([
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Level', r: r => esc(r.level) },
+        { t: 'Status', r: r => esc(r.status) }
+      ], sec.health_findings, { empty: 'Keine Findings' })) +
+      panel('KI-Empfehlungen (optional, kein Auto-Apply)', table([
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Kategorie', r: r => esc(r.category) },
+        { t: 'Priorität', r: r => esc(r.priority) }, { t: 'Status', r: r => esc(r.status) },
+        { t: 'Quelle', r: r => esc(r.source) }, { t: 'KI', r: r => r.ai_generated ? 'ja' : 'nein' }
+      ], ai.items, { empty: 'Keine Empfehlungen' })));
+  };
+
+  VIEWS['qa-issues'] = async function () {
+    const actions = can('quality.issue.manage') ?
+      ['<button class="btn" type="button" data-qa="new-issue">Issue erfassen</button>'] : [];
+    return qaRender('Quality Issues', 'Qualitätsprobleme mit Nachweis, Verantwortlicher und auditierter Statusänderung.',
+      actions, ['/api/quality/issues'], d => qaKpis([['Issues', d.total, '', '--cyan']]) +
+      panel('Quality Issues', table([
+        { t: 'ID', r: r => '<button class="btn ghost small" type="button" data-qa="issue-detail" data-id="' + esc(r.issue_uid) + '">' + esc(r.issue_uid) + '</button>' },
+        { t: 'Titel', r: r => esc(r.title) }, { t: 'Kategorie', r: r => esc(r.category) },
+        { t: 'Severity', r: r => '<span class="pill ' + esc(r.severity) + '">' + esc(r.severity) + '</span>' },
+        { t: 'Status', r: r => esc(r.status) }, { t: 'Owner', r: r => esc(r.owner || 'unbekannt') },
+        { t: 'Aktion', r: r => can('quality.issue.manage') ?
+          '<button class="btn ghost small" type="button" data-qa="issue-status" data-id="' + esc(r.issue_uid) + '">Status</button>' : '–' }
+      ], d.items, { empty: 'Keine Quality Issues' })));
+  };
+
+  VIEWS['qa-rca'] = async function () {
+    const actions = can('quality.rca.manage') ?
+      ['<button class="btn" type="button" data-qa="new-rca">RCA erfassen</button>'] : [];
+    return qaRender('Root Cause Analysis', 'Ursachenanalysen bleiben getrennt von automatischen Produktivänderungen.',
+      actions, ['/api/quality/rcas'], d => qaKpis([['RCAs', d.total, '', '--cyan']]) +
+      panel('Root Cause Analysen', table([
+        { t: 'ID', r: r => esc(r.rca_uid) }, { t: 'Issue', r: r => esc(r.issue_title || r.issue_id) },
+        { t: 'Methode', r: r => esc(r.method) }, { t: 'Status', r: r => esc(r.status) },
+        { t: 'Konfidenz', r: r => esc(r.confidence) },
+        { t: 'Aktion', r: r => can('quality.rca.manage') ?
+          '<button class="btn ghost small" type="button" data-qa="rca-status" data-id="' + esc(r.rca_uid) + '">Status</button>' : '–' }
+      ], d.items, { empty: 'Keine RCA erfasst' })));
+  };
+
+  VIEWS['qa-improvements'] = async function () {
+    const actions = can('quality.improvement.manage') ?
+      ['<button class="btn" type="button" data-qa="new-improvement">Maßnahme erfassen</button>'] : [];
+    return qaRender('Continuous Improvement', 'Verbesserungsmaßnahmen mit Erfolgskriterien und dokumentierter Wirkung.',
+      actions, ['/api/quality/improvements'], d => qaKpis([['Maßnahmen', d.total, '', '--cyan']]) +
+      panel('Verbesserungen', table([
+        { t: 'ID', r: r => esc(r.improvement_uid) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Priorität', r: r => esc(r.priority) }, { t: 'Status', r: r => esc(r.status) },
+        { t: 'Owner', r: r => esc(r.owner || 'unbekannt') },
+        { t: 'Erfolgskriterium', r: r => esc(r.success_criteria || '–') },
+        { t: 'Aktion', r: r => can('quality.improvement.manage') ?
+          '<button class="btn ghost small" type="button" data-qa="improvement-status" data-id="' + esc(r.improvement_uid) + '">Status</button>' : '–' }
+      ], d.items, { empty: 'Keine Maßnahmen' })));
+  };
+
+  VIEWS['qa-changes'] = async function () {
+    const actions = can('quality.change.manage') ?
+      ['<button class="btn" type="button" data-qa="new-change">Änderung dokumentieren</button>'] : [];
+    return qaRender('Regression & Change', 'Änderungen werden dokumentiert; Freigabe und Verifikation bleiben getrennt.',
+      actions, ['/api/quality/changes'], d => qaKpis([['Änderungen', d.total, '', '--cyan']]) +
+      panel('Änderungen', table([
+        { t: 'ID', r: r => esc(r.change_uid) }, { t: 'Titel', r: r => esc(r.title) },
+        { t: 'Typ', r: r => esc(r.change_type) }, { t: 'Risiko', r: r => esc(r.risk) },
+        { t: 'Verifikation', r: r => '<span class="pill ' + esc(r.verification_result) + '">' + esc(r.verification_result) + '</span>' },
+        { t: 'Rollback', r: r => r.rollback_available ? 'vorhanden' : 'nicht dokumentiert' },
+        { t: 'Aktion', r: r => can('quality.change.manage') ?
+          '<button class="btn ghost small" type="button" data-qa="change-verify" data-id="' + esc(r.change_uid) + '">Verifizieren</button>' : '–' }
+      ], d.items, { empty: 'Keine Änderungen dokumentiert' })));
+  };
+
+  VIEWS['qa-reports'] = async function () {
+    const actions = can('quality.report.manage') ?
+      ['<button class="btn" type="button" data-qa="new-report">Bericht erzeugen</button>'] : [];
+    return qaRender('Quality Reports', 'Berichte werden aus bestehenden SOC-Daten erzeugt und mit Datenstand gespeichert.',
+      actions, ['/api/quality/reports'], d => qaKpis([['Berichte', d.total, '', '--cyan']]) +
+      panel('Gespeicherte Berichte', table([
+        { t: 'ID', r: r => esc(r.report_uid) }, { t: 'Typ', r: r => esc(r.kind) },
+        { t: 'Format', r: r => esc(r.format) }, { t: 'Datei', r: r => esc(r.filename) },
+        { t: 'Größe', r: r => num(r.size) + ' B' },
+        { t: 'Erstellt', r: r => esc(short(r.created_at)), ts: true },
+        { t: 'Download', r: r => can('quality.report.manage') ?
+          '<button class="btn ghost small" type="button" data-qa="report-download" data-id="' + esc(r.report_uid) + '">' + esc(r.format) + '</button>' : '–' }
+      ], d.items, { empty: 'Noch keine Berichte' })));
+  };
+
+  VIEWS['qa-settings'] = async function () {
+    const actions = can('quality.settings.manage') ?
+      ['<button class="btn" type="button" data-qa="save-settings">Einstellungen speichern</button>'] : [];
+    return qaRender('Einstellungen', 'Quality-Ausrüstung; automatische KI-Änderungen sind serverseitig gesperrt.',
+      actions, ['/api/quality/settings'], d => panel('Einstellungen', table([
+        { t: 'Schlüssel', r: r => esc(r.key) },
+        { t: 'Wert', r: r => '<input type="number" data-qa-setting="' + esc(r.key) + '" value="' + esc(r.value) + '"' +
+          (can('quality.settings.manage') ? '' : ' disabled') + '>' },
+        { t: 'Quelle', r: r => esc(r.source) }
+      ], d.items, { empty: 'Keine Einstellungen' })) +
+      qaNote(['quality.ai.auto_apply bleibt dauerhaft 0; Änderungen werden auditiert.']));
+  };
+
+  async function qaRunDetail(uid) {
+    try {
+      const d = await api('/api/quality/test/runs/' + encodeURIComponent(uid));
+      qaModal('Testlauf ' + d.run_uid, '<div class="qa-detail">' + qaKV({
+        'Profil': d.profile, 'Status': d.status, 'Befehl': d.command,
+        'Dauer ms': d.duration_ms, 'Exit-Code': d.exit_code, 'Begründung': d.reason,
+        'Ergebnis': JSON.stringify(d.summary), 'Datenverzeichnis': d.data_dir
+      }) + '<h3>stdout</h3><pre class="json-view">' + esc(d.stdout || '–') + '</pre>' +
+        '<h3>stderr</h3><pre class="json-view">' + esc(d.stderr || '–') + '</pre></div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  async function qaIssueDetail(uid) {
+    try {
+      const d = await api('/api/quality/issues/' + encodeURIComponent(uid));
+      qaModal('Issue ' + d.issue_uid, '<div class="qa-detail">' + qaKV({
+        'Titel': d.title, 'Beschreibung': d.description, 'Kategorie': d.category,
+        'Severity': d.severity, 'Status': d.status, 'Owner': d.owner,
+        'Nachweis': JSON.stringify(d.evidence), 'Empfehlung': d.recommendation,
+        'Datenqualität': d.data_quality, 'Erstellt': d.created_at
+      }) + '<h3>Verlauf</h3>' + table([
+        { t: 'Typ', r: r => esc(r.event_type) }, { t: 'Notiz', r: r => esc(r.note) },
+        { t: 'Actor', r: r => esc(r.actor) }, { t: 'Zeit', r: r => esc(short(r.created_at)), ts: true }
+      ], d.events, { empty: 'Keine Ereignisse' }) +
+        (can('quality.issue.manage') ? '<div class="row-actions"><button class="btn small" type="button" data-qa="issue-comment" data-id="' + esc(d.issue_uid) + '">Kommentar ergänzen</button></div>' : '') +
+        '</div>');
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function handleQaClick(el) {
+    const act = el.dataset.qa;
+    const id = el.dataset.id;
+    try {
+      if (act === 'start-run') {
+        qaForm('Isolierten Testlauf starten', [
+          { id: 'profile', label: 'Profil', type: 'select', value: id,
+            options: [[id, id]] },
+          qaReasonField()
+        ], async p => qaPost('/api/quality/test/runs', { profile: id, reason: p.reason }));
+      } else if (act === 'cancel-run') {
+        qaForm('Testlauf abbrechen', [qaReasonField()], async p =>
+          qaPost('/api/quality/test/runs/' + encodeURIComponent(id) + '/cancel', { reason: p.reason }));
+      } else if (act === 'run-detail') await qaRunDetail(id);
+      else if (act === 'new-review') {
+        qaForm('Detection Review', [
+          { id: 'alert_id', label: 'Alert-ID', type: 'number', required: true },
+          { id: 'verdict', label: 'Urteil', type: 'select',
+            options: [['true_positive', 'True Positive'], ['false_positive', 'False Positive'],
+              ['needs_tuning', 'Tuning erforderlich'], ['uncertain', 'Unsicher']] },
+          { id: 'proposed_tuning', label: 'Vorgeschlagene Anpassung' },
+          qaReasonField()
+        ], async p => qaPost('/api/quality/detection/reviews', {
+          alert_id: Number(p.alert_id), verdict: p.verdict,
+          proposed_tuning: p.proposed_tuning, reason: p.reason
+        }));
+      } else if (act === 'new-slo') {
+        qaForm('SLO-Ziel anlegen', [
+          { id: 'name', label: 'Name', required: true },
+          { id: 'metric_key', label: 'Metrik', type: 'select', options: QA_SLO_METRICS.map(x => [x, x]) },
+          { id: 'comparator', label: 'Vergleich', type: 'select', options: [['min', 'mindestens'], ['max', 'höchstens']] },
+          { id: 'target_value', label: 'Zielwert', type: 'number', required: true },
+          { id: 'window_minutes', label: 'Fenster (Minuten)', type: 'number', value: 60 },
+          { id: 'owner', label: 'Verantwortlicher' },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          qaReasonField()
+        ], async p => qaPost('/api/quality/slo/targets', Object.assign({}, p, {
+          target_value: Number(p.target_value), window_minutes: Number(p.window_minutes)
+        })));
+      } else if (act === 'evaluate-slo') {
+        qaForm('SLO auswerten', [qaReasonField()], async p =>
+          qaPost('/api/quality/slo/evaluate', { reason: p.reason }));
+      } else if (act === 'new-issue') {
+        qaForm('Quality Issue erfassen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'category', label: 'Kategorie', value: 'general' },
+          { id: 'severity', label: 'Severity', type: 'select',
+            options: [['critical', 'kritisch'], ['high', 'hoch'], ['medium', 'mittel'], ['low', 'niedrig']] },
+          { id: 'owner', label: 'Verantwortlicher' },
+          { id: 'recommendation', label: 'Empfehlung', type: 'textarea' },
+          { id: 'data_quality', label: 'Datenqualität', value: 'unknown' },
+          qaReasonField()
+        ], async p => qaPost('/api/quality/issues', p));
+      } else if (act === 'issue-detail') await qaIssueDetail(id);
+      else if (act === 'issue-comment') {
+        qaForm('Kommentar ergänzen', [{ id: 'note', label: 'Kommentar', type: 'textarea', required: true }, qaReasonField()],
+          async p => qaPost('/api/quality/issues/' + encodeURIComponent(id) + '/comments', p));
+      } else if (act === 'issue-status') {
+        qaForm('Issue-Status ändern', [
+          { id: 'status', label: 'Status', type: 'select',
+            options: [['open', 'offen'], ['in_progress', 'in Bearbeitung'], ['resolved', 'gelöst'], ['closed', 'geschlossen']] },
+          { id: 'note', label: 'Notiz', type: 'textarea' },
+          qaReasonField()
+        ], async p => api('/api/quality/issues/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify(p)
+        }));
+      } else if (act === 'new-rca') {
+        const issues = await api('/api/quality/issues?limit=100');
+        qaForm('Root-Cause-Analyse erfassen', [
+          { id: 'issue_id', label: 'Issue', type: 'select', required: true,
+            options: issues.items.map(x => [x.id, x.issue_uid + ' – ' + x.title]) },
+          { id: 'problem_statement', label: 'Problemstellung', type: 'textarea', required: true },
+          { id: 'method', label: 'Methode', value: '5_why' },
+          { id: 'root_cause', label: 'Root Cause', type: 'textarea' },
+          { id: 'corrective_action', label: 'Korrekturmaßnahme', type: 'textarea' },
+          { id: 'confidence', label: 'Konfidenz', value: 'unknown' },
+          qaReasonField()
+        ], async p => qaPost('/api/quality/rcas', Object.assign({}, p, { issue_id: Number(p.issue_id) })));
+      } else if (act === 'rca-status') {
+        qaForm('RCA-Status ändern', [
+          { id: 'status', label: 'Status', type: 'select',
+            options: [['draft', 'Entwurf'], ['in_progress', 'in Bearbeitung'], ['confirmed', 'bestätigt']] },
+          { id: 'root_cause', label: 'Root Cause', type: 'textarea' },
+          qaReasonField()
+        ], async p => api('/api/quality/rcas/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify(p)
+        }));
+      } else if (act === 'new-improvement') {
+        qaForm('Verbesserungsmaßnahme erfassen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'priority', label: 'Priorität', type: 'select',
+            options: [['critical', 'kritisch'], ['high', 'hoch'], ['medium', 'mittel'], ['low', 'niedrig']] },
+          { id: 'owner', label: 'Verantwortlicher' },
+          { id: 'success_criteria', label: 'Erfolgskriterium', type: 'textarea' },
+          { id: 'due_at', label: 'Fällig (ISO)' },
+          qaReasonField()
+        ], async p => qaPost('/api/quality/improvements', p));
+      } else if (act === 'improvement-status') {
+        qaForm('Maßnahmenstatus ändern', [
+          { id: 'status', label: 'Status', type: 'select',
+            options: [['planned', 'geplant'], ['in_progress', 'in Bearbeitung'], ['done', 'abgeschlossen'], ['cancelled', 'abgebrochen']] },
+          { id: 'measured_effect', label: 'Gemessene Wirkung', type: 'textarea' },
+          qaReasonField()
+        ], async p => api('/api/quality/improvements/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify(p)
+        }));
+      } else if (act === 'new-change') {
+        qaForm('Änderung dokumentieren', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'change_type', label: 'Typ', value: 'configuration' },
+          { id: 'scope', label: 'Umfang' },
+          { id: 'risk', label: 'Risiko', type: 'select', options: [['unknown', 'unbekannt'], ['low', 'niedrig'], ['medium', 'mittel'], ['high', 'hoch']] },
+          { id: 'detail', label: 'Details', type: 'textarea' },
+          { id: 'implemented_at', label: 'Umgesetzt (ISO)' },
+          qaReasonField()
+        ], async p => qaPost('/api/quality/changes', p));
+      } else if (act === 'change-verify') {
+        qaForm('Änderung verifizieren', [
+          { id: 'verification_result', label: 'Ergebnis', type: 'select',
+            options: [['unknown', 'unbekannt'], ['passed', 'bestanden'], ['failed', 'fehlgeschlagen']] },
+          qaReasonField()
+        ], async p => api('/api/quality/changes/' + encodeURIComponent(id), {
+          method: 'PATCH', body: JSON.stringify(p)
+        }));
+      } else if (act === 'new-report') {
+        qaForm('Qualitätsbericht erzeugen', [
+          { id: 'kind', label: 'Typ', type: 'select', options: QA_REPORT_KINDS.map(x => [x, x]) },
+          { id: 'format', label: 'Format', type: 'select', options: [['pdf', 'PDF'], ['csv', 'CSV'], ['json', 'JSON']] },
+          { id: 'days', label: 'Zeitraum (Tage)', type: 'number', value: 7 },
+          qaReasonField()
+        ], async p => {
+          await qaPost('/api/quality/reports', Object.assign({}, p, { days: Number(p.days) }));
+        });
+      } else if (act === 'report-download') {
+        download('/api/quality/reports/' + encodeURIComponent(id) + '/download', id);
+      } else if (act === 'save-settings') {
+        const updates = {};
+        $$('[data-qa-setting]').forEach(input => { updates[input.dataset.qaSetting] = Number(input.value); });
+        qaForm('Einstellungen speichern', [qaReasonField()], async p =>
+          qaPost('/api/quality/settings', { updates: updates, reason: p.reason }));
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function qaPost(path, payload) {
+    return api(path, { method: 'POST', body: JSON.stringify(payload || {}) });
+  }
+
   document.addEventListener('click', async e => {
     const dl = e.target.closest('[data-download]');
     if (dl) {
@@ -5473,6 +6064,8 @@
     }
     const liveTarget = e.target.closest('[data-live-act],[data-live-conn],[data-act="stream-export"]');
     if (liveTarget) { await handleLiveClick(liveTarget); return; }
+    const qaTarget = e.target.closest('[data-qa]');
+    if (qaTarget) { await handleQaClick(qaTarget); return; }
     const cmdTarget = e.target.closest('[data-cmd]');
     if (cmdTarget) { await handleCmdClick(cmdTarget); return; }
     const siemAction = e.target.closest('[data-siem-action]');
@@ -5870,6 +6463,22 @@
     S.filters[f.dataset.filter] = f.value;
     clearTimeout(S.timer);
     S.timer = setTimeout(() => applyLiveFilter(f.dataset.filter), 40);
+  });
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'qa-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#qa-form [data-qa-field]').forEach(field => { payload[field.dataset.qaField] = field.value.trim(); });
+    const fn = S.qaSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.qaSubmit = null;
+      toast('Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message, 'err'); }
   });
 
   document.addEventListener('keydown', e => {
