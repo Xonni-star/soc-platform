@@ -7556,6 +7556,131 @@ CREATE INDEX IF NOT EXISTS idx_p31_export_audit_created ON p31_export_audit(crea
 """
 
 
+# P28 – Security Architecture Center. Additiv und idempotent: ausschließlich
+# neue p28_*-Tabellen. SCHEMA_VERSION bleibt 29; es gibt keine Migration oder
+# Reset bestehender Daten. Das Namensschema SCHEMA28/SCHEMA29 gehört zu P30/P31.
+_P28_COMMON_COLUMNS = (
+    ("title", "TEXT NOT NULL DEFAULT ''"), ("status", "TEXT NOT NULL DEFAULT 'active'"),
+    ("category", "TEXT NOT NULL DEFAULT ''"), ("metric_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("period_from", "TEXT NOT NULL DEFAULT ''"), ("period_to", "TEXT NOT NULL DEFAULT ''"),
+    ("value", "REAL"), ("value_kind", "TEXT NOT NULL DEFAULT 'missing'"),
+    ("data_available", "INTEGER NOT NULL DEFAULT 0"),
+    ("data_quality", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("sources", "TEXT NOT NULL DEFAULT '[]'"),
+    ("limitations", "TEXT NOT NULL DEFAULT '[]'"),
+    ("model_version", "TEXT NOT NULL DEFAULT '1.0'"),
+    ("source_module", "TEXT NOT NULL DEFAULT ''"),
+    ("source_ref", "TEXT NOT NULL DEFAULT ''"),
+    ("source_type", "TEXT NOT NULL DEFAULT ''"),
+    ("unit", "TEXT NOT NULL DEFAULT ''"),
+    ("reason", "TEXT NOT NULL DEFAULT ''"),
+    ("details", "TEXT NOT NULL DEFAULT '{}'"),
+    ("created_by", "TEXT NOT NULL DEFAULT ''"),
+    ("created_at", "TEXT NOT NULL DEFAULT ''"),
+    ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+    ("subject_uid", "TEXT NOT NULL DEFAULT ''"), ("target_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("ref_uid", "TEXT NOT NULL DEFAULT ''"), ("module_ref", "TEXT NOT NULL DEFAULT ''"),
+    ("kind", "TEXT NOT NULL DEFAULT ''"), ("scope", "TEXT NOT NULL DEFAULT ''"),
+    ("severity", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("risk_level", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("likelihood", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("impact", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("decision_status", "TEXT NOT NULL DEFAULT 'proposed'"),
+    ("review_status", "TEXT NOT NULL DEFAULT 'not_reviewed'"),
+    ("due_at", "TEXT NOT NULL DEFAULT ''"), ("owner", "TEXT NOT NULL DEFAULT ''"),
+    ("result", "TEXT NOT NULL DEFAULT ''"), ("checked", "INTEGER NOT NULL DEFAULT 0"),
+    ("enabled", "INTEGER NOT NULL DEFAULT 0"), ("verified", "INTEGER NOT NULL DEFAULT 0"),
+    ("network_calls", "INTEGER NOT NULL DEFAULT 0"),
+    ("credential_ref", "TEXT NOT NULL DEFAULT ''"),
+    ("health", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("key", "TEXT NOT NULL DEFAULT ''"), ("value_text", "TEXT NOT NULL DEFAULT ''"),
+    ("action", "TEXT NOT NULL DEFAULT ''"), ("entity", "TEXT NOT NULL DEFAULT ''"),
+    ("entity_id", "TEXT NOT NULL DEFAULT ''"), ("actor", "TEXT NOT NULL DEFAULT ''"),
+    ("old_values", "TEXT NOT NULL DEFAULT '{}'"), ("new_values", "TEXT NOT NULL DEFAULT '{}'"),
+    ("report_type", "TEXT NOT NULL DEFAULT ''"), ("format", "TEXT NOT NULL DEFAULT ''"),
+    ("rows", "INTEGER NOT NULL DEFAULT 0"), ("bytes", "INTEGER NOT NULL DEFAULT 0"),
+    ("question", "TEXT NOT NULL DEFAULT ''"), ("answer", "TEXT NOT NULL DEFAULT ''"),
+    ("snapshot_uid", "TEXT NOT NULL DEFAULT ''"), ("data_stand", "TEXT NOT NULL DEFAULT ''"),
+    ("point_uid", "TEXT NOT NULL DEFAULT ''"), ("connector_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("flag_name", "TEXT NOT NULL DEFAULT ''"), ("locked", "INTEGER NOT NULL DEFAULT 1"),
+    ("approver", "TEXT NOT NULL DEFAULT ''"), ("priority", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("expires_at", "TEXT NOT NULL DEFAULT ''"),
+    ("classification_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("asset_uid", "TEXT NOT NULL DEFAULT ''"), ("identity_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("cloud_uid", "TEXT NOT NULL DEFAULT ''"), ("control_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("risk_uid", "TEXT NOT NULL DEFAULT ''"), ("component_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("zone_uid", "TEXT NOT NULL DEFAULT ''"), ("boundary_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("flow_uid", "TEXT NOT NULL DEFAULT ''"), ("evidence_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("decision_uid", "TEXT NOT NULL DEFAULT ''"), ("review_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("exception_uid", "TEXT NOT NULL DEFAULT ''"), ("change_uid", "TEXT NOT NULL DEFAULT ''"),
+)
+
+_P28_TABLE_SPECS = (
+    ("p28_settings", "setting_uid", None, None),
+    ("p28_audit", "audit_uid", None, None),
+    ("p28_sources", "source_uid", None, None),
+    ("p28_connectors", "connector_uid", None, None),
+    ("p28_connector_tests", "test_uid", "p28_connectors", "connector_uid"),
+    ("p28_approvals", "approval_uid", None, None),
+    ("p28_references", "reference_uid", None, None),
+    ("p28_components", "component_uid", "p28_references", "reference_uid"),
+    ("p28_component_links", "link_uid", "p28_components", "component_uid"),
+    ("p28_trust_zones", "zone_uid", None, None),
+    ("p28_zone_boundaries", "boundary_uid", "p28_trust_zones", "zone_uid"),
+    ("p28_boundary_controls", "control_link_uid", "p28_zone_boundaries", "boundary_uid"),
+    ("p28_data_flows", "flow_uid", None, None),
+    ("p28_flow_steps", "step_uid", "p28_data_flows", "flow_uid"),
+    ("p28_controls", "control_uid", None, None),
+    ("p28_control_mappings", "mapping_uid", "p28_controls", "control_uid"),
+    ("p28_decisions", "decision_uid", None, None),
+    ("p28_decision_options", "option_uid", "p28_decisions", "decision_uid"),
+    ("p28_reviews", "review_uid", None, None),
+    ("p28_review_schedule", "schedule_uid", "p28_reviews", "review_uid"),
+    ("p28_review_findings", "finding_uid", "p28_reviews", "review_uid"),
+    ("p28_exceptions", "exception_uid", None, None),
+    ("p28_exception_conditions", "condition_uid", "p28_exceptions", "exception_uid"),
+    ("p28_architecture_risks", "risk_uid", None, None),
+    ("p28_risk_treatments", "treatment_uid", "p28_architecture_risks", "risk_uid"),
+    ("p28_posture_scores", "score_uid", None, None),
+    ("p28_posture_history", "history_uid", "p28_posture_scores", "score_uid"),
+    ("p28_evidence_refs", "evidence_uid", None, None),
+    ("p28_evidence_links", "link_uid", "p28_evidence_refs", "evidence_uid"),
+    ("p28_changes", "change_uid", None, None),
+    ("p28_change_impacts", "impact_uid", "p28_changes", "change_uid"),
+    ("p28_gaps", "gap_uid", None, None),
+    ("p28_objectives", "objective_uid", None, None),
+    ("p28_initiatives", "initiative_uid", "p28_objectives", "objective_uid"),
+    ("p28_metrics", "metric_uid", None, None),
+    ("p28_data_points", "point_uid", None, None),
+    ("p28_snapshots", "snapshot_uid", None, None),
+    ("p28_baselines", "baseline_uid", None, None),
+    ("p28_analysis", "analysis_uid", None, None),
+    ("p28_flag_state", "flag_uid", None, None),
+    ("p28_notifications", "notification_uid", None, None),
+    ("p28_reports", "report_uid", None, None),
+    ("p28_export_audit", "export_uid", None, None),
+)
+
+
+def _build_archsec_schema() -> str:
+    statements = []
+    for table, uid, parent, parent_uid in _P28_TABLE_SPECS:
+        columns = ["id INTEGER PRIMARY KEY AUTOINCREMENT", f'"{uid}" TEXT NOT NULL UNIQUE',
+                   '"parent_uid" TEXT']
+        columns.extend(f'"{name}" {definition}' for name, definition in _P28_COMMON_COLUMNS
+                       if name != uid)
+        if parent:
+            columns.append(f'FOREIGN KEY("parent_uid") REFERENCES {parent}("{parent_uid}")')
+        statements.append("CREATE TABLE IF NOT EXISTS " + table + " (\n  " +
+                          ",\n  ".join(columns) + ");")
+        statements.append(f"CREATE INDEX IF NOT EXISTS idx_{table}_uid ON {table}({uid});")
+        statements.append(f"CREATE INDEX IF NOT EXISTS idx_{table}_parent ON {table}(parent_uid);")
+    return "\n".join(statements)
+
+
+SCHEMA_P28 = _build_archsec_schema()
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -7579,6 +7704,7 @@ def init_db():
         con.executescript(SCHEMA27)
         con.executescript(SCHEMA28)
         con.executescript(SCHEMA29)
+        con.executescript(SCHEMA_P28)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -7707,6 +7833,7 @@ def init_db():
         _seed_patch_operations(con)
         _seed_secmetrics(con)
         _seed_gtintel(con)
+        _seed_archsec(con)
 
 
 def _seed_business_continuity(con):
@@ -8709,4 +8836,104 @@ def _seed_gtintel(con):
                         ensure_ascii=False),
              json.dumps(["Keine lokalen Messwerte; keine externen Feeds"], ensure_ascii=False),
              json.dumps({"definition": title, "unit": unit}, ensure_ascii=False),
+             metric_uid, ts, ts))
+
+
+def _seed_archsec(con):
+    """P28-Defaults: nur Settings, Quellstatus, Flags und missing-Metriken.
+
+    Es werden keine Architekturen, Reviews, Evidenzen oder Bewertungen erfunden.
+    Alle Einträge sind idempotent und verändern keine fremden Tabellen.
+    """
+    from . import config
+    ts = now()
+    settings = (
+        ("archsec.spec.max_bytes", str(config.ARCHSEC_MAX_DOC_BYTES)),
+        ("archsec.max_items", str(config.ARCHSEC_MAX_ITEMS)),
+        ("archsec.report.max_rows", str(config.ARCHSEC_MAX_REPORT_ROWS)),
+        ("archsec.inline.max_chars", str(config.ARCHSEC_MAX_INLINE_CHARS)),
+        ("archsec.trend.window_days", str(config.ARCHSEC_TREND_WINDOW_DAYS)),
+        ("archsec.posture.threshold", "80"),
+    )
+    for key, value in settings:
+        con.execute(
+            "INSERT OR IGNORE INTO p28_settings(setting_uid,key,value_text,title,status,"
+            "category,created_by,created_at,updated_at) VALUES(?,?,?,?,'active','settings',"
+            "'system',?,?)",
+            ("ARCHSEC-SET-" + key.upper().replace(".", "-"), key, value, key, ts, ts))
+
+    flags = (
+        ("ARCHSEC_EXTERNAL_FEED_ENABLED", "Externe Architektur-Feeds"),
+        ("ARCHSEC_CONNECTOR_VERIFICATION_ENABLED", "Connectoren-Verifikation"),
+        ("ARCHSEC_EXTERNAL_AI_ENABLED", "Externe KI-Analyse"),
+        ("ARCHSEC_LIVE_DISCOVERY_ENABLED", "Live-Discovery/Scanning"),
+        ("ARCHSEC_AUTO_CHANGE_ENABLED", "Automatische Architekturänderung"),
+        ("ARCHSEC_AUTO_SANCTION_ENABLED", "Automatische Sanktionen"),
+    )
+    for name, title in flags:
+        con.execute(
+            "INSERT OR IGNORE INTO p28_flag_state(flag_uid,title,status,flag_name,key,"
+            "value_text,value_kind,data_available,locked,details,source_module,created_by,"
+            "created_at,updated_at) VALUES(?,?,'enforced',?,?,'False','missing',0,1,?,"
+            "'P28','system',?,?)",
+            ("ARCHSEC-FLAG-" + name, title, name, name.lower(),
+             json.dumps({"hard_disabled": True, "runtime_switch": False}, ensure_ascii=False),
+             ts, ts))
+
+    sources = (
+        ("p18-assets", "P18", "p18_ci", "available"),
+        ("p19-identities", "P19", "p19_identities", "available"),
+        ("p22-cloud", "P22", "cloud_assets", "available"),
+        ("p24-classification", "P24", "data_classifications", "available"),
+        ("p11-risks", "P11", "risk_assessments", "available"),
+        ("p12-controls", "P12", "control_assessments", "available"),
+        ("p8-vulnerabilities", "P8", "vulnerabilities", "available"),
+        ("p28-architecture", "P28", "unavailable", "unavailable"),
+        ("external-feeds", "external", "unavailable", "unavailable"),
+        ("external-ai", "external", "unavailable", "unavailable"),
+        ("live-discovery", "external", "unavailable", "unavailable"),
+        ("auto-change", "external", "unavailable", "unavailable"),
+    )
+    for source_uid, module, table, status in sources:
+        con.execute(
+            "INSERT OR IGNORE INTO p28_sources(source_uid,title,status,source_type,"
+            "source_module,source_ref,details,value,value_kind,data_available,data_quality,"
+            "sources,limitations,created_by,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,NULL,'missing',0,'missing',?,?,'system',?,?)",
+            (source_uid, module + " – " + table, status,
+             "local_reference" if status == "available" else "unavailable",
+             module, table,
+             json.dumps({"fields": table}, ensure_ascii=False, sort_keys=True),
+             json.dumps([{"module": module, "table": table}], ensure_ascii=False),
+             json.dumps(["Keine externen Daten", "Nur lokale UID-Referenz"]
+                        if status == "available" else ["Quelle hart deaktiviert"],
+                        ensure_ascii=False),
+             ts, ts))
+
+    metrics = (
+        ("components_documented", "Dokumentierte Komponenten", "Inventory"),
+        ("zones_documented", "Dokumentierte Trust-Zonen", "Zones"),
+        ("boundaries_documented", "Dokumentierte Trust-Grenzen", "Boundaries"),
+        ("flows_documented", "Dokumentierte Datenflüsse", "DataFlows"),
+        ("controls_mapped", "Zugeordnete Controls", "Controls"),
+        ("decisions_recorded", "Dokumentierte Entscheidungen", "ADR"),
+        ("reviews_completed", "Abgeschlossene Reviews", "Reviews"),
+        ("exceptions_open", "Offene Ausnahmen", "Exceptions"),
+        ("architecture_risks_open", "Offene Architekturrisiken", "Risks"),
+        ("evidence_links", "Evidenzverknüpfungen", "Evidence"),
+        ("posture_score", "Lokaler Posture-Score", "Posture"),
+        ("architecture_context", "Architekturkontext", "Context"),
+        ("external_architecture_context", "Externer Architekturkontext", "External"),
+    )
+    for metric_uid, title, category in metrics:
+        con.execute(
+            "INSERT OR IGNORE INTO p28_metrics(metric_uid,title,status,category,unit,value,"
+            "value_kind,data_available,data_quality,sources,limitations,details,source_module,"
+            "source_ref,created_by,created_at,updated_at) "
+            "VALUES(?,?,'active',?,'score',NULL,'missing',0,'missing',?,?,?,'P28',?,'system',?,?)",
+            (metric_uid, title, category,
+             json.dumps([{"module": "P28", "table": "p28_metrics", "fields": "definition"}],
+                        ensure_ascii=False),
+             json.dumps(["Keine lokalen Messwerte; keine externen Quellen"], ensure_ascii=False),
+             json.dumps({"definition": title, "unit": "score"}, ensure_ascii=False),
              metric_uid, ts, ts))

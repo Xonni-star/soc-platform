@@ -294,6 +294,24 @@ GTINTEL_TREND_WINDOW_DAYS = int(os.getenv("SOC_GTINTEL_TREND_WINDOW_DAYS", "30")
 GTINTEL_CONNECTOR_KINDS = ("source", "feed", "ti", "actor", "campaign", "geo",
                            "ai", "notification", "executive")
 
+# P28: Security Architecture Center. P28 referenziert bestehende Module nur
+# über UIDs. Externe Feeds, Connectoren-Verifikation, externe KI, Live-
+# Discovery, automatische Architekturänderungen und automatische Sanktionen
+# sind hart deaktiviert – auch per Environment nicht aktivierbar.
+ARCHSEC_EXTERNAL_FEED_ENABLED = False
+ARCHSEC_CONNECTOR_VERIFICATION_ENABLED = False
+ARCHSEC_EXTERNAL_AI_ENABLED = False
+ARCHSEC_LIVE_DISCOVERY_ENABLED = False
+ARCHSEC_AUTO_CHANGE_ENABLED = False
+ARCHSEC_AUTO_SANCTION_ENABLED = False
+ARCHSEC_MAX_DOC_BYTES = int(os.getenv("SOC_ARCHSEC_MAX_DOC_BYTES", "524288"))
+ARCHSEC_MAX_ITEMS = int(os.getenv("SOC_ARCHSEC_MAX_ITEMS", "500"))
+ARCHSEC_MAX_REPORT_ROWS = int(os.getenv("SOC_ARCHSEC_REPORT_MAX_ROWS", "5000"))
+ARCHSEC_MAX_INLINE_CHARS = int(os.getenv("SOC_ARCHSEC_INLINE_CHARS", "512"))
+ARCHSEC_TREND_WINDOW_DAYS = int(os.getenv("SOC_ARCHSEC_TREND_WINDOW_DAYS", "30"))
+ARCHSEC_CONNECTOR_KINDS = ("source", "reference", "document", "review", "evidence",
+                           "notification", "executive")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():
