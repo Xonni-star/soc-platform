@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 26
+SCHEMA_VERSION = 27
 
 
 SCHEMA = r"""
@@ -4907,6 +4907,350 @@ CREATE TABLE IF NOT EXISTS p26_connector_tests (
 """
 
 
+SCHEMA27 = r"""
+CREATE TABLE IF NOT EXISTS p27_sources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_uid TEXT NOT NULL UNIQUE, source TEXT NOT NULL DEFAULT '',
+  source_ref TEXT NOT NULL DEFAULT '', document_hash TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '{}', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_settings (
+  key TEXT NOT NULL UNIQUE, value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL, updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS p27_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, event_uid TEXT NOT NULL UNIQUE,
+  actor TEXT NOT NULL DEFAULT 'system', actor_id INTEGER,
+  action TEXT NOT NULL DEFAULT '', object_uid TEXT NOT NULL DEFAULT '',
+  old_values TEXT NOT NULL DEFAULT '{}', new_values TEXT NOT NULL DEFAULT '{}',
+  detail TEXT NOT NULL DEFAULT '{}', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p27_audit_action ON p27_audit_events(action, id DESC);
+CREATE TABLE IF NOT EXISTS p27_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, approval_uid TEXT NOT NULL UNIQUE,
+  action_uid TEXT NOT NULL DEFAULT '', action_type TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT '', actor_id INTEGER,
+  decision TEXT NOT NULL DEFAULT 'approved', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  UNIQUE(action_uid, actor)
+);
+CREATE TABLE IF NOT EXISTS p27_connectors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, connector_uid TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL DEFAULT '', provider TEXT NOT NULL DEFAULT '',
+  account_ref TEXT NOT NULL DEFAULT '[REDACTED]', auth_mode TEXT NOT NULL DEFAULT '',
+  credential_ref TEXT NOT NULL DEFAULT '[REDACTED]',
+  credential_fingerprint TEXT NOT NULL DEFAULT '',
+  endpoint TEXT NOT NULL DEFAULT '[REDACTED]',
+  status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  enabled INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0,
+  health TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  quota_status TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  rate_limit_status TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  permission_status TEXT NOT NULL DEFAULT 'unbekannt',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_connector_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, test_uid TEXT NOT NULL UNIQUE,
+  connector_uid TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT 'prepared_unverified',
+  detail TEXT NOT NULL DEFAULT '{}', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, finding_uid TEXT NOT NULL UNIQUE,
+  finding_ref TEXT NOT NULL DEFAULT '', vulnerability_ref TEXT NOT NULL DEFAULT '',
+  cve_ref TEXT NOT NULL DEFAULT '', asset_ref TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'unknown', score INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'open', source TEXT NOT NULL DEFAULT '',
+  redacted_detail TEXT NOT NULL DEFAULT '{}', rationale TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p27_findings_status ON p27_findings(status, id DESC);
+CREATE TABLE IF NOT EXISTS p27_finding_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  finding_uid TEXT NOT NULL DEFAULT '', source_type TEXT NOT NULL DEFAULT '',
+  source_ref TEXT NOT NULL DEFAULT '', event_uid TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_prioritizations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, prioritization_uid TEXT NOT NULL UNIQUE,
+  finding_uid TEXT NOT NULL DEFAULT '', finding_ref TEXT NOT NULL DEFAULT '',
+  score INTEGER NOT NULL DEFAULT 0, priority TEXT NOT NULL DEFAULT 'medium',
+  rationale TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'documented',
+  actor TEXT NOT NULL DEFAULT 'system', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_exceptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, exception_uid TEXT NOT NULL UNIQUE,
+  finding_uid TEXT NOT NULL DEFAULT '', asset_ref TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '', rationale TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
+  approval_status TEXT NOT NULL DEFAULT 'pending', expires_at TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '', requester TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, task_uid TEXT NOT NULL UNIQUE,
+  finding_uid TEXT NOT NULL DEFAULT '', exception_uid TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open', priority TEXT NOT NULL DEFAULT 'normal',
+  owner TEXT NOT NULL DEFAULT '', due_at TEXT NOT NULL DEFAULT '',
+  completed_at TEXT NOT NULL DEFAULT '', rationale TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p27_tasks_status ON p27_tasks(status, id DESC);
+CREATE TABLE IF NOT EXISTS p27_task_dependencies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, dependency_uid TEXT NOT NULL UNIQUE,
+  task_uid TEXT NOT NULL DEFAULT '', depends_on_task_uid TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active', reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_asset_groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, asset_group_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active',
+  tags TEXT NOT NULL DEFAULT '[]', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_asset_group_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, member_uid TEXT NOT NULL UNIQUE,
+  asset_group_uid TEXT NOT NULL DEFAULT '', asset_ref TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active', detail TEXT NOT NULL DEFAULT '{}',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_policies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, policy_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  policy_type TEXT NOT NULL DEFAULT 'general', status TEXT NOT NULL DEFAULT 'draft',
+  owner TEXT NOT NULL DEFAULT '', rules TEXT NOT NULL DEFAULT '{}',
+  approval_status TEXT NOT NULL DEFAULT 'pending', reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_patch_catalog (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, patch_uid TEXT NOT NULL UNIQUE,
+  patch_ref TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'general', severity TEXT NOT NULL DEFAULT 'unknown',
+  cve_ref TEXT NOT NULL DEFAULT '', asset_ref TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'local', description TEXT NOT NULL DEFAULT '',
+  redacted_detail TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_patch_packages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, package_uid TEXT NOT NULL UNIQUE,
+  patch_uid TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '',
+  platform TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '[REDACTED]',
+  checksum TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'local',
+  detail TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_patch_compliance (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, compliance_uid TEXT NOT NULL UNIQUE,
+  asset_group_uid TEXT NOT NULL DEFAULT '', patch_uid TEXT NOT NULL DEFAULT '',
+  target_count INTEGER NOT NULL DEFAULT 0, compliant_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'unknown', rationale TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_sla_policies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, sla_policy_uid TEXT NOT NULL UNIQUE,
+  severity TEXT NOT NULL DEFAULT 'unknown', target_hours INTEGER NOT NULL DEFAULT 0,
+  warn_ratio REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_sla_tracking (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, tracking_uid TEXT NOT NULL UNIQUE,
+  finding_uid TEXT NOT NULL DEFAULT '', sla_policy_uid TEXT NOT NULL DEFAULT '',
+  due_at TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'on_track',
+  breached INTEGER NOT NULL DEFAULT 0, rationale TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_maintenance_windows (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, window_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  start_at TEXT NOT NULL DEFAULT '', end_at TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'planned', approval_status TEXT NOT NULL DEFAULT 'pending',
+  auto_scheduled INTEGER NOT NULL DEFAULT 0, owner TEXT NOT NULL DEFAULT '',
+  rationale TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_schedule_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, entry_uid TEXT NOT NULL UNIQUE,
+  window_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  entry_type TEXT NOT NULL DEFAULT 'maintenance', start_at TEXT NOT NULL DEFAULT '',
+  end_at TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'planned',
+  ref_uid TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_change_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, change_uid TEXT NOT NULL UNIQUE,
+  window_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft',
+  approval_status TEXT NOT NULL DEFAULT 'pending', owner TEXT NOT NULL DEFAULT '',
+  evidence_ref TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_deployment_plans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, plan_uid TEXT NOT NULL UNIQUE,
+  change_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft',
+  approval_status TEXT NOT NULL DEFAULT 'pending', dry_run INTEGER NOT NULL DEFAULT 1,
+  owner TEXT NOT NULL DEFAULT '', rationale TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_plan_steps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, step_uid TEXT NOT NULL UNIQUE,
+  plan_uid TEXT NOT NULL DEFAULT '', sequence INTEGER NOT NULL DEFAULT 0,
+  action TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'planned', ref_uid TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_deployment_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, run_uid TEXT NOT NULL UNIQUE,
+  plan_uid TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'prepared',
+  approval_status TEXT NOT NULL DEFAULT 'pending', dry_run INTEGER NOT NULL DEFAULT 1,
+  external INTEGER NOT NULL DEFAULT 0, execution_enabled INTEGER NOT NULL DEFAULT 0,
+  requester TEXT NOT NULL DEFAULT '', started_at TEXT NOT NULL DEFAULT '',
+  finished_at TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '',
+  rationale TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p27_runs_status ON p27_deployment_runs(status, id DESC);
+CREATE TABLE IF NOT EXISTS p27_run_targets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, target_uid TEXT NOT NULL UNIQUE,
+  run_uid TEXT NOT NULL DEFAULT '', asset_ref TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'planned', result TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_rollback_plans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, rollback_uid TEXT NOT NULL UNIQUE,
+  run_uid TEXT NOT NULL DEFAULT '', plan_uid TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'draft', approval_status TEXT NOT NULL DEFAULT 'pending',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_rollback_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, action_uid TEXT NOT NULL UNIQUE,
+  rollback_uid TEXT NOT NULL DEFAULT '', sequence INTEGER NOT NULL DEFAULT 0,
+  action TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'planned',
+  ref_uid TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_verifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, verification_uid TEXT NOT NULL UNIQUE,
+  run_uid TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '',
+  rationale TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
+  verified_by TEXT NOT NULL DEFAULT '', verified_at TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_test_results (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, test_uid TEXT NOT NULL UNIQUE,
+  verification_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'planned', result TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_evidence (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, evidence_uid TEXT NOT NULL UNIQUE,
+  verification_uid TEXT NOT NULL DEFAULT '', finding_uid TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '', evidence_type TEXT NOT NULL DEFAULT 'document',
+  artifact_ref TEXT NOT NULL DEFAULT '[REDACTED]', hash TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'recorded', detail TEXT NOT NULL DEFAULT '{}',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_metrics (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, metric_uid TEXT NOT NULL UNIQUE,
+  metric_type TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  value REAL NOT NULL DEFAULT 0, unit TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'recorded', detail TEXT NOT NULL DEFAULT '{}',
+  period_from TEXT NOT NULL DEFAULT '', period_to TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_analytics_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, snapshot_uid TEXT NOT NULL UNIQUE,
+  snapshot_type TEXT NOT NULL DEFAULT '', period_from TEXT NOT NULL DEFAULT '',
+  period_to TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '{}',
+  metrics TEXT NOT NULL DEFAULT '[]', method TEXT NOT NULL DEFAULT 'local',
+  sources TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'recorded',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_lessons_learned (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, lesson_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  recommendation TEXT NOT NULL DEFAULT '', finding_uid TEXT NOT NULL DEFAULT '',
+  run_uid TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_compliance_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, record_uid TEXT NOT NULL UNIQUE,
+  policy_uid TEXT NOT NULL DEFAULT '', exception_uid TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'documented',
+  evidence_ref TEXT NOT NULL DEFAULT '', rationale TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, notification_uid TEXT NOT NULL UNIQUE,
+  template_id TEXT NOT NULL DEFAULT '', channel TEXT NOT NULL DEFAULT 'internal',
+  subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
+  audience TEXT NOT NULL DEFAULT 'internal', recipients TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'prepared', delivery_status TEXT NOT NULL DEFAULT 'nicht versendet',
+  acknowledgement TEXT NOT NULL DEFAULT 'nicht bestätigt', external INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_notification_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, template_uid TEXT NOT NULL UNIQUE,
+  template_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL DEFAULT 'internal', subject TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT 'internal',
+  external_allowed INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_ai_analyses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, analysis_uid TEXT NOT NULL UNIQUE,
+  question TEXT NOT NULL DEFAULT '', answer TEXT NOT NULL DEFAULT '',
+  citations TEXT NOT NULL DEFAULT '[]', uncertainties TEXT NOT NULL DEFAULT '[]',
+  mode TEXT NOT NULL DEFAULT 'local_deterministic',
+  provider_status TEXT NOT NULL DEFAULT 'no_external_provider',
+  injection_flags TEXT NOT NULL DEFAULT '[]', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, report_uid TEXT NOT NULL UNIQUE,
+  report_type TEXT NOT NULL DEFAULT '', format TEXT NOT NULL DEFAULT '',
+  period_from TEXT NOT NULL DEFAULT '', period_to TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT '', sources TEXT NOT NULL DEFAULT '[]',
+  data_stand TEXT NOT NULL DEFAULT '', rows INTEGER NOT NULL DEFAULT 0,
+  bytes INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p27_reports_type ON p27_reports(report_type, id DESC);
+CREATE TABLE IF NOT EXISTS p27_event_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  source_type TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '',
+  event_uid TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_baselines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, baseline_uid TEXT NOT NULL UNIQUE,
+  baseline_type TEXT NOT NULL DEFAULT 'baseline', title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'documented',
+  detail TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p27_export_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, export_uid TEXT NOT NULL UNIQUE,
+  report_uid TEXT NOT NULL DEFAULT '', format TEXT NOT NULL DEFAULT '',
+  rows INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'documented', actor TEXT NOT NULL DEFAULT 'system',
+  actor_id INTEGER, client_ip TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -4927,6 +5271,7 @@ def init_db():
         con.executescript(SCHEMA24)
         con.executescript(SCHEMA25)
         con.executescript(SCHEMA26)
+        con.executescript(SCHEMA27)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -5052,6 +5397,7 @@ def init_db():
         _seed_data_security(con)
         _seed_business_continuity(con)
         _seed_security_awareness(con)
+        _seed_patch_operations(con)
 
 
 def _seed_business_continuity(con):
@@ -5171,6 +5517,76 @@ def _seed_security_awareness(con):
          "Regelbasierte Auswertung lokaler Human-Risk-Ereignisse aus P26; enthält PHASE26 Marker.",
          1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE26"}}',
          "high", "alert", "T1566", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
+
+
+def _seed_patch_operations(con):
+    """P27-Defaults: lokale Referenzen, Dry-Runs und dokumentierte Freigaben."""
+    from . import config
+    ts = now()
+    settings = (
+        ("patch.spec.max_bytes", str(config.PATCH_MAX_DOC_BYTES)),
+        ("patch.findings.max", str(config.PATCH_MAX_FINDINGS)),
+        ("patch.runs.max", str(config.PATCH_MAX_RUNS)),
+        ("patch.report.max_rows", str(config.PATCH_MAX_REPORT_ROWS)),
+        ("patch.inline.max_chars", str(config.PATCH_MAX_INLINE_CHARS)),
+        ("patch.risk.warn_ratio", str(config.PATCH_RISK_WARN_RATIO)),
+        ("patch.approvals.required", str(config.PATCH_REQUIRED_APPROVALS)),
+        ("patch.external_ticket_enabled", "0"),
+        ("patch.deployment_execution_enabled", "0"),
+        ("patch.external_notifications_enabled", "0"),
+        ("patch.external_ai_enabled", "0"),
+        ("patch.auto_schedule_enabled", "0"),
+        ("patch.asset_inventory_sync_enabled", "0"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p27_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
+    for idx, (title, description) in enumerate((
+        ("Kritische Schwachstellen", "Lokale Priorisierung kritischer P8-Referenzen."),
+        ("Patch-Verfügbarkeit", "Dokumentierte Verfügbarkeit lokaler Patch-Katalogeinträge."),
+        ("SLA-Risiko", "Erklärbare Abweichung von dokumentierten SLA-Zielen."),
+        ("Risikoakzeptanz", "Nachvollziehbare Ausnahmen mit Vier-Augen-Freigabe."),
+        ("Deployment-Readiness", "Lokale Bewertung der Vorbereitung für Dry-Runs."),
+    ), start=1):
+        uid = f"PHASE27-CAT-{idx:02d}"
+        con.execute(
+            "INSERT OR IGNORE INTO p27_baselines(baseline_uid,baseline_type,title,description,"
+            "status,detail,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (uid, "category", title, description, "documented",
+             json.dumps({"category": title, "description": description, "seed": True},
+                        ensure_ascii=False, sort_keys=True),
+             "system", ts, ts))
+    for template_id, title, subject, body in (
+        ("remediation_task", "Remediation-Aufgabe", "Remediation-Aufgabe dokumentiert",
+         "Eine lokale Remediation-Aufgabe wurde dokumentiert. Es wurde kein externes Ticket erstellt."),
+        ("exception_approval", "Ausnahmefreigabe", "Ausnahme wartet auf Freigabe",
+         "Eine lokale Risikoakzeptanz wartet auf zwei verschiedene Freigaben."),
+        ("maintenance_window", "Wartungsfenster", "Wartungsfenster geplant",
+         "Ein Wartungsfenster wurde lokal geplant und nicht automatisch gesetzt."),
+        ("deployment_approval", "Deployment-Freigabe", "Deployment-Lauf wartet auf Freigabe",
+         "Ein Deployment-Lauf wartet auf zwei Freigaben. Es wird nur ein lokaler Dry-Run vorbereitet."),
+        ("dry_run_result", "Dry-Run-Ergebnis", "Lokaler Dry-Run abgeschlossen",
+         "Ein dokumentierter Dry-Run wurde abgeschlossen. Es wurde nichts installiert oder deployt."),
+        ("verification_result", "Verifikationsergebnis", "Verifikation dokumentiert",
+         "Eine menschliche Verifikation wurde lokal dokumentiert."),
+        ("patch_compliance", "Patch-Compliance", "Patch-Compliance aktualisiert",
+         "Ein lokaler Soll-/Ist-Abgleich wurde dokumentiert."),
+        ("policy_update", "Richtlinienupdate", "Patch-Richtlinie aktualisiert",
+         "Eine lokale Patch-Richtlinie wurde aktualisiert."),
+    ):
+        con.execute(
+            "INSERT OR IGNORE INTO p27_notification_templates(template_uid,template_id,title,channel,"
+            "subject,body,audience,external_allowed,active,created_by,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,1,?,?,?)",
+            ("PHASE27-TPL-" + template_id.upper(), template_id, title, "internal", subject, body,
+             "internal", 0, "system", ts, ts))
+    con.execute(
+        "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,"
+        "created_by,created_at,category,threshold,window_seconds,group_by,version,status) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("p27-patch-risk-high", "P27 Patch Risk hoch",
+         "Regelbasierte Auswertung lokaler, hochriskanter P27-Zustände; enthält PHASE27 Marker.",
+         1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE27"}}',
+         "high", "alert", "T1542", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
 
 
 def _seed_data_security(con):

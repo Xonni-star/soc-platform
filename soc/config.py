@@ -237,6 +237,25 @@ AWARENESS_MAX_INLINE_CHARS = int(os.getenv("SOC_AWARENESS_INLINE_CHARS", "512"))
 AWARENESS_RISK_WARN_RATIO = float(os.getenv("SOC_AWARENESS_RISK_WARN_RATIO", "0.8"))
 AWARENESS_CONNECTOR_KINDS = ("hr", "lms", "mail", "phishing", "identity", "ai")
 
+# Phase 27: Vulnerability Remediation & Patch Operations. Keine externen Tickets,
+# keine echte Bereitstellung, keine externe Kommunikation, keine externe KI,
+# keine automatische Terminierung und keine Asset-Inventar-Synchronisation.
+PATCH_EXTERNAL_TICKET_ENABLED = False
+PATCH_DEPLOYMENT_EXECUTION_ENABLED = False
+PATCH_EXTERNAL_NOTIFICATIONS_ENABLED = False
+PATCH_EXTERNAL_AI_ENABLED = False
+PATCH_AUTO_SCHEDULE_ENABLED = False
+PATCH_ASSET_INVENTORY_SYNC_ENABLED = False
+PATCH_REQUIRED_APPROVALS = 2
+PATCH_MAX_DOC_BYTES = int(os.getenv("SOC_PATCH_MAX_DOC_BYTES", "524288"))
+PATCH_MAX_FINDINGS = int(os.getenv("SOC_PATCH_MAX_FINDINGS", "2000"))
+PATCH_MAX_RUNS = int(os.getenv("SOC_PATCH_MAX_RUNS", "500"))
+PATCH_MAX_REPORT_ROWS = int(os.getenv("SOC_PATCH_REPORT_MAX_ROWS", "5000"))
+PATCH_MAX_INLINE_CHARS = int(os.getenv("SOC_PATCH_INLINE_CHARS", "512"))
+PATCH_RISK_WARN_RATIO = float(os.getenv("SOC_PATCH_RISK_WARN_RATIO", "0.8"))
+PATCH_CONNECTOR_KINDS = ("ticketing", "asset", "patch_source", "identity",
+                         "notification", "ai")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

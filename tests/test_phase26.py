@@ -431,11 +431,12 @@ def aw_imported(client, admin_headers):
 def test_schema_v26_additive_and_idempotent():
     db.init_db()
     db.init_db()
-    assert db.SCHEMA_VERSION == 26
+    # P27 und später erhöhen die Version additiv; P26 bleibt unverändert enthalten.
+    assert db.SCHEMA_VERSION >= 26
     assert hasattr(db, "SCHEMA26")
     with db.session() as con:
         version = int(db.one(con, "SELECT value FROM schema_meta WHERE key='version'")["value"])
-        assert version == 26
+        assert version >= 26
         tables = [r["name"] for r in db.rows(
             con, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'p26_%'")]
         assert sorted(tables) == sorted(AW_TABLES)

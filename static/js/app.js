@@ -1179,6 +1179,75 @@
   GROUPS['awareness-reports'] = 'SOC SECURITY AWARENESS';
   GROUPS['awareness-settings'] = 'SOC SECURITY AWARENESS';
 
+  // ---------- P27 – NAVIGATION: VULNERABILITY REMEDIATION & PATCH OPERATIONS ----------
+  // Alle Ansichten benötigen nur patch.view; Schreibaktionen werden zusätzlich
+  // über die jeweilige patch.*-Berechtigung geprüft.
+  VIEW_ACCESS['patch-command-center'] = 'patch.view';
+  VIEW_ACCESS['patch-vulnerability-backlog'] = 'patch.view';
+  VIEW_ACCESS['patch-prioritization'] = 'patch.view';
+  VIEW_ACCESS['patch-exceptions'] = 'patch.view';
+  VIEW_ACCESS['patch-remediation-tasks'] = 'patch.view';
+  VIEW_ACCESS['patch-asset-groups'] = 'patch.view';
+  VIEW_ACCESS['patch-policies'] = 'patch.view';
+  VIEW_ACCESS['patch-catalog'] = 'patch.view';
+  VIEW_ACCESS['patch-compliance'] = 'patch.view';
+  VIEW_ACCESS['patch-sla-tracking'] = 'patch.view';
+  VIEW_ACCESS['patch-maintenance-windows'] = 'patch.view';
+  VIEW_ACCESS['patch-change-management'] = 'patch.view';
+  VIEW_ACCESS['patch-deployment-plans'] = 'patch.view';
+  VIEW_ACCESS['patch-deployment-runs'] = 'patch.view';
+  VIEW_ACCESS['patch-rollback-plans'] = 'patch.view';
+  VIEW_ACCESS['patch-verification'] = 'patch.view';
+  VIEW_ACCESS['patch-evidence'] = 'patch.view';
+  VIEW_ACCESS['patch-analytics'] = 'patch.view';
+  VIEW_ACCESS['patch-ai-assistant'] = 'patch.view';
+  VIEW_ACCESS['patch-reports'] = 'patch.view';
+  VIEW_ACCESS['patch-settings'] = 'patch.view';
+
+  TITLES['patch-command-center'] = 'Patch Command Center';
+  TITLES['patch-vulnerability-backlog'] = 'Schwachstellen-Backlog (P8-Links)';
+  TITLES['patch-prioritization'] = 'Remediation-Priorisierung';
+  TITLES['patch-exceptions'] = 'Risikoakzeptanz & Ausnahmen';
+  TITLES['patch-remediation-tasks'] = 'Remediation-Aufgaben';
+  TITLES['patch-asset-groups'] = 'Patch-Gruppen';
+  TITLES['patch-policies'] = 'Patch-Richtlinien';
+  TITLES['patch-catalog'] = 'Patch-Katalog';
+  TITLES['patch-compliance'] = 'Patch-Compliance';
+  TITLES['patch-sla-tracking'] = 'SLA-Verfolgung';
+  TITLES['patch-maintenance-windows'] = 'Wartungsfenster';
+  TITLES['patch-change-management'] = 'Change-Management';
+  TITLES['patch-deployment-plans'] = 'Deployment-Pläne';
+  TITLES['patch-deployment-runs'] = 'Deployment-Läufe';
+  TITLES['patch-rollback-plans'] = 'Rollback-Pläne';
+  TITLES['patch-verification'] = 'Verifikation';
+  TITLES['patch-evidence'] = 'Nachweise';
+  TITLES['patch-analytics'] = 'Patch-Analyse';
+  TITLES['patch-ai-assistant'] = 'KI-Patch-Assistent';
+  TITLES['patch-reports'] = 'Berichte & Analyse';
+  TITLES['patch-settings'] = 'Einstellungen';
+
+  GROUPS['patch-command-center'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-vulnerability-backlog'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-prioritization'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-exceptions'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-remediation-tasks'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-asset-groups'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-policies'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-catalog'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-compliance'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-sla-tracking'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-maintenance-windows'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-change-management'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-deployment-plans'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-deployment-runs'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-rollback-plans'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-verification'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-evidence'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-analytics'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-ai-assistant'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-reports'] = 'SOC PATCH OPERATIONS';
+  GROUPS['patch-settings'] = 'SOC PATCH OPERATIONS';
+
   function navigate(view, filters) {
     if (filters) S.filters = Object.assign({}, filters);
     if (location.hash === '#' + view) route();
@@ -14835,6 +14904,1433 @@
       toast('Awareness-Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { if (!err.awReported) toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
+  });
+
+  // ---------- P27 – VULNERABILITY REMEDIATION & PATCH OPERATIONS ----------
+
+  const P27_API = '/api/patch-operations';
+  const P27_VIEW_IDS = [
+    'patch-command-center', 'patch-vulnerability-backlog', 'patch-prioritization',
+    'patch-exceptions', 'patch-remediation-tasks', 'patch-asset-groups',
+    'patch-policies', 'patch-catalog', 'patch-compliance', 'patch-sla-tracking',
+    'patch-maintenance-windows', 'patch-change-management', 'patch-deployment-plans',
+    'patch-deployment-runs', 'patch-rollback-plans', 'patch-verification',
+    'patch-evidence', 'patch-analytics', 'patch-ai-assistant', 'patch-reports',
+    'patch-settings'
+  ];
+  const P27_REPORT_TYPES = [
+    'remediation_status', 'patch_compliance', 'sla_performance',
+    'deployment_readiness', 'deployment_results', 'exception_register',
+    'risk_reduction', 'asset_group_coverage', 'rollback_readiness',
+    'verification_evidence', 'lessons_learned'
+  ];
+  const P27_SEVERITIES = ['low', 'medium', 'high', 'critical'];
+  const P27_SEV_OPTS = P27_SEVERITIES.map(x => [x, x]);
+  const P27_TASK_STATUSES = ['open', 'in_progress', 'blocked', 'done', 'closed', 'cancelled'];
+  const P27_VERIFY_RESULTS = ['pending', 'pass', 'fail', 'success', 'failed', 'partial',
+    'verified', 'needs_followup'];
+  const P27_VERIFY_ACTION_RESULTS = ['success', 'failed', 'partial', 'pass', 'fail',
+    'verified'];
+  const P27_CONNECTOR_KINDS = ['ticketing', 'asset', 'patch_source', 'identity',
+    'notification', 'ai'];
+  const P27_ALLOWED_SETTINGS = ['patch.spec.max_bytes', 'patch.findings.max',
+    'patch.runs.max', 'patch.report.max_rows', 'patch.inline.max_chars',
+    'patch.risk.warn_ratio', 'patch.approvals.required'];
+  const P27_LOCKED_SETTINGS = [
+    ['PATCH_EXTERNAL_TICKET_ENABLED', 'patch.external_ticket_enabled'],
+    ['PATCH_DEPLOYMENT_EXECUTION_ENABLED', 'patch.deployment_execution_enabled'],
+    ['PATCH_EXTERNAL_NOTIFICATIONS_ENABLED', 'patch.external_notifications_enabled'],
+    ['PATCH_EXTERNAL_AI_ENABLED', 'patch.external_ai_enabled'],
+    ['PATCH_AUTO_SCHEDULE_ENABLED', 'patch.auto_schedule_enabled'],
+    ['PATCH_ASSET_INVENTORY_SYNC_ENABLED', 'patch.asset_inventory_sync_enabled']
+  ];
+  const P27_BOUNDARY = 'P8 besitzt CVE-, Schwachstellen- und Asset-/Inventardaten; ' +
+    'P27 speichert nur Referenzen (finding_ref, vulnerability_ref, asset_ref, cve_ref) ' +
+    'und eigene Remediation-/Patch-Artefakte. Alle Deployments sind lokale Dry-Runs ' +
+    'mit Vier-Augen-Freigabe: zwei verschiedene Freigaber, der Antragsteller ist ' +
+    'ausgeschlossen. Keine echten Tickets, keine echten Benachrichtigungen, ' +
+    'keine externe KI und kein P23-Modul – P23 ist nicht implementiert.';
+
+  // p27Api() ergänzt api() um die P27-spezifische Fehlerausgabe. Strikte
+  // Pydantic-Modelle erlauben keine unbekannten Felder: Entity-Anlagen nutzen
+  // {data, reason}, Settings {updates, reason}, Spezialfunktionen eigene Modelle.
+  async function p27Api(path, options) {
+    const value = String(path || '');
+    const full = value.indexOf('/api/') === 0 ? value :
+      P27_API + (value.charAt(0) === '/' ? value : '/' + value);
+    try {
+      return await api(full, options);
+    } catch (e) {
+      e.p27Reported = true;
+      toast('Patch Operations: ' + (e.message || 'API-Fehler'), 'err');
+      throw e;
+    }
+  }
+  async function p27EntityApi(path, payload) {
+    const data = Object.assign({}, payload || {});
+    const reason = data.reason;
+    delete data.reason;
+    return p27Api(path, { method: 'POST', body: JSON.stringify({ data: data, reason: reason }) });
+  }
+  async function p27UpdateApi(path, payload) {
+    const updates = Object.assign({}, payload || {});
+    const reason = updates.reason;
+    delete updates.reason;
+    return p27Api(path, { method: 'POST', body: JSON.stringify({ updates: updates, reason: reason }) });
+  }
+  async function p27Download(path, body, filename) {
+    try {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' },
+          S.token ? { Authorization: 'Bearer ' + S.token } : {}),
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = filename || 'patch-report.' + (body.format || 'json');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 2000);
+    } catch (e) {
+      e.p27Reported = true;
+      toast('Patch-Bericht: ' + e.message, 'err');
+      throw e;
+    }
+  }
+
+  function p27Object(data) { return data && typeof data === 'object' ? data : {}; }
+  function p27Items(data) {
+    if (Array.isArray(data)) return data;
+    const d = p27Object(data);
+    return Array.isArray(d.items) ? d.items : [];
+  }
+  function p27Text(value) {
+    if (value == null || value === '') return '–';
+    if (Array.isArray(value)) return value.length ? value.map(p27Text).join(', ') : '–';
+    if (typeof value === 'object') return JSON.stringify(value).slice(0, 180);
+    return String(value);
+  }
+  function p27Int(value, fallback) {
+    const n = Number(value);
+    return isFinite(n) ? n : (fallback || 0);
+  }
+  function p27List(value) {
+    return String(value || '').split(/[\n,;]+/).map(x => x.trim()).filter(Boolean).slice(0, 60);
+  }
+  function p27Options(data, uid, fields, emptyLabel) {
+    const options = emptyLabel ? [['', emptyLabel]] : [];
+    return options.concat(p27Items(data).map(r => {
+      const label = (fields || []).map(f => r[f]).filter(v => v != null && v !== '')
+        .map(p27Text).join(' / ').slice(0, 90);
+      return [r[uid], label || p27Text(r[uid])];
+    })).filter(o => o[0] != null && o[0] !== '');
+  }
+  function p27Head(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function p27Kpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1],
+      k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function p27OverviewCards(data) {
+    const o = p27Object(data);
+    const entries = Object.keys(o).filter(k => k !== 'note' && o[k] != null &&
+      typeof o[k] !== 'object').slice(0, 12);
+    return p27Kpis(entries.map(k => [k.replace(/_/g, ' '), p27Text(o[k]).slice(0, 60), '', '']));
+  }
+  function p27Pill(value) {
+    const key = String(value == null || value === '' ? 'unbekannt' : value);
+    let cls = 'pill';
+    if (key === 'low' || key === 'p27-low') cls += ' p27-low';
+    else if (key === 'medium' || key === 'p27-medium') cls += ' p27-medium';
+    else if (key === 'high' || key === 'critical' || key === 'p27-high' || key === 'p27-critical') cls += ' p27-high';
+    else if (['prepared', 'pending', 'pending_approval', 'in_progress', 'blocked', 'open',
+      'dry_run', 'dry-run', 'unbekannt', 'prepared_unverified', 'nicht versendet',
+      'nicht bestätigt', 'pass'].indexOf(key) >= 0) cls += ' p27-prepared';
+    else if (['approved', 'verified', 'verified_local', 'done', 'completed', 'closed',
+      'ok', 'acknowledged', 'accepted', 'mitigated'].indexOf(key) >= 0) cls += ' p27-approved';
+    return '<span class="' + cls + '">' + esc(key) + '</span>';
+  }
+  function p27Bool(value) {
+    return value ? '<span class="pill p27-approved">ja</span>' :
+      '<span class="pill p27-prepared">nein</span>';
+  }
+  function p27Table(columns, items, emptyText) {
+    return table(columns, items || [], { empty: emptyText || 'Keine Einträge' });
+  }
+  function p27Panel(title, body) {
+    return '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
+  }
+  function p27Note(data, key) {
+    const value = p27Object(data)[key];
+    return value ? '<div class="cmd-note">' + esc(value) + '</div>' : '';
+  }
+  function p27Boundary(text) {
+    return '<div class="notice critical p27-boundary">' + esc(text || P27_BOUNDARY) + '</div>';
+  }
+  function p27Btn(act, id, title, extra) {
+    return '<button class="btn ghost small" type="button" data-p27="' + esc(act) + '"' +
+      (id ? ' data-id="' + esc(id) + '"' : '') + (extra || '') + '>' + esc(title) + '</button>';
+  }
+  function p27DetailBtn(uid, table) {
+    return p27Btn('detail', uid, p27Text(uid).slice(0, 26),
+      (table ? ' data-table="' + esc(table) + '"' : ''));
+  }
+  function p27Refresh() {
+    return p27Btn('refresh', '', 'Aktualisieren');
+  }
+  function p27Reason() {
+    return { id: 'reason', label: 'Begründung', type: 'textarea', required: true };
+  }
+  function p27Columns(data, preferred, entityTable) {
+    const rows = p27Items(data);
+    const keys = [];
+    (preferred || []).forEach(k => {
+      if (rows.some(r => Object.prototype.hasOwnProperty.call(r || {}, k))) keys.push(k);
+    });
+    rows.slice(0, 8).forEach(r => Object.keys(r || {}).forEach(k => {
+      if (keys.length < 7 && keys.indexOf(k) < 0 &&
+          ['created_at', 'updated_at', 'created_by'].indexOf(k) < 0) keys.push(k);
+    }));
+    if (!keys.length) keys.push('uid');
+    return keys.map((k, idx) => ({
+      t: k.replace(/_/g, ' '),
+      r: r => idx === 0 && entityTable && p27Text(r[k]) !== '–' ?
+        p27DetailBtn(p27Text(r[k]), entityTable) : esc(p27Text(r[k]).slice(0, 80))
+    }));
+  }
+  function p27ListPanel(title, data, preferred, emptyText, entityTable) {
+    return p27Panel(title, p27Table(p27Columns(data, preferred, entityTable), p27Items(data),
+      emptyText || 'Keine Einträge') + p27Note(data, 'note'));
+  }
+  function p27Form(title, fields, submitFn, sub) {
+    S.p27Submit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-p27-field="' + esc(f.id) + '"' + (f.required ? ' required' : '') + '>' +
+          (f.options || []).map(o => '<option value="' + esc(o[0]) + '"' +
+            (value === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
+          '</select>';
+      } else if (f.type === 'textarea' || f.type === 'json') {
+        input = '<textarea data-p27-field="' + esc(f.id) + '" rows="' + (f.rows || 4) + '"' +
+          (f.required ? ' required' : '') + '>' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type === 'number' ? 'number' : 'text') +
+          '" data-p27-field="' + esc(f.id) + '" value="' + esc(value) + '"' +
+          (f.required ? ' required' : '') + '>';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' +
+        input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2>' +
+      (sub ? '<p class="muted">' + esc(sub) + '</p>' : '') + '</div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="p27-form" class="qa-form">' + body +
+      '<div class="notice">Alle Änderungen werden begründet und auditiert; Menschen entscheiden, keine Automatik.</div>' +
+      '<div class="row-actions"><button class="btn ghost small" type="button" ' +
+      'data-act="close-modal">Abbrechen</button><button class="btn primary small" ' +
+      'type="submit">Speichern und auditieren</button></div></form>');
+  }
+  async function p27Render(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => p27Api(p)));
+        const node = $('#p27-content');
+        if (node) node.innerHTML = renderer.apply(null, values) + p27Boundary(P27_BOUNDARY);
+      } catch (e) {
+        const node = $('#p27-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = p27Head(title, sub, [p27Refresh()].concat(actions || [])) +
+      '<div id="p27-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function p27Select(path, uid, fields, emptyLabel) {
+    return p27Options(await p27Api(path), uid, fields, emptyLabel);
+  }
+
+  const P27F = (id, label, extra) => Object.assign({ id: id, label: label }, extra || {});
+  const P27_ENTITY_FORMS = {
+    'p27_findings': { uid: 'finding_uid', perm: 'patch.finding.manage', title: 'Finding-Referenz', fields: [
+      P27F('finding_ref', 'Finding-Referenz (P8)', { required: true }),
+      P27F('vulnerability_ref', 'Schwachstellen-Referenz (P8)'),
+      P27F('cve_ref', 'CVE-Referenz (nur Verweis, kein Datensatz)'),
+      P27F('asset_ref', 'Asset-Referenz (P8)'),
+      P27F('title', 'Titel'),
+      P27F('severity', 'Schweregrad', { type: 'select', options: P27_SEV_OPTS }),
+      P27F('status', 'Status', { type: 'select', options: [['open', 'open'], ['in_review', 'in_review'], ['closed', 'closed']] }),
+      P27F('source_ref', 'Lokale Quellreferenz'),
+      P27F('description', 'Hinweis', { type: 'textarea' })
+    ] },
+    'p27_finding_links': { uid: 'link_uid', perm: 'patch.finding.manage', title: 'Finding-Verknüpfung', fields: [
+      P27F('finding_uid', 'Finding', { type: 'select', ref: 'p27_findings' }),
+      P27F('source_type', 'Art der Verknüpfung', { value: 'soc_internal' }),
+      P27F('source_ref', 'Lokale Zielreferenz'),
+      P27F('asset_ref', 'Asset-Referenz (P8)')
+    ] },
+    'p27_prioritizations': { uid: 'prioritization_uid', perm: 'patch.prioritization.manage', title: 'Priorisierung', fields: [
+      P27F('finding_uid', 'Finding', { type: 'select', ref: 'p27_findings' }),
+      P27F('finding_ref', 'Finding-Referenz (P8)'),
+      P27F('score', 'Score', { type: 'number', value: 0 }),
+      P27F('priority', 'Priorität', { type: 'select', options: P27_SEV_OPTS }),
+      P27F('rationale', 'Begründung der Priorisierung', { type: 'textarea', required: true }),
+      P27F('status', 'Status', { type: 'select', options: [['documented', 'documented'], ['superseded', 'superseded']] })
+    ] },
+    'p27_exceptions': { uid: 'exception_uid', perm: 'patch.exception.manage', title: 'Risikoakzeptanz', fields: [
+      P27F('finding_uid', 'Finding', { type: 'select', ref: 'p27_findings' }),
+      P27F('finding_ref', 'Finding-Referenz (P8)'),
+      P27F('title', 'Titel', { required: true }),
+      P27F('risk_level', 'Risikostufe', { type: 'select', options: P27_SEV_OPTS }),
+      P27F('rationale', 'Begründung', { type: 'textarea', required: true }),
+      P27F('expires_at', 'Gültig bis (ISO)'),
+      P27F('owner', 'Verantwortlich'),
+      P27F('status', 'Status', { type: 'select', options: [['prepared', 'prepared'], ['pending_approval', 'pending_approval'], ['approved', 'approved'], ['rejected', 'rejected']] })
+    ] },
+    'p27_tasks': { uid: 'task_uid', perm: 'patch.task.manage', title: 'Remediation-Aufgabe', fields: [
+      P27F('finding_uid', 'Finding', { type: 'select', ref: 'p27_findings' }),
+      P27F('title', 'Titel', { required: true }),
+      P27F('status', 'Status', { type: 'select', options: P27_TASK_STATUSES.map(x => [x, x]) }),
+      P27F('priority', 'Priorität', { type: 'select', options: P27_SEV_OPTS }),
+      P27F('owner', 'Verantwortlich'),
+      P27F('due_at', 'Fällig am (ISO)'),
+      P27F('rationale', 'Hinweis', { type: 'textarea' })
+    ] },
+    'p27_task_dependencies': { uid: 'dependency_uid', perm: 'patch.task.manage', title: 'Aufgabenabhängigkeit', fields: [
+      P27F('task_uid', 'Aufgabe', { type: 'select', ref: 'p27_tasks' }),
+      P27F('depends_on', 'Hängt ab von', { type: 'select', ref: 'p27_tasks' }),
+      P27F('dependency_type', 'Art', { value: 'blocks' }),
+      P27F('status', 'Status', { type: 'select', options: [['open', 'open'], ['done', 'done']] }),
+      P27F('rationale', 'Begründung', { type: 'textarea' })
+    ] },
+    'p27_asset_groups': { uid: 'group_uid', perm: 'patch.assetgroup.manage', title: 'Patch-Gruppe', fields: [
+      P27F('name', 'Name', { required: true }),
+      P27F('owner', 'Verantwortlich'),
+      P27F('description', 'Beschreibung', { type: 'textarea' }),
+      P27F('status', 'Status', { type: 'select', options: [['draft', 'draft'], ['active', 'active'], ['archived', 'archived']] })
+    ] },
+    'p27_asset_group_members': { uid: 'member_uid', perm: 'patch.assetgroup.manage', title: 'Gruppenmitglied (P8-Referenz)', fields: [
+      P27F('group_uid', 'Patch-Gruppe', { type: 'select', ref: 'p27_asset_groups' }),
+      P27F('asset_ref', 'Asset-Referenz (P8)', { required: true }),
+      P27F('status', 'Status', { type: 'select', options: [['referenced', 'referenced'], ['excluded', 'excluded']] }),
+      P27F('note', 'Notiz', { type: 'textarea' })
+    ] },
+    'p27_policies': { uid: 'policy_uid', perm: 'patch.policy.manage', title: 'Patch-Richtlinie', fields: [
+      P27F('name', 'Name', { required: true }),
+      P27F('description', 'Beschreibung', { type: 'textarea' }),
+      P27F('policy_type', 'Kategorie', { value: 'patching' }),
+      P27F('scope', 'Geltungsbereich', { value: 'all' }),
+      P27F('severity', 'Schweregrad', { type: 'select', options: P27_SEV_OPTS }),
+      P27F('status', 'Status', { type: 'select', options: [['draft', 'draft'], ['active', 'active'], ['archived', 'archived']] }),
+      P27F('owner', 'Verantwortlich'),
+      P27F('retention_days', 'Aufbewahrung in Tagen', { type: 'number', value: 0 })
+    ] },
+    'p27_compliance_records': { uid: 'record_uid', perm: 'patch.compliance.manage', title: 'Compliance-Nachweis', fields: [
+      P27F('policy_uid', 'Richtlinie', { type: 'select', ref: 'p27_policies' }),
+      P27F('title', 'Titel', { required: true }),
+      P27F('record_type', 'Art', { value: 'policy' }),
+      P27F('status', 'Status', { type: 'select', options: [['open', 'open'], ['in_review', 'in_review'], ['verified', 'verified']] }),
+      P27F('evidence_ref', 'Nachweisreferenz'),
+      P27F('owner', 'Verantwortlich'),
+      P27F('rationale', 'Begründung', { type: 'textarea' })
+    ] },
+    'p27_patch_catalog': { uid: 'patch_uid', perm: 'patch.catalog.manage', title: 'Patch-Katalogeintrag', fields: [
+      P27F('patch_ref', 'Patch-Referenz', { required: true }),
+      P27F('title', 'Titel'),
+      P27F('product_ref', 'Produktreferenz'),
+      P27F('cve_ref', 'CVE-Referenz (nur Verweis)', { type: 'text' }),
+      P27F('vendor_ref', 'Herstellerreferenz'),
+      P27F('version', 'Version'),
+      P27F('severity', 'Schweregrad', { type: 'select', options: P27_SEV_OPTS }),
+      P27F('status', 'Status', { type: 'select', options: [['documented', 'documented'], ['approved', 'approved'], ['retired', 'retired']] }),
+      P27F('description', 'Zusammenfassung', { type: 'textarea' })
+    ] },
+    'p27_patch_packages': { uid: 'package_uid', perm: 'patch.catalog.manage', title: 'Patch-Paket', fields: [
+      P27F('patch_uid', 'Patch', { type: 'select', ref: 'p27_patch_catalog' }),
+      P27F('package_ref', 'Paketreferenz', { required: true }),
+      P27F('version', 'Version'),
+      P27F('status', 'Status', { type: 'select', options: [['prepared', 'prepared'], ['validated', 'validated'], ['retired', 'retired']] }),
+      P27F('target_ref', 'Zielreferenz'),
+      P27F('source_ref', 'Lokale Quellreferenz'),
+      P27F('note', 'Notiz', { type: 'textarea' })
+    ] },
+    'p27_patch_compliance': { uid: 'compliance_uid', perm: 'patch.compliance.manage', title: 'Patch-Compliance', fields: [
+      P27F('group_uid', 'Patch-Gruppe', { type: 'select', ref: 'p27_asset_groups' }),
+      P27F('patch_uid', 'Patch', { type: 'select', ref: 'p27_patch_catalog' }),
+      P27F('asset_ref', 'Asset-Referenz (P8)'),
+      P27F('target_count', 'Zielsysteme', { type: 'number', value: 0 }),
+      P27F('compliant_count', 'Konforme Systeme', { type: 'number', value: 0 }),
+      P27F('status', 'Status', { type: 'select', options: [['unknown', 'unknown'], ['in_progress', 'in_progress'], ['compliant', 'compliant']] }),
+      P27F('note', 'Notiz', { type: 'textarea' })
+    ] },
+    'p27_sla_policies': { uid: 'sla_policy_uid', perm: 'patch.sla.manage', title: 'SLA-Ziel', fields: [
+      P27F('name', 'Name', { required: true }),
+      P27F('severity', 'Schweregrad', { type: 'select', options: P27_SEV_OPTS }),
+      P27F('target_hours', 'Ziel in Stunden', { type: 'number', value: 0 }),
+      P27F('escalation_hours', 'Eskalation in Stunden', { type: 'number', value: 0 }),
+      P27F('status', 'Status', { type: 'select', options: [['draft', 'draft'], ['active', 'active']] }),
+      P27F('owner', 'Verantwortlich')
+    ] },
+    'p27_sla_tracking': { uid: 'sla_tracking_uid', perm: 'patch.sla.manage', title: 'SLA-Status', fields: [
+      P27F('finding_uid', 'Finding', { type: 'select', ref: 'p27_findings' }),
+      P27F('task_uid', 'Aufgabe', { type: 'select', ref: 'p27_tasks' }),
+      P27F('sla_policy_uid', 'SLA-Ziel', { type: 'select', ref: 'p27_sla_policies' }),
+      P27F('status', 'Status', { type: 'select', options: [['open', 'open'], ['on_track', 'on_track'], ['at_risk', 'at_risk'], ['breached', 'breached'], ['met', 'met']] }),
+      P27F('due_at', 'Fällig am (ISO)'),
+      P27F('met', 'Erreicht (0/1)', { type: 'number', value: 0 })
+    ] },
+    'p27_maintenance_windows': { uid: 'window_uid', perm: 'patch.maintenance.manage', title: 'Wartungsfenster', fields: [
+      P27F('title', 'Titel', { required: true }),
+      P27F('start_at', 'Beginn (ISO)'),
+      P27F('end_at', 'Ende (ISO)'),
+      P27F('status', 'Status', { type: 'select', options: [['planned', 'planned'], ['approved', 'approved'], ['closed', 'closed']] }),
+      P27F('owner', 'Verantwortlich'),
+      P27F('recurrence', 'Wiederholung'),
+      P27F('rationale', 'Begründung', { type: 'textarea' })
+    ] },
+    'p27_schedule_entries': { uid: 'entry_uid', perm: 'patch.maintenance.manage', title: 'Wartungstermin', fields: [
+      P27F('window_uid', 'Wartungsfenster', { type: 'select', ref: 'p27_maintenance_windows' }),
+      P27F('title', 'Titel', { required: true }),
+      P27F('start_at', 'Beginn (ISO)'),
+      P27F('end_at', 'Ende (ISO)'),
+      P27F('status', 'Status', { type: 'select', options: [['planned', 'planned'], ['done', 'done'], ['cancelled', 'cancelled']] }),
+      P27F('ref_uid', 'Lokale Referenz'),
+      P27F('owner', 'Verantwortlich')
+    ] },
+    'p27_change_records': { uid: 'change_uid', perm: 'patch.change.manage', title: 'Change-Dokumentation', fields: [
+      P27F('title', 'Titel', { required: true }),
+      P27F('description', 'Beschreibung', { type: 'textarea' }),
+      P27F('change_type', 'Art', { value: 'patch' }),
+      P27F('window_uid', 'Wartungsfenster', { type: 'select', ref: 'p27_maintenance_windows' }),
+      P27F('status', 'Status', { type: 'select', options: [['draft', 'draft'], ['pending_approval', 'pending_approval'], ['approved', 'approved'], ['closed', 'closed']] }),
+      P27F('owner', 'Verantwortlich'),
+      P27F('approval_status', 'Freigabe', { type: 'select', options: [['pending', 'pending'], ['approved', 'approved'], ['rejected', 'rejected']] }),
+      P27F('rationale', 'Begründung', { type: 'textarea' })
+    ] },
+    'p27_deployment_plans': { uid: 'plan_uid', perm: 'patch.plan.manage', title: 'Deployment-Plan', fields: [
+      P27F('title', 'Titel', { required: true }),
+      P27F('description', 'Beschreibung', { type: 'textarea' }),
+      P27F('window_uid', 'Wartungsfenster', { type: 'select', ref: 'p27_maintenance_windows' }),
+      P27F('status', 'Status', { type: 'select', options: [['prepared', 'prepared'], ['approved', 'approved']] }),
+      P27F('approval_status', 'Freigabe', { type: 'select', options: [['pending', 'pending'], ['approved', 'approved'], ['rejected', 'rejected']] }),
+      P27F('owner', 'Verantwortlich'),
+      P27F('notes', 'Notizen', { type: 'textarea' })
+    ] },
+    'p27_plan_steps': { uid: 'step_uid', perm: 'patch.plan.manage', title: 'Planschritt', fields: [
+      P27F('plan_uid', 'Deployment-Plan', { type: 'select', ref: 'p27_deployment_plans' }),
+      P27F('sequence', 'Reihenfolge', { type: 'number', value: 1 }),
+      P27F('title', 'Titel', { required: true }),
+      P27F('step_type', 'Art', { value: 'prepare' }),
+      P27F('description', 'Beschreibung', { type: 'textarea' }),
+      P27F('status', 'Status', { type: 'select', options: [['planned', 'planned'], ['done', 'done']] }),
+      P27F('ref_uid', 'Lokale Referenz')
+    ] },
+    'p27_deployment_runs': { uid: 'run_uid', perm: 'patch.deployment.manage', title: 'Deployment-Dry-Run', fields: [
+      P27F('title', 'Titel', { required: true }),
+      P27F('plan_uid', 'Deployment-Plan', { type: 'select', ref: 'p27_deployment_plans' }),
+      P27F('status', 'Status', { type: 'select', options: [['prepared', 'prepared'], ['approved', 'approved'], ['dry_run', 'dry_run'], ['completed', 'completed']] }),
+      P27F('dry_run', 'Dry-Run (0/1)', { type: 'number', value: 1 }),
+      P27F('external', 'Extern (0/1)', { type: 'number', value: 0 }),
+      P27F('execution_enabled', 'Ausführung aktiv (0/1)', { type: 'number', value: 0 }),
+      P27F('simulation_status', 'Simulationsstatus', { value: 'not_started' }),
+      P27F('approval_status', 'Freigabe', { type: 'select', options: [['pending', 'pending'], ['approved', 'approved'], ['rejected', 'rejected']] }),
+      P27F('scheduled_at', 'Geplant am (ISO)'),
+      P27F('owner', 'Verantwortlich'),
+      P27F('rationale', 'Begründung', { type: 'textarea' })
+    ] },
+    'p27_run_targets': { uid: 'target_uid', perm: 'patch.deployment.manage', title: 'Lauf-Ziel (P8-Referenz)', fields: [
+      P27F('run_uid', 'Deployment-Lauf', { type: 'select', ref: 'p27_deployment_runs' }),
+      P27F('asset_ref', 'Asset-Referenz (P8)', { required: true }),
+      P27F('status', 'Status', { type: 'select', options: [['referenced', 'referenced'], ['dry_run', 'dry_run'], ['verified', 'verified']] }),
+      P27F('note', 'Notiz', { type: 'textarea' })
+    ] },
+    'p27_rollback_plans': { uid: 'rollback_uid', perm: 'patch.rollback.manage', title: 'Rollback-Plan', fields: [
+      P27F('title', 'Titel', { required: true }),
+      P27F('plan_uid', 'Deployment-Plan', { type: 'select', ref: 'p27_deployment_plans' }),
+      P27F('description', 'Beschreibung', { type: 'textarea' }),
+      P27F('status', 'Status', { type: 'select', options: [['prepared', 'prepared'], ['approved', 'approved']] }),
+      P27F('owner', 'Verantwortlich'),
+      P27F('rationale', 'Begründung', { type: 'textarea' })
+    ] },
+    'p27_rollback_actions': { uid: 'action_uid', perm: 'patch.rollback.manage', title: 'Rollback-Aktion', fields: [
+      P27F('rollback_uid', 'Rollback-Plan', { type: 'select', ref: 'p27_rollback_plans' }),
+      P27F('sequence', 'Reihenfolge', { type: 'number', value: 1 }),
+      P27F('title', 'Titel', { required: true }),
+      P27F('action', 'Aktion', { required: true }),
+      P27F('status', 'Status', { type: 'select', options: [['planned', 'planned'], ['done', 'done']] })
+    ] },
+    'p27_verifications': { uid: 'verification_uid', perm: 'patch.verification.manage', title: 'Verifikation', fields: [
+      P27F('run_uid', 'Deployment-Lauf', { type: 'select', ref: 'p27_deployment_runs' }),
+      P27F('finding_uid', 'Finding', { type: 'select', ref: 'p27_findings' }),
+      P27F('title', 'Titel', { required: true }),
+      P27F('result', 'Ergebnis', { type: 'select', options: P27_VERIFY_RESULTS.map(x => [x, x]) }),
+      P27F('rationale', 'Begründung', { type: 'textarea', required: true }),
+      P27F('verified_by', 'Geprüft durch'),
+      P27F('evidence_ref', 'Nachweisreferenz'),
+      P27F('status', 'Status', { type: 'select', options: [['pending', 'pending'], ['verified', 'verified'], ['closed', 'closed']] })
+    ] },
+    'p27_test_results': { uid: 'result_uid', perm: 'patch.verification.manage', title: 'Testergebnis', fields: [
+      P27F('verification_uid', 'Verifikation', { type: 'select', ref: 'p27_verifications' }),
+      P27F('title', 'Titel', { required: true }),
+      P27F('result', 'Ergebnis', { type: 'select', options: P27_VERIFY_RESULTS.map(x => [x, x]) }),
+      P27F('detail', 'Detail', { type: 'textarea' }),
+      P27F('status', 'Status', { type: 'select', options: [['documented', 'documented'], ['reviewed', 'reviewed']] })
+    ] },
+    'p27_evidence': { uid: 'evidence_uid', perm: 'patch.evidence.manage', title: 'Nachweis', fields: [
+      P27F('title', 'Titel', { required: true }),
+      P27F('evidence_type', 'Art', { value: 'document' }),
+      P27F('source_ref', 'Lokale Referenz'),
+      P27F('finding_uid', 'Finding', { type: 'select', ref: 'p27_findings' }),
+      P27F('run_uid', 'Deployment-Lauf', { type: 'select', ref: 'p27_deployment_runs' }),
+      P27F('detail', 'Zusammenfassung', { type: 'textarea' }),
+      P27F('status', 'Status', { type: 'select', options: [['documented', 'documented'], ['verified', 'verified']] })
+    ] },
+    'p27_lessons_learned': { uid: 'lesson_uid', perm: 'patch.evidence.manage', title: 'Lesson Learned', fields: [
+      P27F('title', 'Titel', { required: true }),
+      P27F('finding_uid', 'Finding', { type: 'select', ref: 'p27_findings' }),
+      P27F('run_uid', 'Deployment-Lauf', { type: 'select', ref: 'p27_deployment_runs' }),
+      P27F('lesson', 'Erkenntnis', { type: 'textarea', required: true }),
+      P27F('status', 'Status', { type: 'select', options: [['documented', 'documented'], ['published', 'published']] }),
+      P27F('owner', 'Verantwortlich'),
+      P27F('rationale', 'Begründung', { type: 'textarea' })
+    ] },
+    'p27_baselines': { uid: 'baseline_uid', perm: 'patch.policy.manage', title: 'Ausgangslage', fields: [
+      P27F('title', 'Titel', { required: true }),
+      P27F('scope_ref', 'Geltungsbereich'),
+      P27F('status', 'Status', { type: 'select', options: [['documented', 'documented'], ['approved', 'approved']] }),
+      P27F('captured_at', 'Erfasst am (ISO)'),
+      P27F('owner', 'Verantwortlich'),
+      P27F('note', 'Notiz', { type: 'textarea' })
+    ] },
+    'p27_analytics_snapshots': { uid: 'snapshot_uid', perm: 'patch.policy.manage', title: 'Analyse-Snapshot', fields: [
+      P27F('title', 'Titel', { required: true }),
+      P27F('period_from', 'Zeitraum von'),
+      P27F('period_to', 'Zeitraum bis'),
+      P27F('summary', 'Zusammenfassung', { type: 'textarea' }),
+      P27F('method', 'Methode', { value: 'local_deterministic' })
+    ] },
+    'p27_notifications': { uid: 'notification_uid', perm: 'patch.maintenance.manage', title: 'Benachrichtigungsentwurf', fields: [
+      P27F('template_id', 'Vorlagen-ID', { required: true }),
+      P27F('channel', 'Kanal', { value: 'internal' }),
+      P27F('subject', 'Betreff'),
+      P27F('audience', 'Zielgruppe', { value: 'internal' }),
+      P27F('body', 'Entwurfstext', { type: 'textarea' }),
+      P27F('status', 'Status', { value: 'prepared' }),
+      P27F('delivery_status', 'Versandstatus', { value: 'nicht versendet' }),
+      P27F('acknowledgement', 'Kenntnahme', { value: 'nicht bestätigt' })
+    ] },
+    'p27_notification_templates': { uid: 'template_uid', perm: 'patch.maintenance.manage', title: 'Benachrichtigungsvorlage', fields: [
+      P27F('template_id', 'Vorlagen-ID', { required: true }),
+      P27F('title', 'Titel', { required: true }),
+      P27F('channel', 'Kanal', { value: 'internal' }),
+      P27F('audience', 'Zielgruppe', { value: 'internal' }),
+      P27F('subject', 'Betreff'),
+      P27F('body', 'Text', { type: 'textarea' }),
+      P27F('external_allowed', 'Extern erlaubt (0/1)', { type: 'number', value: 0 }),
+      P27F('active', 'Aktiv (0/1)', { type: 'number', value: 1 })
+    ] }
+  };
+
+  async function p27ResolveFields(defs) {
+    const fields = [];
+    for (const f of defs || []) {
+      const g = Object.assign({}, f);
+      if (g.ref) {
+        const spec = P27_ENTITY_FORMS[g.ref] || {};
+        const uid = spec.uid || 'uid';
+        g.options = await p27Select(P27_API + '/entities/' + encodeURIComponent(g.ref) + '?limit=200',
+          uid, [uid, 'title', 'name', 'patch_ref', 'patch_id'], 'keine Referenz');
+        g.type = 'select';
+      }
+      fields.push(g);
+    }
+    return fields;
+  }
+  function p27EntityBtn(entityTable, mode, label) {
+    const spec = P27_ENTITY_FORMS[entityTable] || {};
+    if (!spec.perm || !can(spec.perm)) return '';
+    return p27Btn(mode === 'update' ? 'entity-update' : 'entity-create', '', label,
+      ' data-table="' + esc(entityTable) + '"');
+  }
+  async function p27OpenEntityForm(entityTable, mode) {
+    const spec = P27_ENTITY_FORMS[entityTable];
+    if (!spec) throw new Error('Unbekannte Entitätsart');
+    if (!can(spec.perm)) throw new Error('Keine Berechtigung für diese Entität');
+    let fields = [];
+    if (mode === 'update') {
+      const options = await p27Select(P27_API + '/entities/' + encodeURIComponent(entityTable) +
+        '?limit=200', spec.uid, [spec.uid, 'title', 'name'], '');
+      if (!options.length) throw new Error('Kein Eintrag für eine Aktualisierung vorhanden');
+      fields.push({ id: 'uid', label: 'Eintrag', type: 'select', options: options, required: true });
+    }
+    fields = fields.concat(await p27ResolveFields(spec.fields));
+    fields.push(p27Reason());
+    p27Form((mode === 'update' ? 'Eintrag aktualisieren: ' : 'Eintrag anlegen: ') + spec.title,
+      fields, async p => {
+        const data = {};
+        spec.fields.forEach(f => {
+          if (p[f.id] == null || p[f.id] === '') return;
+          data[f.id] = f.type === 'number' ? p27Int(p[f.id], 0) : p[f.id];
+        });
+        if (mode === 'update') data[spec.uid] = p.uid;
+        return p27EntityApi(P27_API + '/entities/' + encodeURIComponent(entityTable),
+          Object.assign(data, { reason: p.reason }));
+      }, 'Nur lokale Referenzen und eigene Patch-Artefakte; keine CVE-, Schwachstellen- oder Asset-Duplikate.');
+  }
+
+  VIEWS['patch-command-center'] = async function () {
+    const actions = [];
+    if (can('patch.finding.manage')) {
+      actions.push(p27Btn('source-import', '', 'Lokales Dokument importieren'));
+      actions.push(p27EntityBtn('p27_findings', 'create', 'Finding-Referenz anlegen'));
+    }
+    return p27Render('Patch Command Center',
+      'Lokaler Überblick über Remediation, Patch-Readiness und Dry-Runs; P8 bleibt Eigentümer für CVEs, Schwachstellen und Assets.',
+      actions, [P27_API + '/overview', P27_API + '/audit?limit=100',
+        P27_API + '/sources?limit=100', P27_API + '/correlations?limit=100',
+        P27_API + '/entities/p27_approvals?limit=100', P27_API + '/metrics?limit=100'],
+      (overview, audit, sources, correlations, approvals, metrics) =>
+        p27OverviewCards(overview) +
+        '<div class="grid two">' +
+        p27ListPanel('Audit', audit, ['action', 'actor', 'object_uid', 'reason'], 'Keine Audit-Ereignisse') +
+        p27ListPanel('Freigaben', approvals, ['kind', 'status', 'requested_by', 'created_at'], 'Keine Freigaben') + '</div>' +
+        '<div class="grid two">' +
+        p27ListPanel('Lokale Quellen', sources, ['source', 'source_ref', 'status'], 'Keine Quellen') +
+        p27Panel('Optionale SOC-Korrelationen', '<div class="grid three">' +
+          ['events', 'incidents', 'risks', 'controls', 'findings', 'assets'].map(k =>
+            '<div class="check"><b>' + esc(k) + '</b><span>' +
+            esc(p27Items(p27Object(correlations)[k]).length) + ' Treffer</span></div>').join('') + '</div>' +
+          p27Note(correlations, 'note')) + '</div>' +
+        p27ListPanel('Kennzahlen', metrics, ['metric', 'value', 'scope', 'created_at'], 'Keine Kennzahlen') +
+        p27Note(overview, 'note'));
+  };
+
+  VIEWS['patch-vulnerability-backlog'] = async function () {
+    const actions = [];
+    if (can('patch.finding.manage')) {
+      actions.push(p27Btn('source-import', '', 'Lokales Dokument importieren'));
+      actions.push(p27EntityBtn('p27_findings', 'create', 'Finding-Referenz anlegen'));
+      actions.push(p27EntityBtn('p27_finding_links', 'create', 'Verknüpfung dokumentieren'));
+    }
+    return p27Render('Schwachstellen-Backlog (P8-Links)',
+      'Nur Referenzen auf P8-Schwachstellen und -Assets; P27 legt keine CVE- oder Inventardatensätze an.',
+      actions, [P27_API + '/findings?limit=300', P27_API + '/entities/p27_finding_links?limit=300',
+        P27_API + '/correlations?limit=100', P27_API + '/sources?limit=100'],
+      (findings, links, correlations, sources) =>
+        p27Kpis([['Finding-Referenzen', p27Items(findings).length],
+          ['Verknüpfungen', p27Items(links).length],
+          ['Lokale Quellen', p27Items(sources).length]]) +
+        p27ListPanel('Finding-Referenzen', findings,
+          ['finding_ref', 'vulnerability_ref', 'cve_ref', 'asset_ref', 'severity', 'status'],
+          'Keine Finding-Referenzen', 'p27_findings') +
+        '<div class="grid two">' +
+        p27ListPanel('Lokale Verknüpfungen', links, ['finding_uid', 'link_type', 'target_uid', 'status'],
+          'Keine Verknüpfungen', 'p27_finding_links') +
+        p27Panel('Optionale SOC-Korrelationen', '<div class="grid three">' +
+          ['findings', 'assets', 'events', 'incidents'].map(k =>
+            '<div class="check"><b>' + esc(k) + '</b><span>' +
+            esc(p27Items(p27Object(correlations)[k]).length) + ' Treffer</span></div>').join('') + '</div>' +
+          p27Note(correlations, 'note')) + '</div>' +
+        p27Boundary('P8 besitzt die Schwachstellen- und Asset-Inventardaten. P27 speichert ausschließlich finding_ref, vulnerability_ref, asset_ref und cve_ref.'));
+  };
+
+  VIEWS['patch-prioritization'] = async function () {
+    const actions = [];
+    if (can('patch.prioritization.manage')) {
+      actions.push(p27Btn('prioritize', '', 'Finding priorisieren'));
+      actions.push(p27EntityBtn('p27_prioritizations', 'create', 'Priorisierung dokumentieren'));
+    }
+    return p27Render('Remediation-Priorisierung',
+      'Nachvollziehbare Priorisierung mit Score und Pflichtbegründung; Entscheidungen bleiben bei Menschen.',
+      actions, [P27_API + '/findings?limit=300', P27_API + '/prioritizations?limit=300',
+        P27_API + '/overview'],
+      (findings, prioritizations, overview) =>
+        p27OverviewCards(overview) +
+        '<div class="grid two">' +
+        p27ListPanel('Finding-Referenzen', findings, ['finding_ref', 'severity', 'title', 'status'],
+          'Keine Findings', 'p27_findings') +
+        p27ListPanel('Priorisierungen', prioritizations, ['finding_uid', 'score', 'rationale', 'status'],
+          'Keine Priorisierungen', 'p27_prioritizations') + '</div>' +
+        p27Boundary('Priorisierung ersetzt keine P8-Bewertung und löst keine automatische Maßnahme oder echte Ticketanlage aus.'));
+  };
+
+  VIEWS['patch-exceptions'] = async function () {
+    const actions = [];
+    if (can('patch.exception.manage')) {
+      actions.push(p27EntityBtn('p27_exceptions', 'create', 'Risikoakzeptanz vorbereiten'));
+      actions.push(p27EntityBtn('p27_exceptions', 'update', 'Ausnahme aktualisieren'));
+    }
+    if (can('patch.exception.approve')) actions.push(p27Btn('exception-approve', '', 'Ausnahme freigeben'));
+    return p27Render('Risikoakzeptanz & Ausnahmen',
+      'Ausnahmen benötigen zwei verschiedene Freigaber; der Antragsteller darf nicht selbst freigeben.',
+      actions, [P27_API + '/exceptions?limit=300',
+        P27_API + '/entities/p27_approvals?limit=200', P27_API + '/audit?limit=100'],
+      (exceptions, approvals, audit) =>
+        p27Kpis([['Ausnahmen', p27Items(exceptions).length],
+          ['Freigaben', p27Items(approvals).length],
+          ['Audit-Ereignisse', p27Items(audit).length]]) +
+        p27ListPanel('Ausnahmen', exceptions,
+          ['finding_uid', 'title', 'risk_level', 'approval_status', 'expires_at', 'rationale'],
+          'Keine Ausnahmen', 'p27_exceptions') +
+        '<div class="grid two">' +
+        p27ListPanel('Freigaben', approvals, ['kind', 'status', 'requested_by', 'created_at'], 'Keine Freigaben') +
+        p27ListPanel('Audit', audit, ['action', 'actor', 'object_uid', 'reason'], 'Keine Audit-Ereignisse') + '</div>' +
+        p27Boundary('Vier-Augen-Prinzip: zwei verschiedene Freigaber, Antragsteller ausgeschlossen. Eine Ausnahme ist keine Freigabe für ein Produktiv-Deployment.'));
+  };
+
+  VIEWS['patch-remediation-tasks'] = async function () {
+    const actions = [];
+    if (can('patch.task.manage')) {
+      actions.push(p27EntityBtn('p27_tasks', 'create', 'Aufgabe anlegen'));
+      actions.push(p27EntityBtn('p27_tasks', 'update', 'Aufgabe aktualisieren'));
+      actions.push(p27EntityBtn('p27_task_dependencies', 'create', 'Abhängigkeit erfassen'));
+      actions.push(p27Btn('task-status', '', 'Status dokumentieren'));
+    }
+    return p27Render('Remediation-Aufgaben',
+      'Lokale Remediation-Aufgaben und Abhängigkeiten ohne echte Ticketanbindung oder automatische Einplanung.',
+      actions, [P27_API + '/tasks?limit=300', P27_API + '/task-dependencies?limit=300',
+        P27_API + '/overview'],
+      (tasks, dependencies, overview) =>
+        p27OverviewCards(overview) +
+        '<div class="grid two">' +
+        p27ListPanel('Aufgaben', tasks, ['title', 'finding_uid', 'status', 'priority', 'owner', 'due_at'],
+          'Keine Aufgaben', 'p27_tasks') +
+        p27ListPanel('Abhängigkeiten', dependencies,
+          ['task_uid', 'depends_on_task_uid', 'dependency_type', 'status'],
+          'Keine Abhängigkeiten', 'p27_task_dependencies') + '</div>' +
+        p27Boundary('Es werden keine echten Tickets angelegt und keine externen Ticketing-Systeme kontaktiert; Statuswerte sind lokale Dokumentation.'));
+  };
+
+  VIEWS['patch-asset-groups'] = async function () {
+    const actions = [];
+    if (can('patch.assetgroup.manage')) {
+      actions.push(p27EntityBtn('p27_asset_groups', 'create', 'Patch-Gruppe anlegen'));
+      actions.push(p27EntityBtn('p27_asset_group_members', 'create', 'Mitglied referenzieren'));
+    }
+    return p27Render('Patch-Gruppen',
+      'Eigene Patch-Gruppierungen mit reinen Referenzen auf P8-Assets; kein Inventar wird kopiert oder angelegt.',
+      actions, [P27_API + '/asset-groups?limit=300', P27_API + '/asset-group-members?limit=300',
+        P27_API + '/correlations?limit=100'],
+      (groups, members, correlations) =>
+        p27Kpis([['Patch-Gruppen', p27Items(groups).length],
+          ['Mitgliedsreferenzen', p27Items(members).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Patch-Gruppen', groups, ['name', 'owner', 'description', 'status'],
+          'Keine Patch-Gruppen', 'p27_asset_groups') +
+        p27ListPanel('Mitglieder (P8-Referenzen)', members, ['group_uid', 'asset_ref', 'status'],
+          'Keine Mitglieder', 'p27_asset_group_members') + '</div>' +
+        p27ListPanel('Optionale SOC-Korrelationen', correlations, ['assets', 'findings', 'events'],
+          'Keine Korrelationen') + p27Note(correlations, 'note') +
+        p27Boundary('Asset-Inventar und Identitätsdaten gehören P8/P19; P27 speichert nur asset_ref und verändert keine Inventardaten.'));
+  };
+
+  VIEWS['patch-policies'] = async function () {
+    const actions = [];
+    if (can('patch.policy.manage')) actions.push(p27EntityBtn('p27_policies', 'create', 'Richtlinie anlegen'));
+    if (can('patch.compliance.manage')) actions.push(p27EntityBtn('p27_compliance_records', 'create', 'Nachweis erfassen'));
+    return p27Render('Patch-Richtlinien',
+      'Lokale Patch-Richtlinien und Compliance-Nachweise mit dokumentierter Begründung.',
+      actions, [P27_API + '/policies?limit=300', P27_API + '/compliance-records?limit=300',
+        P27_API + '/settings'],
+      (policies, records, settings) =>
+        p27Kpis([['Richtlinien', p27Items(policies).length],
+          ['Compliance-Nachweise', p27Items(records).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Richtlinien', policies,
+          ['name', 'policy_type', 'scope', 'severity', 'status', 'retention_days'],
+          'Keine Richtlinien', 'p27_policies') +
+        p27ListPanel('Nachweise', records,
+          ['policy_uid', 'title', 'record_type', 'evidence_ref', 'status'],
+          'Keine Nachweise', 'p27_compliance_records') + '</div>' +
+        p27Panel('Konfigurationshinweis', '<div class="cmd-note">' +
+          esc('Hart deaktivierte Flags werden in den Einstellungen schreibgeschützt angezeigt.') + '</div>') +
+        p27Note(settings, 'note'));
+  };
+
+  VIEWS['patch-catalog'] = async function () {
+    const actions = [];
+    if (can('patch.catalog.manage')) {
+      actions.push(p27EntityBtn('p27_patch_catalog', 'create', 'Patch-Eintrag anlegen'));
+      actions.push(p27EntityBtn('p27_patch_packages', 'create', 'Paket referenzieren'));
+    }
+    return p27Render('Patch-Katalog',
+      'Lokaler Katalog mit Patch- und Paketreferenzen; CVE-Werte bleiben reine Verweise auf P8.',
+      actions, [P27_API + '/catalog?limit=300', P27_API + '/packages?limit=300',
+        P27_API + '/sources?limit=100'],
+      (catalog, packages, sources) =>
+        p27Kpis([['Patch-Einträge', p27Items(catalog).length],
+          ['Pakete', p27Items(packages).length],
+          ['Lokale Quellen', p27Items(sources).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Patch-Katalog', catalog,
+          ['patch_ref', 'title', 'product_ref', 'cve_ref', 'vendor_ref', 'severity', 'status'],
+          'Keine Patch-Einträge', 'p27_patch_catalog') +
+        p27ListPanel('Pakete', packages, ['patch_uid', 'package_ref', 'version', 'status'],
+          'Keine Pakete', 'p27_patch_packages') + '</div>' +
+        p27ListPanel('Lokale Quellen', sources, ['source', 'source_ref', 'status'], 'Keine Quellen') +
+        p27Boundary('Der Katalog dupliziert keine CVE-Beschreibungen; Importe sind lokale, nicht vertrauenswürdige JSON-Dokumente ohne Fetch.'));
+  };
+
+  VIEWS['patch-compliance'] = async function () {
+    const actions = [];
+    if (can('patch.compliance.manage')) {
+      actions.push(p27EntityBtn('p27_patch_compliance', 'create', 'Compliance-Eintrag erfassen'));
+      actions.push(p27EntityBtn('p27_patch_compliance', 'update', 'Compliance-Eintrag aktualisieren'));
+    }
+    return p27Render('Patch-Compliance',
+      'Soll-/Ist-Abgleich pro Patch-Gruppe, ausschließlich aus lokalen Referenzen abgeleitet.',
+      actions, [P27_API + '/compliance?limit=300', P27_API + '/compliance-records?limit=300',
+        P27_API + '/asset-groups?limit=300'],
+      (compliance, records, groups) =>
+        p27Kpis([['Compliance-Einträge', p27Items(compliance).length],
+          ['Nachweise', p27Items(records).length],
+          ['Patch-Gruppen', p27Items(groups).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Soll-/Ist-Abgleich', compliance,
+          ['group_uid', 'patch_uid', 'target_count', 'compliant_count', 'status'],
+          'Keine Compliance-Einträge', 'p27_patch_compliance') +
+        p27ListPanel('Nachweise', records,
+          ['policy_uid', 'title', 'record_type', 'evidence_ref', 'status'],
+          'Keine Nachweise', 'p27_compliance_records') + '</div>' +
+        p27ListPanel('Patch-Gruppen', groups, ['name', 'owner', 'status'], 'Keine Patch-Gruppen', 'p27_asset_groups'));
+  };
+
+  VIEWS['patch-sla-tracking'] = async function () {
+    const actions = [];
+    if (can('patch.sla.manage')) {
+      actions.push(p27EntityBtn('p27_sla_policies', 'create', 'SLA-Ziel anlegen'));
+      actions.push(p27EntityBtn('p27_sla_tracking', 'create', 'SLA-Status erfassen'));
+    }
+    return p27Render('SLA-Verfolgung',
+      'Dokumentierte SLA-Ziele und -Status; keine automatische Einplanung und kein externer Versand.',
+      actions, [P27_API + '/sla-policies?limit=300', P27_API + '/sla-tracking?limit=300',
+        P27_API + '/metrics?limit=100'],
+      (policies, tracking, metrics) =>
+        p27Kpis([['SLA-Ziele', p27Items(policies).length],
+          ['Verfolgungseinträge', p27Items(tracking).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('SLA-Ziele', policies,
+          ['name', 'severity', 'target_hours', 'escalation_hours', 'status'],
+          'Keine SLA-Ziele', 'p27_sla_policies') +
+        p27ListPanel('SLA-Status', tracking,
+          ['sla_tracking_uid', 'finding_uid', 'task_uid', 'sla_policy_uid', 'status', 'due_at'],
+          'Keine SLA-Status', 'p27_sla_tracking') + '</div>' +
+        p27ListPanel('Kennzahlen', metrics, ['metric', 'value', 'scope'], 'Keine Kennzahlen') +
+        p27Boundary('SLA-Verfolgung ist lokale Dokumentation; es werden keine echten Benachrichtigungen versendet.'));
+  };
+
+  VIEWS['patch-maintenance-windows'] = async function () {
+    const actions = [];
+    if (can('patch.maintenance.manage')) {
+      actions.push(p27EntityBtn('p27_maintenance_windows', 'create', 'Wartungsfenster anlegen'));
+      actions.push(p27EntityBtn('p27_schedule_entries', 'create', 'Termin anlegen'));
+      actions.push(p27EntityBtn('p27_notifications', 'create', 'Entwurf anlegen'));
+      actions.push(p27EntityBtn('p27_notification_templates', 'create', 'Vorlage anlegen'));
+      actions.push(p27Btn('notification-acknowledge', '', 'Kenntnahme dokumentieren'));
+    }
+    return p27Render('Wartungsfenster',
+      'Geplante Fenster und Entwürfe; Termine werden manuell gesetzt, es gibt keine automatische Einplanung.',
+      actions, [P27_API + '/maintenance-windows?limit=300', P27_API + '/schedule-entries?limit=300',
+        P27_API + '/notifications?limit=300', P27_API + '/notification-templates?limit=300'],
+      (windows, entries, notifications, templates) =>
+        p27Kpis([['Wartungsfenster', p27Items(windows).length],
+          ['Termine', p27Items(entries).length],
+          ['Benachrichtigungsentwürfe', p27Items(notifications).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Wartungsfenster', windows, ['title', 'start_at', 'end_at', 'status'],
+          'Keine Wartungsfenster', 'p27_maintenance_windows') +
+        p27ListPanel('Termine', entries, ['window_uid', 'title', 'start_at', 'end_at', 'status'],
+          'Keine Termine', 'p27_schedule_entries') + '</div>' +
+        '<div class="grid two">' +
+        p27ListPanel('Benachrichtigungsentwürfe', notifications,
+          ['template_id', 'subject', 'channel', 'status', 'delivery_status'],
+          'Keine Benachrichtigungen', 'p27_notifications') +
+        p27ListPanel('Vorlagen', templates, ['template_id', 'title', 'channel', 'active'],
+          'Keine Vorlagen', 'p27_notification_templates') + '</div>' +
+        p27Boundary('Benachrichtigungen bleiben Entwürfe mit delivery_status „nicht versendet“; es gibt keine echten Benachrichtigungen und keine externen Kanäle.'));
+  };
+
+  VIEWS['patch-change-management'] = async function () {
+    const actions = [];
+    if (can('patch.change.manage')) {
+      actions.push(p27EntityBtn('p27_change_records', 'create', 'Change-Dokumentation anlegen'));
+      actions.push(p27EntityBtn('p27_change_records', 'update', 'Change aktualisieren'));
+    }
+    return p27Render('Change-Management',
+      'Lokale Change-Dokumentation mit Freigabespur; sie ersetzt keinen echten Change-Prozess außerhalb der Plattform.',
+      actions, [P27_API + '/change-records?limit=300',
+        P27_API + '/entities/p27_approvals?limit=200', P27_API + '/audit?limit=100'],
+      (records, approvals, audit) =>
+        p27Kpis([['Changes', p27Items(records).length],
+          ['Freigaben', p27Items(approvals).length]]) +
+        p27ListPanel('Change-Dokumentation', records,
+          ['change_type', 'title', 'window_uid', 'status', 'approval_status', 'owner'],
+          'Keine Changes', 'p27_change_records') +
+        '<div class="grid two">' +
+        p27ListPanel('Freigaben', approvals, ['kind', 'status', 'requested_by', 'created_at'], 'Keine Freigaben') +
+        p27ListPanel('Audit', audit, ['action', 'actor', 'object_uid', 'reason'], 'Keine Audit-Ereignisse') + '</div>');
+  };
+
+  VIEWS['patch-deployment-plans'] = async function () {
+    const actions = [];
+    if (can('patch.plan.manage')) {
+      actions.push(p27EntityBtn('p27_deployment_plans', 'create', 'Deployment-Plan anlegen'));
+      actions.push(p27EntityBtn('p27_deployment_plans', 'update', 'Plan aktualisieren'));
+      actions.push(p27EntityBtn('p27_plan_steps', 'create', 'Planschritt hinzufügen'));
+    }
+    if (can('patch.rollback.manage')) actions.push(p27EntityBtn('p27_rollback_plans', 'create', 'Rollback-Plan vorbereiten'));
+    return p27Render('Deployment-Pläne',
+      'Vorbereitete Pläne und Schritte für lokale Dry-Runs; es wird keine Produktivbereitstellung ausgeführt.',
+      actions, [P27_API + '/deployment-plans?limit=300', P27_API + '/plan-steps?limit=300',
+        P27_API + '/change-records?limit=300'],
+      (plans, steps, records) =>
+        p27Kpis([['Deployment-Pläne', p27Items(plans).length],
+          ['Planschritte', p27Items(steps).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Deployment-Pläne', plans,
+          ['title', 'window_uid', 'status', 'approval_status', 'owner'],
+          'Keine Deployment-Pläne', 'p27_deployment_plans') +
+        p27ListPanel('Planschritte', steps,
+          ['plan_uid', 'sequence', 'title', 'step_type', 'description', 'status'],
+          'Keine Planschritte', 'p27_plan_steps') + '</div>' +
+        p27ListPanel('Change-Dokumentation', records, ['change_type', 'title', 'status'],
+          'Keine Changes', 'p27_change_records') +
+        p27Boundary('PATCH_DEPLOYMENT_EXECUTION_ENABLED bleibt hart False; alle Deployments sind Dry-Runs mit Vier-Augen-Freigabe.'));
+  };
+
+  VIEWS['patch-deployment-runs'] = async function () {
+    const actions = [];
+    if (can('patch.deployment.manage')) {
+      actions.push(p27EntityBtn('p27_deployment_runs', 'create', 'Dry-Run vorbereiten'));
+      actions.push(p27EntityBtn('p27_run_targets', 'create', 'Ziel referenzieren'));
+      actions.push(p27Btn('deployment-start', '', 'Dry-Run starten'));
+    }
+    if (can('patch.deployment.approve')) actions.push(p27Btn('deployment-approve', '', 'Lauf freigeben'));
+    return p27Render('Deployment-Läufe',
+      'Dry-Runs mit Vier-Augen-Freigabe: zwei verschiedene Freigaber, Antragsteller ausgeschlossen, keine echte Installation.',
+      actions, [P27_API + '/deployment-runs?limit=300', P27_API + '/run-targets?limit=300',
+        P27_API + '/entities/p27_approvals?limit=200', P27_API + '/rollback-plans?limit=300'],
+      (runs, targets, approvals, rollbacks) =>
+        p27Kpis([['Deployment-Läufe', p27Items(runs).length],
+          ['Zielreferenzen', p27Items(targets).length],
+          ['Freigaben', p27Items(approvals).length]]) +
+        p27ListPanel('Deployment-Läufe (Dry-Run)', runs,
+          ['title', 'plan_uid', 'status', 'dry_run', 'external', 'execution_enabled',
+            'simulation_status', 'approval_status'],
+          'Keine Deployment-Läufe', 'p27_deployment_runs') +
+        '<div class="grid two">' +
+        p27ListPanel('Zielsysteme (P8-Referenzen)', targets, ['run_uid', 'asset_ref', 'status'],
+          'Keine Ziele', 'p27_run_targets') +
+        p27ListPanel('Freigaben', approvals, ['kind', 'status', 'requested_by', 'created_at'], 'Keine Freigaben') + '</div>' +
+        p27ListPanel('Rollback-Pläne', rollbacks, ['title', 'plan_uid', 'status'],
+          'Keine Rollback-Pläne', 'p27_rollback_plans') +
+        p27Boundary('Start ist erst nach zwei gültigen Freigaben möglich und setzt ausschließlich lokale Status-/Simulationswerte. Es wird nichts deployt und keine externe Kommunikation ausgelöst.'));
+  };
+
+  VIEWS['patch-rollback-plans'] = async function () {
+    const actions = [];
+    if (can('patch.rollback.manage')) {
+      actions.push(p27EntityBtn('p27_rollback_plans', 'create', 'Rollback-Plan anlegen'));
+      actions.push(p27EntityBtn('p27_rollback_actions', 'create', 'Rollback-Aktion erfassen'));
+    }
+    return p27Render('Rollback-Pläne',
+      'Vorbereitete Rollback-Schritte für Dry-Runs; eine echte Ausführung ist in P27 nicht enthalten.',
+      actions, [P27_API + '/rollback-plans?limit=300', P27_API + '/rollback-actions?limit=300',
+        P27_API + '/deployment-runs?limit=300'],
+      (plans, actionsList, runs) =>
+        p27Kpis([['Rollback-Pläne', p27Items(plans).length],
+          ['Aktionen', p27Items(actionsList).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Rollback-Pläne', plans, ['title', 'plan_uid', 'status', 'owner'],
+          'Keine Rollback-Pläne', 'p27_rollback_plans') +
+        p27ListPanel('Rollback-Aktionen', actionsList, ['rollback_uid', 'sequence', 'action', 'status'],
+          'Keine Rollback-Aktionen', 'p27_rollback_actions') + '</div>' +
+        p27ListPanel('Zugehörige Dry-Runs', runs, ['title', 'status', 'approval_status'],
+          'Keine Deployment-Läufe', 'p27_deployment_runs'));
+  };
+
+  VIEWS['patch-verification'] = async function () {
+    const actions = [];
+    if (can('patch.verification.manage')) {
+      actions.push(p27EntityBtn('p27_verifications', 'create', 'Verifikation erfassen'));
+      actions.push(p27EntityBtn('p27_verifications', 'update', 'Verifikation aktualisieren'));
+      actions.push(p27EntityBtn('p27_test_results', 'create', 'Testergebnis erfassen'));
+      actions.push(p27Btn('verification-verify', '', 'Verifikation abschließen'));
+    }
+    return p27Render('Verifikation',
+      'Menschliche Nachprüfung lokaler Dry-Runs mit dokumentierten Testergebnissen.',
+      actions, [P27_API + '/verifications?limit=300', P27_API + '/test-results?limit=300',
+        P27_API + '/deployment-runs?limit=300'],
+      (verifications, results, runs) =>
+        p27Kpis([['Verifikationen', p27Items(verifications).length],
+          ['Testergebnisse', p27Items(results).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Verifikationen', verifications,
+          ['run_uid', 'title', 'result', 'verified_by', 'status'],
+          'Keine Verifikationen', 'p27_verifications') +
+        p27ListPanel('Testergebnisse', results, ['verification_uid', 'title', 'result', 'status'],
+          'Keine Testergebnisse', 'p27_test_results') + '</div>' +
+        p27ListPanel('Deployment-Läufe', runs, ['title', 'status', 'approval_status'],
+          'Keine Deployment-Läufe', 'p27_deployment_runs') +
+        p27Boundary('Verifikation ist eine menschliche Entscheidung; keine externe Prüfstelle und kein automatisches Freigeben.'));
+  };
+
+  VIEWS['patch-evidence'] = async function () {
+    const actions = [];
+    if (can('patch.evidence.manage')) {
+      actions.push(p27EntityBtn('p27_evidence', 'create', 'Nachweis erfassen'));
+      actions.push(p27EntityBtn('p27_lessons_learned', 'create', 'Erkenntnis dokumentieren'));
+    }
+    actions.push(p27EntityBtn('p27_baselines', 'create', 'Ausgangslage dokumentieren'));
+    return p27Render('Nachweise',
+      'Lokale Nachweise, Lessons Learned und Ausgangslagen; keine echten Artefakte oder externen Speicher.',
+      actions, [P27_API + '/evidence?limit=300', P27_API + '/lessons-learned?limit=300',
+        P27_API + '/baselines?limit=300', P27_API + '/compliance-records?limit=300'],
+      (evidence, lessons, baselines, records) =>
+        p27Kpis([['Nachweise', p27Items(evidence).length],
+          ['Lessons Learned', p27Items(lessons).length],
+          ['Ausgangslagen', p27Items(baselines).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Nachweise', evidence, ['title', 'evidence_type', 'source_ref', 'status'],
+          'Keine Nachweise', 'p27_evidence') +
+        p27ListPanel('Lessons Learned', lessons, ['title', 'lesson', 'owner', 'status'],
+          'Keine Erkenntnisse', 'p27_lessons_learned') + '</div>' +
+        '<div class="grid two">' +
+        p27ListPanel('Ausgangslagen', baselines, ['title', 'scope_ref', 'status'],
+          'Keine Ausgangslagen', 'p27_baselines') +
+        p27ListPanel('Compliance-Nachweise', records,
+          ['policy_uid', 'title', 'record_type', 'evidence_ref', 'status'],
+          'Keine Nachweise', 'p27_compliance_records') + '</div>');
+  };
+
+  VIEWS['patch-analytics'] = async function () {
+    const actions = [];
+    actions.push(p27EntityBtn('p27_analytics_snapshots', 'create', 'Snapshot dokumentieren'));
+    actions.push(p27EntityBtn('p27_baselines', 'create', 'Ausgangslage dokumentieren'));
+    return p27Render('Patch-Analyse',
+      'Aggregierte lokale Kennzahlen und Snapshots; keine echten P23-Korrelationen und keine externen Datenquellen.',
+      actions, [P27_API + '/metrics?limit=200', P27_API + '/analytics-snapshots?limit=300',
+        P27_API + '/baselines?limit=300', P27_API + '/export-audit?limit=200',
+        P27_API + '/lessons-learned?limit=300'],
+      (metrics, snapshots, baselines, exportAudit, lessons) =>
+        p27Kpis([['Kennzahlen', p27Items(metrics).length],
+          ['Snapshots', p27Items(snapshots).length],
+          ['Ausgangslagen', p27Items(baselines).length]]) +
+        '<div class="grid two">' +
+        p27ListPanel('Kennzahlen', metrics, ['metric', 'value', 'scope', 'created_at'], 'Keine Kennzahlen') +
+        p27ListPanel('Snapshots', snapshots,
+          ['title', 'period_from', 'period_to', 'method', 'created_at'],
+          'Keine Snapshots', 'p27_analytics_snapshots') + '</div>' +
+        '<div class="grid two">' +
+        p27ListPanel('Ausgangslagen', baselines, ['title', 'scope_ref', 'status'],
+          'Keine Ausgangslagen', 'p27_baselines') +
+        p27ListPanel('Export-Audit', exportAudit, ['action', 'actor', 'report_type', 'created_at'],
+          'Keine Exporte') + '</div>' +
+        p27ListPanel('Lessons Learned', lessons, ['title', 'lesson', 'owner'],
+          'Keine Erkenntnisse', 'p27_lessons_learned') +
+        p27Boundary('P23 ist nicht implementiert: es werden keine P23-Module simuliert und keine echten externen Korrelationen erfunden.'));
+  };
+
+  VIEWS['patch-ai-assistant'] = async function () {
+    const actions = [];
+    if (can('patch.ai.analyze')) actions.push(p27Btn('ai-ask', '', 'Lokale Analyse anfragen'));
+    return p27Render('KI-Patch-Assistent',
+      'Lokal-deterministische Hinweise aus dokumentierten P27-Daten; keine externen KI-Provider und keine automatischen Entscheidungen.',
+      actions, [P27_API + '/ai-analyses?limit=200', P27_API + '/overview',
+        P27_API + '/metrics?limit=100', P27_API + '/correlations?limit=100'],
+      (analyses, overview, metrics, correlations) =>
+        p27OverviewCards(overview) +
+        p27ListPanel('Lokale Analysen', analyses,
+          ['question', 'answer', 'sources', 'uncertainty', 'created_at'],
+          'Keine lokalen Analysen', 'p27_ai_analyses') +
+        '<div class="grid two">' +
+        p27ListPanel('Kennzahlen', metrics, ['metric', 'value', 'scope'], 'Keine Kennzahlen') +
+        p27Panel('Optionale SOC-Korrelationen', '<div class="grid three">' +
+          ['findings', 'assets', 'events', 'incidents'].map(k =>
+            '<div class="check"><b>' + esc(k) + '</b><span>' +
+            esc(p27Items(p27Object(correlations)[k]).length) + ' Treffer</span></div>').join('') + '</div>' +
+          p27Note(correlations, 'note')) + '</div>' +
+        p27Boundary('Keine externe KI: die lokal-deterministische P13-Engine wird genutzt; Prompt-Injection wird blockiert und protokolliert.'));
+  };
+
+  VIEWS['patch-reports'] = async function () {
+    const actions = [];
+    if (can('patch.export')) actions.push(p27Btn('report-generate', '', 'Bericht erstellen'));
+    return p27Render('Berichte & Analyse',
+      'Elf lokale Berichtstypen in JSON, CSV oder PDF; der Export wird auditiert.',
+      actions, [P27_API + '/reports/catalog', P27_API + '/reports?limit=200',
+        P27_API + '/export-audit?limit=200', P27_API + '/overview'],
+      (catalog, reports, exportAudit, overview) =>
+        p27OverviewCards(overview) +
+        p27Panel('Verfügbare Berichtstypen', '<div class="grid three">' +
+          P27_REPORT_TYPES.map(t => {
+            const spec = p27Items(catalog).filter(r => (r && (r.type || r.report_type)) === t)[0] || {};
+            return '<div class="check"><b>' + esc(t) + '</b><span>' +
+              esc(spec.description || 'lokal verfügbar') + '</span></div>';
+          }).join('') + '</div>' + p27Note(catalog, 'note')) +
+        '<div class="grid two">' +
+        p27ListPanel('Erstellte Berichte', reports,
+          ['report_type', 'format', 'period_from', 'period_to', 'created_at'],
+          'Keine Berichte', 'p27_reports') +
+        p27ListPanel('Export-Audit', exportAudit, ['action', 'actor', 'report_type', 'created_at'],
+          'Keine Exporte') + '</div>' +
+        p27Boundary('Berichte spiegeln ausschließlich den lokalen Datenstand; keine externen Empfänger, keine Klarnamen und keine P23-Daten.'));
+  };
+
+  VIEWS['patch-settings'] = async function () {
+    const actions = [];
+    if (can('patch.policy.manage')) {
+      actions.push(p27Btn('settings-save', '', 'Einstellungen speichern'));
+      actions.push(p27Btn('connector-create', '', 'Connector vorbereiten'));
+    }
+    if (can('patch.finding.manage')) actions.push(p27Btn('source-import', '', 'Lokales Dokument importieren'));
+    return p27Render('Einstellungen',
+      'Hart deaktivierte Grenzen, lokale Importquellen und Connectoren, die ausschließlich vorbereitet werden.',
+      actions, [P27_API + '/settings', P27_API + '/connectors?limit=300',
+        P27_API + '/connector-tests?limit=200', P27_API + '/sources?limit=100',
+        P27_API + '/audit?limit=100'],
+      (settings, connectors, tests, sources, audit) => {
+        const cfg = p27Object(settings);
+        const stored = {};
+        p27Items(settings).forEach(item => {
+          if (item && item.key != null) stored[String(item.key)] = item.value;
+        });
+        const lockedRows = P27_LOCKED_SETTINGS.map(pair => {
+          const key = pair[0];
+          const value = cfg[pair[1]];
+          return '<tr><td>' + esc(key) + '</td><td>' + p27Pill(p27Text(value)) + '</td>' +
+            '<td><input type="text" data-p27-setting="' + esc(key) + '" value="' +
+            esc(p27Text(value)) + '" readonly disabled> ' +
+            '<span class="muted">schreibgeschützt (hart deaktiviert)</span></td></tr>';
+        });
+        const editableRows = P27_ALLOWED_SETTINGS.map(key => {
+          const value = stored[key] == null ? '' : stored[key];
+          return '<tr><td>' + esc(key) + '</td><td>' + p27Pill(p27Text(value)) + '</td><td>' +
+            (can('patch.policy.manage') ? '<input type="number" data-p27-setting="' + esc(key) +
+              '" value="' + esc(value) + '">' : '<span class="muted">keine Berechtigung</span>') +
+            '</td></tr>';
+        });
+        lockedRows.push('<tr><td>PATCH_REQUIRED_APPROVALS</td><td>' +
+          p27Pill(p27Text(cfg.required_approvals)) + '</td>' +
+          '<td><input type="text" data-p27-setting="PATCH_REQUIRED_APPROVALS" value="' +
+          esc(p27Text(cfg.required_approvals)) +
+          '" readonly disabled> <span class="muted">Mindestens zwei Freigaber</span></td></tr>');
+        const rows = lockedRows.concat(editableRows).join('');
+        const connectorActions = can('patch.policy.manage') && p27Items(connectors).length ?
+          '<div class="row-actions">' + p27Items(connectors).map(c => {
+            const uid = p27Text(c.connector_uid || c.uid);
+            return '<span class="check"><b>' + esc(uid) + '</b>' +
+              p27Btn('connector-test', uid, 'Test dokumentieren') +
+              p27Btn('connector-retry', uid, 'Status erneut prüfen') + '</span>';
+          }).join('') + '</div>' : '';
+        return p27Panel('Lokale Konfiguration', rows ?
+          '<div class="table-wrap"><table><thead><tr><th>Schlüssel</th><th>Wert</th><th>Änderung</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table></div>' : empty('Keine Einstellungen verfügbar')) +
+          p27Note(settings, 'note') +
+          '<div class="grid two">' +
+          p27ListPanel('Connectoren (vorbereitet)', connectors,
+            ['kind', 'provider', 'account_ref', 'status', 'verified'],
+            'Keine Connectoren', 'p27_connectors') + connectorActions +
+          p27ListPanel('Connector-Tests', tests, ['connector_uid', 'result', 'detail', 'created_at'],
+            'Keine Connector-Tests', 'p27_connector_tests') + '</div>' +
+          '<div class="grid two">' +
+          p27ListPanel('Lokale Quellen', sources, ['source', 'source_ref', 'status'], 'Keine Quellen') +
+          p27ListPanel('Audit', audit, ['action', 'actor', 'object_uid', 'reason'], 'Keine Audit-Ereignisse') + '</div>' +
+          p27Boundary('PATCH_EXTERNAL_TICKET_ENABLED, PATCH_DEPLOYMENT_EXECUTION_ENABLED, PATCH_EXTERNAL_NOTIFICATIONS_ENABLED, PATCH_EXTERNAL_AI_ENABLED, PATCH_AUTO_SCHEDULE_ENABLED und PATCH_ASSET_INVENTORY_SYNC_ENABLED sind hart False und bleiben schreibgeschützt. Connectoren bleiben prepared_unverified: Test und Retry dokumentieren nur den Status, ohne Verbindungsversuch.');
+      });
+  };
+
+  const P27_ACTION_PERMS = {
+    'refresh': 'patch.view', 'detail': 'patch.view',
+    'source-import': 'patch.finding.manage',
+    'prioritize': 'patch.prioritization.manage',
+    'exception-approve': 'patch.exception.approve',
+    'task-status': 'patch.task.manage',
+    'deployment-approve': 'patch.deployment.approve',
+    'deployment-start': 'patch.deployment.manage',
+    'verification-verify': 'patch.verification.manage',
+    'notification-acknowledge': 'patch.maintenance.manage',
+    'ai-ask': 'patch.ai.analyze',
+    'report-generate': 'patch.export',
+    'settings-save': 'patch.policy.manage',
+    'connector-create': 'patch.policy.manage',
+    'connector-test': 'patch.policy.manage',
+    'connector-retry': 'patch.policy.manage'
+  };
+
+  async function handleP27Click(target) {
+    const act = target.dataset.p27 || '';
+    const id = target.dataset.id || '';
+    const entityTable = target.dataset.table || '';
+    const required = P27_ACTION_PERMS[act];
+    if (required && !can(required)) {
+      toast('Keine Berechtigung für diese Aktion', 'err');
+      return;
+    }
+    try {
+      if (act === 'refresh') {
+        if (S.viewRefresh) await S.viewRefresh();
+        return;
+      }
+      if (act === 'detail') {
+        if (!entityTable) throw new Error('Keine Entitätsart für die Detailansicht');
+        const data = p27Object(await p27Api(P27_API + '/entities/' + encodeURIComponent(entityTable) +
+          '?q=' + encodeURIComponent(id) + '&limit=5'));
+        const row = p27Items(data)[0] || {};
+        openModal(modalHead(p27Text(id), 'Lokale Detailansicht (redigiert)') +
+          '<div class="qa-detail"><div class="json-view">' +
+          esc(JSON.stringify(row, null, 2).slice(0, 14000)) + '</div></div>');
+        return;
+      }
+      if (act === 'entity-create' || act === 'entity-update') {
+        if (!entityTable) throw new Error('Keine Entitätsart für das Formular');
+        await p27OpenEntityForm(entityTable, act === 'entity-update' ? 'update' : 'create');
+        return;
+      }
+      if (act === 'source-import') {
+        p27Form('Lokales Dokument importieren', [
+          { id: 'source', label: 'Quelle', value: 'LOCAL-JSON' },
+          { id: 'source_ref', label: 'Quellreferenz', value: '/local/patch-operations.json' },
+          { id: 'document', label: 'JSON-Dokument (nicht vertrauenswürdig)', type: 'json', rows: 7,
+            value: '{"findings":[{"finding_ref":"P8-FIND-0001","vulnerability_ref":"P8-VULN-0001","asset_ref":"P8-ASSET-0001","cve_ref":"CVE-0000-0000"}]}' },
+          p27Reason()
+        ], async p => {
+          let document;
+          try { document = JSON.parse(p.document); }
+          catch (e) { throw new Error('Ungültiges JSON-Dokument'); }
+          return p27Api(P27_API + '/sources/import', { method: 'POST', body: JSON.stringify({
+            source: p.source, source_ref: p.source_ref, document: document, reason: p.reason }) });
+        }, 'Nur lokale Referenzen auf P8-Objekte; kein Fetch, keine CVEs, keine Assets und keine echten Tickets.');
+        return;
+      }
+      if (act === 'prioritize') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await p27Select(P27_API + '/findings?limit=300', 'finding_uid',
+            ['finding_ref', 'title', 'finding_uid'], '');
+          if (!options.length) throw new Error('Keine Finding-Referenz für eine Priorisierung vorhanden');
+          fields.push({ id: 'uid', label: 'Finding', type: 'select', options: options });
+        }
+        p27Form('Finding priorisieren', fields.concat([
+          { id: 'score', label: 'Score', type: 'number', value: 0 },
+          { id: 'rationale', label: 'Begründung der Priorisierung', type: 'textarea', required: true },
+          p27Reason()
+        ]), async p => p27Api(P27_API + '/findings/' + encodeURIComponent(uid || p.uid) + '/prioritize',
+          { method: 'POST', body: JSON.stringify({
+            score: p27Int(p.score, 0), rationale: p.rationale, reason: p.reason }) }),
+        'Priorisierung ist eine begründete lokale Entscheidung; P8 bleibt Eigentümer der Schwachstellendaten.');
+        return;
+      }
+      if (act === 'exception-approve') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await p27Select(P27_API + '/exceptions?limit=300', 'exception_uid',
+            ['finding_uid', 'scope_ref', 'exception_uid'], '');
+          if (!options.length) throw new Error('Keine Ausnahme für eine Freigabe vorhanden');
+          fields.push({ id: 'uid', label: 'Ausnahme', type: 'select', options: options });
+        }
+        p27Form('Ausnahme freigeben', fields.concat([p27Reason()]), async p =>
+          p27Api(P27_API + '/exceptions/' + encodeURIComponent(uid || p.uid) + '/approve',
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Vier-Augen-Prinzip: zwei verschiedene Freigaber, Antragsteller ausgeschlossen.');
+        return;
+      }
+      if (act === 'task-status') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await p27Select(P27_API + '/tasks?limit=300', 'task_uid',
+            ['title', 'finding_uid', 'task_uid'], '');
+          if (!options.length) throw new Error('Keine Remediation-Aufgabe vorhanden');
+          fields.push({ id: 'uid', label: 'Aufgabe', type: 'select', options: options });
+        }
+        p27Form('Aufgabenstatus dokumentieren', fields.concat([
+          { id: 'status', label: 'Status', type: 'select',
+            options: P27_TASK_STATUSES.map(x => [x, x]) },
+          { id: 'rationale', label: 'Begründung des Status', type: 'textarea', required: true },
+          p27Reason()
+        ]), async p => p27Api(P27_API + '/tasks/' + encodeURIComponent(uid || p.uid) + '/status',
+          { method: 'POST', body: JSON.stringify({
+            status: p.status, rationale: p.rationale, reason: p.reason }) }),
+        'Kein echtes Ticket und keine externe Statusänderung; nur lokale Dokumentation.');
+        return;
+      }
+      if (act === 'deployment-approve') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await p27Select(P27_API + '/deployment-runs?limit=300', 'run_uid',
+            ['title', 'plan_uid', 'run_uid'], '');
+          if (!options.length) throw new Error('Kein Deployment-Lauf für eine Freigabe vorhanden');
+          fields.push({ id: 'uid', label: 'Deployment-Lauf', type: 'select', options: options });
+        }
+        p27Form('Deployment-Lauf freigeben', fields.concat([p27Reason()]), async p =>
+          p27Api(P27_API + '/deployment-runs/' + encodeURIComponent(uid || p.uid) + '/approve',
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Vier-Augen-Prinzip: zwei verschiedene Freigaber, Antragsteller ausgeschlossen. Auch nach Freigabe bleibt der Lauf ein Dry-Run.');
+        return;
+      }
+      if (act === 'deployment-start') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await p27Select(P27_API + '/deployment-runs?limit=300', 'run_uid',
+            ['title', 'approval_status', 'run_uid'], '');
+          if (!options.length) throw new Error('Kein Deployment-Lauf für einen Dry-Run vorhanden');
+          fields.push({ id: 'uid', label: 'Deployment-Lauf', type: 'select', options: options });
+        }
+        p27Form('Lokalen Dry-Run starten', fields.concat([p27Reason()]), async p =>
+          p27Api(P27_API + '/deployment-runs/' + encodeURIComponent(uid || p.uid) + '/start',
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Nur nach zwei Freigaben erlaubt: es werden ausschließlich lokale Status-/Simulationswerte gesetzt, nichts installiert und nichts versendet.');
+        return;
+      }
+      if (act === 'verification-verify') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await p27Select(P27_API + '/verifications?limit=300', 'verification_uid',
+            ['title', 'run_uid', 'verification_uid'], '');
+          if (!options.length) throw new Error('Keine Verifikation vorhanden');
+          fields.push({ id: 'uid', label: 'Verifikation', type: 'select', options: options });
+        }
+        p27Form('Verifikation abschließen', fields.concat([
+          { id: 'result', label: 'Ergebnis', type: 'select',
+            options: P27_VERIFY_ACTION_RESULTS.map(x => [x, x]) },
+          { id: 'rationale', label: 'Begründung des Ergebnisses', type: 'textarea', required: true },
+          p27Reason()
+        ]), async p => p27Api(P27_API + '/verifications/' + encodeURIComponent(uid || p.uid) + '/verify',
+          { method: 'POST', body: JSON.stringify({
+            result: p.result, rationale: p.rationale, reason: p.reason }) }),
+        'Verifikation ist eine menschliche Entscheidung über einen lokalen Dry-Run.');
+        return;
+      }
+      if (act === 'notification-acknowledge') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await p27Select(P27_API + '/notifications?limit=300', 'notification_uid',
+            ['title', 'channel', 'notification_uid'], '');
+          if (!options.length) throw new Error('Kein Benachrichtigungsentwurf vorhanden');
+          fields.push({ id: 'uid', label: 'Entwurf', type: 'select', options: options });
+        }
+        p27Form('Kenntnahme dokumentieren', fields.concat([p27Reason()]), async p =>
+          p27Api(P27_API + '/notifications/' + encodeURIComponent(uid || p.uid) + '/acknowledge',
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Kenntnahme wird nur lokal dokumentiert; es wird keine Nachricht versendet.');
+        return;
+      }
+      if (act === 'ai-ask') {
+        p27Form('Lokale Patch-Analyse anfragen', [
+          { id: 'question', label: 'Frage', type: 'textarea', required: true,
+            value: 'Welche lokalen Remediation-Aufgaben sind mit hohem Risiko dokumentiert?' },
+          p27Reason()
+        ], async p => p27Api(P27_API + '/ai-analyses', { method: 'POST',
+          body: JSON.stringify({ question: p.question, reason: p.reason }) }),
+        'Keine externe KI: lokal-deterministische Analyse über P13, ohne echte Zugangsdaten und ohne automatische Entscheidung.');
+        return;
+      }
+      if (act === 'report-generate') {
+        p27Form('Patch-Bericht erstellen', [
+          { id: 'report_type', label: 'Typ', type: 'select',
+            options: P27_REPORT_TYPES.map(x => [x, x]) },
+          { id: 'format', label: 'Format', type: 'select', options: [
+            ['json', 'JSON'], ['csv', 'CSV'], ['pdf', 'PDF']] },
+          { id: 'period_from', label: 'Zeitraum von' },
+          { id: 'period_to', label: 'Zeitraum bis' }, p27Reason()
+        ], async p => {
+          await p27Download(P27_API + '/reports/generate', {
+            report_type: p.report_type, format: p.format, period_from: p.period_from,
+            period_to: p.period_to, reason: p.reason
+          }, 'PHASE27-' + p.report_type + '.' + p.format);
+        }, 'Berichte enthalten nur lokale, referenzierte Werte; elf Berichtstypen als JSON, CSV oder PDF.');
+        return;
+      }
+      if (act === 'settings-save') {
+        const updates = {};
+        $$('[data-p27-setting]').forEach(input => {
+          if (!input.disabled) updates[input.dataset.p27Setting] = p27Int(input.value, 0);
+        });
+        if (!Object.keys(updates).length) throw new Error('Keine änderbaren Einstellungen vorhanden');
+        p27Form('Einstellungen speichern', [p27Reason()], async p =>
+          p27UpdateApi(P27_API + '/settings', Object.assign({ reason: p.reason }, updates)),
+        'Hart deaktivierte Flags bleiben schreibgeschützt und dürfen nicht geändert werden.');
+        return;
+      }
+      if (act === 'connector-create') {
+        p27Form('Connector vorbereiten', [
+          { id: 'kind', label: 'Art', type: 'select',
+            options: P27_CONNECTOR_KINDS.map(x => [x, x]) },
+          { id: 'provider', label: 'Provider', value: 'lokal' },
+          { id: 'account_ref', label: 'Verantwortliche Referenz', required: true },
+          { id: 'auth_mode', label: 'Auth-Modus', value: 'none' },
+          { id: 'credential_ref', label: 'Credential-Referenz (wird maskiert)' },
+          { id: 'endpoint_hint', label: 'Endpoint-Hinweis (wird maskiert)' }, p27Reason()
+        ], async p => p27Api(P27_API + '/connectors', { method: 'POST',
+          body: JSON.stringify({
+            kind: p.kind, provider: p.provider, account_ref: p.account_ref,
+            auth_mode: p.auth_mode, credential_ref: p.credential_ref,
+            endpoint_hint: p.endpoint_hint, reason: p.reason }) }),
+        'Connector bleibt prepared_unverified: kein Verbindungsversuch, keine echte Ticket-, Asset-, Identitäts- oder Benachrichtigungsintegration.');
+        return;
+      }
+      if (act === 'connector-test' || act === 'connector-retry') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await p27Select(P27_API + '/connectors?limit=300', 'connector_uid',
+            ['kind', 'provider', 'connector_uid'], '');
+          if (!options.length) throw new Error('Kein Connector vorhanden');
+          fields.push({ id: 'uid', label: 'Connector', type: 'select', options: options });
+        }
+        const suffix = act === 'connector-test' ? '/test' : '/retry';
+        p27Form(act === 'connector-test' ? 'Connectortest dokumentieren' :
+          'Connector-Status erneut prüfen', fields.concat([p27Reason()]), async p =>
+          p27Api(P27_API + '/connectors/' + encodeURIComponent(uid || p.uid) + suffix,
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Kein Netzwerkaufruf: nur der Vorbereitungsstatus prepared_unverified wird dokumentiert.');
+        return;
+      }
+    } catch (e) {
+      if (!e.p27Reported) toast(e.message || 'Patch-Aktion fehlgeschlagen', 'err');
+    }
+  }
+
+  document.addEventListener('click', async e => {
+    const target = e.target.closest('[data-p27]');
+    if (!target) return;
+    e.preventDefault();
+    await handleP27Click(target);
+  });
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'p27-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#p27-form [data-p27-field]').forEach(field => {
+      payload[field.dataset.p27Field] = field.value.trim();
+    });
+    const fn = S.p27Submit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.p27Submit = null;
+      toast('Patch-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { if (!err.p27Reported) toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
   });
 
   document.addEventListener('keydown', e => {

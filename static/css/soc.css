@@ -478,3 +478,16 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .aw-boundary{font-size:11px}
 [data-aw-setting]{max-width:210px}
 [data-aw-setting]:disabled{opacity:.65;cursor:not-allowed}
+
+/* P27 – Vulnerability Remediation & Patch Operations */
+.pill.p27-low{color:#5fe0a8;border-color:rgba(95,224,168,.35)}
+.pill.p27-medium{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.p27-high,.pill.p27-critical{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+.pill.p27-prepared,.pill.p27-pending,.pill.p27-pending_approval,.pill.p27-dry-run{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.p27-approved,.pill.p27-verified,.pill.p27-done,.pill.p27-completed{color:#5fe0a8;border-color:rgba(95,224,168,.45)}
+.p27-boundary{font-size:11px}
+.p27-score{font-variant-numeric:tabular-nums;font-weight:600}
+.p27-progress{height:4px;margin-top:4px;background:#1c2833;border-radius:3px;overflow:hidden;max-width:130px}
+.p27-progress>span{display:block;height:100%;background:var(--cyan)}
+[data-p27-setting]{max-width:210px}
+[data-p27-setting]:disabled{opacity:.65;cursor:not-allowed}
