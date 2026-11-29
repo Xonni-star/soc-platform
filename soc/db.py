@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 22
+SCHEMA_VERSION = 23
 
 
 SCHEMA = r"""
@@ -3369,6 +3369,457 @@ CREATE TABLE IF NOT EXISTS p22_audit_events (
 CREATE INDEX IF NOT EXISTS idx_p22_audit_object ON p22_audit_events(object_uid, id DESC);
 """
 
+# Phase 22 Erweiterung: Provider-/Kontoverwaltung, CSPM-Regelkreislauf,
+# Container/Kubernetes/Workload-Details, Investigations, Connector-Health,
+# AI/TI-Belege und Berichte. Bleibt additiv und idempotent.
+SCHEMA23 = r"""
+CREATE TABLE IF NOT EXISTS p22_providers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  provider_uid TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  config_status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  capabilities TEXT NOT NULL DEFAULT '[]',
+  verified INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_uid TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL,
+  account_ref TEXT NOT NULL DEFAULT '',
+  subscription_ref TEXT NOT NULL DEFAULT '',
+  project_ref TEXT NOT NULL DEFAULT '',
+  org_ref TEXT NOT NULL DEFAULT '',
+  tenant_ref TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  tech_contact TEXT NOT NULL DEFAULT 'unbekannt',
+  criticality TEXT NOT NULL DEFAULT 'unbekannt',
+  regions TEXT NOT NULL DEFAULT '[]',
+  permission_scope TEXT NOT NULL DEFAULT 'unbekannt',
+  connection_status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  last_sync TEXT,
+  last_security_check TEXT,
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(provider, account_ref)
+);
+CREATE INDEX IF NOT EXISTS idx_p22_accounts_provider ON p22_accounts(provider, verified);
+
+CREATE TABLE IF NOT EXISTS p22_organizations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_uid TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL,
+  org_ref TEXT NOT NULL,
+  parent_ref TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE(provider, org_ref)
+);
+
+CREATE TABLE IF NOT EXISTS p22_subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  subscription_uid TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL,
+  subscription_ref TEXT NOT NULL,
+  account_uid TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE(provider, subscription_ref)
+);
+
+CREATE TABLE IF NOT EXISTS p22_projects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_uid TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL,
+  project_ref TEXT NOT NULL,
+  account_uid TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE(provider, project_ref)
+);
+
+CREATE TABLE IF NOT EXISTS p22_regions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  region_uid TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL,
+  account_ref TEXT NOT NULL DEFAULT '',
+  region TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE(provider, account_ref, region)
+);
+
+CREATE TABLE IF NOT EXISTS p22_resource_relationships (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rel_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL,
+  target_type TEXT NOT NULL DEFAULT 'unbekannt',
+  target_ref TEXT NOT NULL DEFAULT '',
+  relation TEXT NOT NULL DEFAULT 'associated_with',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  created_at TEXT NOT NULL,
+  UNIQUE(resource_uid, target_type, target_ref, relation)
+);
+
+CREATE TABLE IF NOT EXISTS p22_containers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  container_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  cluster_uid TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  container_id TEXT NOT NULL DEFAULT '',
+  image_ref TEXT NOT NULL DEFAULT '',
+  host TEXT NOT NULL DEFAULT 'unbekannt',
+  runtime TEXT NOT NULL DEFAULT 'unbekannt',
+  application TEXT NOT NULL DEFAULT 'unbekannt',
+  environment TEXT NOT NULL DEFAULT 'unbekannt',
+  status TEXT NOT NULL DEFAULT 'unbekannt',
+  criticality TEXT NOT NULL DEFAULT 'unbekannt',
+  privileged INTEGER NOT NULL DEFAULT 0,
+  root_user INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE(resource_uid, name, container_id)
+);
+
+CREATE TABLE IF NOT EXISTS p22_images (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  image_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  container_uid TEXT NOT NULL DEFAULT '',
+  registry TEXT NOT NULL DEFAULT 'unbekannt',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  tag TEXT NOT NULL DEFAULT 'unbekannt',
+  digest TEXT NOT NULL DEFAULT '',
+  base_image TEXT NOT NULL DEFAULT 'unbekannt',
+  cves TEXT NOT NULL DEFAULT '[]',
+  signature TEXT NOT NULL DEFAULT 'unbekannt',
+  origin TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE(resource_uid, name, tag)
+);
+
+CREATE TABLE IF NOT EXISTS p22_container_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  container_uid TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'unbekannt',
+  detail TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_k8s_clusters (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cluster_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  provider TEXT NOT NULL DEFAULT 'unbekannt',
+  account_ref TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  region TEXT NOT NULL DEFAULT 'unbekannt',
+  version TEXT NOT NULL DEFAULT 'unbekannt',
+  status TEXT NOT NULL DEFAULT 'unbekannt',
+  api_exposure TEXT NOT NULL DEFAULT 'unbekannt',
+  integration TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_k8s_resources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  k8s_uid TEXT NOT NULL UNIQUE,
+  cluster_uid TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'unbekannt',
+  namespace TEXT NOT NULL DEFAULT 'unbekannt',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  privileged INTEGER NOT NULL DEFAULT 0,
+  host_network INTEGER NOT NULL DEFAULT 0,
+  host_pid INTEGER NOT NULL DEFAULT 0,
+  host_path INTEGER NOT NULL DEFAULT 0,
+  network_policy INTEGER NOT NULL DEFAULT 0,
+  rbac_risk INTEGER NOT NULL DEFAULT 0,
+  image_policy INTEGER NOT NULL DEFAULT 0,
+  limits INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  created_at TEXT NOT NULL,
+  UNIQUE(cluster_uid, kind, namespace, name)
+);
+
+CREATE TABLE IF NOT EXISTS p22_k8s_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE,
+  cluster_uid TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'unbekannt',
+  detail TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_workloads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  workload_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'unbekannt',
+  name TEXT NOT NULL DEFAULT 'unbekannt',
+  runtime TEXT NOT NULL DEFAULT 'unbekannt',
+  status TEXT NOT NULL DEFAULT 'unbekannt',
+  process_anomaly INTEGER NOT NULL DEFAULT 0,
+  network_anomaly INTEGER NOT NULL DEFAULT 0,
+  config_change INTEGER NOT NULL DEFAULT 0,
+  known_vulnerability INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  created_at TEXT NOT NULL,
+  UNIQUE(resource_uid, name, kind)
+);
+
+CREATE TABLE IF NOT EXISTS p22_activity (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  activity_uid TEXT NOT NULL UNIQUE,
+  ts TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'unbekannt',
+  account_ref TEXT NOT NULL DEFAULT '',
+  region TEXT NOT NULL DEFAULT 'unbekannt',
+  resource_uid TEXT NOT NULL DEFAULT '',
+  resource_type TEXT NOT NULL DEFAULT 'unbekannt',
+  principal TEXT NOT NULL DEFAULT 'unbekannt',
+  action TEXT NOT NULL DEFAULT 'unbekannt',
+  src_ip TEXT NOT NULL DEFAULT '',
+  result TEXT NOT NULL DEFAULT 'unbekannt',
+  severity TEXT NOT NULL DEFAULT 'unbekannt',
+  rule_id TEXT NOT NULL DEFAULT '',
+  alert_uid TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p22_activity_ts ON p22_activity(ts DESC);
+
+CREATE TABLE IF NOT EXISTS p22_cspm_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_uid TEXT NOT NULL UNIQUE,
+  rule_id TEXT NOT NULL UNIQUE,
+  version INTEGER NOT NULL DEFAULT 1,
+  title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  framework TEXT NOT NULL DEFAULT '',
+  control_id TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  conditions TEXT NOT NULL DEFAULT '{}',
+  remediation TEXT NOT NULL DEFAULT '',
+  mitre TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system'
+);
+
+CREATE TABLE IF NOT EXISTS p22_cspm_results (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  result_uid TEXT NOT NULL UNIQUE,
+  rule_id TEXT NOT NULL,
+  rule_version INTEGER NOT NULL DEFAULT 1,
+  resource_uid TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'unknown',
+  severity TEXT NOT NULL DEFAULT 'unbekannt',
+  evidence TEXT NOT NULL DEFAULT '',
+  exception_id TEXT NOT NULL DEFAULT '',
+  checked_at TEXT NOT NULL,
+  UNIQUE(rule_id, rule_version, resource_uid)
+);
+CREATE INDEX IF NOT EXISTS idx_p22_cspm_results_resource ON p22_cspm_results(resource_uid, status);
+
+CREATE TABLE IF NOT EXISTS p22_cspm_exceptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  exception_uid TEXT NOT NULL UNIQUE,
+  rule_id TEXT NOT NULL,
+  resource_uid TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  expires_at TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  UNIQUE(rule_id, resource_uid)
+);
+
+CREATE TABLE IF NOT EXISTS p22_cspm_rule_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  history_uid TEXT NOT NULL UNIQUE,
+  rule_id TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  action TEXT NOT NULL DEFAULT '',
+  old TEXT NOT NULL DEFAULT '{}',
+  new TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_cspm_rule_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  test_uid TEXT NOT NULL UNIQUE,
+  rule_id TEXT NOT NULL,
+  sample TEXT NOT NULL DEFAULT '{}',
+  expected TEXT NOT NULL DEFAULT 'fail',
+  actual TEXT NOT NULL DEFAULT 'unknown',
+  passed INTEGER NOT NULL DEFAULT 0,
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_remediations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  remediation_uid TEXT NOT NULL UNIQUE,
+  finding_uid TEXT NOT NULL,
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  due_at TEXT,
+  status TEXT NOT NULL DEFAULT 'open',
+  evidence TEXT NOT NULL DEFAULT '',
+  retest_result TEXT NOT NULL DEFAULT 'unbekannt',
+  retested_at TEXT,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(finding_uid)
+);
+
+CREATE TABLE IF NOT EXISTS p22_investigations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  investigation_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  incident_uid TEXT NOT NULL DEFAULT '',
+  incident_id INTEGER,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  finding_uid TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  owner TEXT NOT NULL DEFAULT 'unbekannt',
+  summary TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_investigation_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_uid TEXT NOT NULL UNIQUE,
+  investigation_uid TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'note',
+  detail TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_connector_syncs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sync_uid TEXT NOT NULL UNIQUE,
+  connector_uid TEXT NOT NULL DEFAULT '',
+  started_at TEXT NOT NULL,
+  finished_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  mode TEXT NOT NULL DEFAULT 'local_import',
+  items INTEGER NOT NULL DEFAULT 0,
+  error_count INTEGER NOT NULL DEFAULT 0,
+  quota_remaining TEXT NOT NULL DEFAULT 'unbekannt',
+  rate_limit_status TEXT NOT NULL DEFAULT 'nicht angefragt',
+  retry_count INTEGER NOT NULL DEFAULT 0,
+  detail TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'lokales Inventar'
+);
+
+CREATE TABLE IF NOT EXISTS p22_connector_health (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  health_uid TEXT NOT NULL UNIQUE,
+  connector_uid TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  auth_status TEXT NOT NULL DEFAULT 'unbekannt',
+  last_success TEXT,
+  failed_calls INTEGER NOT NULL DEFAULT 0,
+  permission_errors INTEGER NOT NULL DEFAULT 0,
+  quota_remaining TEXT NOT NULL DEFAULT 'unbekannt',
+  rate_limit_status TEXT NOT NULL DEFAULT 'nicht angefragt',
+  detail TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS p22_connector_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  test_uid TEXT NOT NULL UNIQUE,
+  connector_uid TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  result TEXT NOT NULL DEFAULT 'not_performed',
+  detail TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT 'system'
+);
+
+CREATE TABLE IF NOT EXISTS p22_ti_enrichments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  enrichment_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  indicator TEXT NOT NULL DEFAULT '',
+  indicator_type TEXT NOT NULL DEFAULT 'unbekannt',
+  source TEXT NOT NULL DEFAULT 'unbekannt',
+  source_type TEXT NOT NULL DEFAULT 'local_stix',
+  confidence INTEGER NOT NULL DEFAULT 0,
+  observed_at TEXT NOT NULL DEFAULT '',
+  mitre TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  UNIQUE(resource_uid, indicator, source)
+);
+
+CREATE TABLE IF NOT EXISTS p22_ai_analyses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  analysis_uid TEXT NOT NULL UNIQUE,
+  resource_uid TEXT NOT NULL DEFAULT '',
+  question TEXT NOT NULL DEFAULT '',
+  answer TEXT NOT NULL DEFAULT '',
+  citations TEXT NOT NULL DEFAULT '[]',
+  mode TEXT NOT NULL DEFAULT 'local_deterministic',
+  provider_status TEXT NOT NULL DEFAULT 'not_configured',
+  injection_flags TEXT NOT NULL DEFAULT '[]',
+  actor TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS p22_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_uid TEXT NOT NULL UNIQUE,
+  report_type TEXT NOT NULL,
+  format TEXT NOT NULL,
+  period_from TEXT NOT NULL DEFAULT '',
+  period_to TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT '',
+  sources TEXT NOT NULL DEFAULT '[]',
+  rows INTEGER NOT NULL DEFAULT 0,
+  bytes INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p22_reports_type ON p22_reports(report_type, id DESC);
+"""
+
 
 def init_db():
     with session(write=True) as con:
@@ -3386,6 +3837,7 @@ def init_db():
         con.executescript(SCHEMA20)
         con.executescript(SCHEMA21)
         con.executescript(SCHEMA22)
+        con.executescript(SCHEMA23)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -3552,12 +4004,33 @@ def _seed_cloud(con):
         ("cloud.review.max_items", str(config.CLOUD_MAX_REVIEW_ITEMS)),
         ("cloud.risk.high", str(config.CLOUD_RISK_HIGH)),
         ("cloud.approvals.required", str(config.CLOUD_REQUIRED_APPROVALS)),
+        ("cloud.containers.max", str(config.CLOUD_MAX_CONTAINERS)),
+        ("cloud.kubernetes.max", str(config.CLOUD_MAX_K8S_RESOURCES)),
+        ("cloud.activity.max", str(config.CLOUD_MAX_ACTIVITY)),
+        ("cloud.report.max_rows", str(config.CLOUD_MAX_REPORT_ROWS)),
+        ("cloud.ti.max_indicators", str(config.CLOUD_MAX_TI_INDICATORS)),
         ("cloud.api.fetch_enabled", "0"),
         ("cloud.active.scan_enabled", "0"),
         ("cloud.response.production_enabled", "0"),
     )
     con.executemany("INSERT OR IGNORE INTO p22_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
                     [(k, v, ts, "system") for k, v in settings])
+    from . import cloud_intel
+    for provider, display, capabilities in cloud_intel.CLOUD_PROVIDER_CATALOG:
+        con.execute(
+            "INSERT OR IGNORE INTO p22_providers(provider_uid,provider,display_name,status,config_status,"
+            "capabilities,verified,enabled,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            ("PHASE22-PRV-" + provider.upper(), provider, display, "prepared_unverified",
+             "prepared_unverified", json.dumps(capabilities), 0, 0, ts, ts))
+    for rule in cloud_intel.CSPM_RULES:
+        con.execute(
+            "INSERT OR IGNORE INTO p22_cspm_rules(rule_uid,rule_id,version,title,description,severity,"
+            "framework,control_id,enabled,conditions,remediation,mitre,created_at,updated_at,updated_by) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("PHASE22-RULE-" + rule["rule_id"], rule["rule_id"], 1, rule["title"],
+             rule["description"], rule["severity"], rule["framework"], rule["control_id"], 1,
+             json.dumps(rule["conditions"], ensure_ascii=False, sort_keys=True),
+             rule["remediation"], rule["mitre"], ts, ts, "system"))
     con.execute(
         "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,"
         "created_by,created_at,category,threshold,window_seconds,group_by,version,status) "

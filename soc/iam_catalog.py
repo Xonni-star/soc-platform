@@ -176,6 +176,13 @@ PERMISSIONS: dict[str, str] = {
     "cloud.response.approve": "kritische Cloud-Response-Aktionen freigeben",
     "cloud.export": "Cloud-Sicherheitsberichte erstellen",
     "cloud.settings.manage": "Cloud-Grenzwerte ändern",
+    "cloud.cspm.manage": "CSPM-Regeln, Ausnahmen und Retests verwalten",
+    "cloud.remediation.manage": "Cloud-Remediationen mit Nachweis und Retest verwalten",
+    "cloud.investigation.manage": "Cloud-Investigations führen",
+    "cloud.connector.manage": "Connector-Test und dokumentierten Retry auslösen",
+    "cloud.ti.import": "lokale STIX-Bundles als untrusted Daten importieren",
+    "cloud.ai.analyze": "lokale Cloud-KI-Empfehlung anfordern",
+    "cloud.report.generate": "benannte Cloud-Berichte als JSON/CSV/PDF erstellen",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -258,10 +265,13 @@ _WEB_ANALYST = _WEB_VIEW | {"web.spec.import", "web.analyze", "web.export"}
 _WEB_RESPONDER = _WEB_ANALYST | {"web.response.manage"}
 _WEB_ADMIN = _WEB_RESPONDER | {"web.response.approve", "web.settings.manage"}
 _CLOUD_VIEW = {"cloud.view"}
-_CLOUD_ANALYST = _CLOUD_VIEW | {"cloud.inventory.import", "cloud.analyze", "cloud.export"}
+_CLOUD_ANALYST = _CLOUD_VIEW | {"cloud.inventory.import", "cloud.analyze", "cloud.export",
+                                "cloud.cspm.manage", "cloud.remediation.manage",
+                                "cloud.investigation.manage", "cloud.ti.import",
+                                "cloud.ai.analyze", "cloud.report.generate"}
 _CLOUD_RESPONDER = _CLOUD_ANALYST | {"cloud.response.manage"}
-_CLOUD_ADMIN = _CLOUD_RESPONDER | {"cloud.connector.prepare", "cloud.response.approve",
-                                   "cloud.settings.manage"}
+_CLOUD_ADMIN = _CLOUD_RESPONDER | {"cloud.connector.prepare", "cloud.connector.manage",
+                                   "cloud.response.approve", "cloud.settings.manage"}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
@@ -357,8 +367,10 @@ CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "identity.review.manage", "identity.settings.manage",
     "email.message.ingest", "email.response.manage", "email.settings.manage",
     "web.spec.import", "web.response.manage", "web.response.approve", "web.settings.manage",
-    "cloud.connector.prepare", "cloud.inventory.import", "cloud.response.manage",
-    "cloud.response.approve", "cloud.settings.manage",
+    "cloud.connector.prepare", "cloud.connector.manage", "cloud.inventory.import",
+    "cloud.response.manage", "cloud.response.approve", "cloud.settings.manage",
+    "cloud.cspm.manage", "cloud.remediation.manage", "cloud.investigation.manage",
+    "cloud.ti.import", "cloud.ai.analyze", "cloud.report.generate",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

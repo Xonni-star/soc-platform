@@ -7,6 +7,8 @@ Kritische Response-Aktionen sind Dry-Runs mit zwei unabhängigen Freigaben.
 """
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -61,6 +63,79 @@ class ResponseModel(StrictModel):
 
 class FormatModel(StrictModel):
     format: str = Field(default="json", max_length=10)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class RuleUpdateModel(StrictModel):
+    updates: dict[str, Any]
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class RuleTestModel(StrictModel):
+    sample: dict[str, Any]
+    expected: str = Field(min_length=1, max_length=20)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class ExceptionModel(StrictModel):
+    rule_id: str = Field(min_length=1, max_length=80)
+    resource_uid: str = Field(min_length=1, max_length=120)
+    owner: str = Field(default="unbekannt", max_length=120)
+    expires_at: str = Field(default="", max_length=40)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class StatusReasonModel(StrictModel):
+    status: str = Field(min_length=1, max_length=40)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class RemediationCreateModel(StrictModel):
+    finding_uid: str = Field(min_length=1, max_length=120)
+    owner: str = Field(default="unbekannt", max_length=120)
+    due_at: str = Field(default="", max_length=40)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class RemediationUpdateModel(StrictModel):
+    status: str = Field(min_length=1, max_length=40)
+    evidence: str = Field(default="", max_length=500)
+    retest_result: str = Field(default="unbekannt", max_length=80)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class InvestigationCreateModel(StrictModel):
+    title: str = Field(min_length=1, max_length=200)
+    incident_uid: str = Field(default="", max_length=120)
+    resource_uid: str = Field(default="", max_length=120)
+    finding_uid: str = Field(default="", max_length=120)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class InvestigationUpdateModel(StrictModel):
+    status: str = Field(min_length=1, max_length=40)
+    summary: str = Field(default="", max_length=1000)
+    note: str = Field(default="", max_length=500)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class StixModel(StrictModel):
+    bundle: dict[str, Any]
+    source: str = Field(default="lokales STIX-Bundle", max_length=200)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class AiModel(StrictModel):
+    resource_uid: str = Field(min_length=1, max_length=120)
+    question: str = Field(min_length=1, max_length=1000)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class ReportGenerateModel(StrictModel):
+    report_type: str = Field(min_length=1, max_length=80)
+    format: str = Field(default="json", max_length=10)
+    period_from: str = Field(default="", max_length=40)
+    period_to: str = Field(default="", max_length=40)
     reason: str = Field(min_length=1, max_length=500)
 
 
@@ -303,3 +378,285 @@ def update_settings(data: SettingsModel, request: Request,
     with db.session(write=True) as con:
         return _run(cloud_intel.update_settings, data.updates, user=current,
                     request=request, con=con, reason=data.reason)
+
+
+@router.get("/providers")
+def providers(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.providers(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/accounts")
+def accounts(provider: str = "", limit: int = 200, offset: int = 0,
+             current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.accounts(con, provider[:40], integer(limit, "limit", 1, 500),
+                                    integer(offset, "offset", 0, 100000))
+
+
+@router.get("/accounts/{account_uid}")
+def account_detail(account_uid: str, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return _lookup(cloud_intel.account_detail, account_uid, con=con)
+
+
+@router.get("/account-structure")
+def account_structure(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.account_structure(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/topology")
+def topology(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.topology(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/activity")
+def activity(provider: str = "", account_ref: str = "", region: str = "", resource_type: str = "",
+             principal: str = "", action: str = "", severity: str = "", hours: int = 0,
+             limit: int = 200, offset: int = 0, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.activity(con, provider[:40], account_ref[:200], region[:120],
+                                    resource_type[:120], principal[:200], action[:200],
+                                    severity[:40], integer(hours, "hours", 0, 8760),
+                                    integer(limit, "limit", 1, 500),
+                                    integer(offset, "offset", 0, 100000))
+
+
+@router.get("/cspm/rules")
+def cspm_rules(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.cspm_rules(con, integer(limit, "limit", 1, 500))
+
+
+@router.patch("/cspm/rules/{rule_id}")
+def update_cspm_rule(rule_id: str, data: RuleUpdateModel, request: Request,
+                     current: dict = Depends(security.require("cloud.cspm.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.update_cspm_rule, rule_id, data.updates, data.reason,
+                    user=current, request=request, con=con)
+
+
+@router.post("/cspm/rules/{rule_id}/test")
+def test_cspm_rule(rule_id: str, data: RuleTestModel, request: Request,
+                   current: dict = Depends(security.require("cloud.cspm.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.test_cspm_rule, rule_id, data.sample, data.expected, data.reason,
+                    user=current, request=request, con=con)
+
+
+@router.get("/cspm/results")
+def cspm_results(status: str = "", rule_id: str = "", limit: int = 200,
+                 current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.cspm_results(con, status[:40], rule_id[:80],
+                                        integer(limit, "limit", 1, 500))
+
+
+@router.get("/cspm/history")
+def cspm_history(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.cspm_rule_history(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/cspm/exceptions")
+def cspm_exceptions(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.cspm_exceptions(con, integer(limit, "limit", 1, 500))
+
+
+@router.post("/cspm/exceptions")
+def create_cspm_exception(data: ExceptionModel, request: Request,
+                          current: dict = Depends(security.require("cloud.cspm.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.create_cspm_exception, data.rule_id, data.resource_uid,
+                    data.reason, data.expires_at, data.owner,
+                    user=current, request=request, con=con)
+
+
+@router.patch("/cspm/exceptions/{exception_uid}")
+def resolve_cspm_exception(exception_uid: str, data: StatusReasonModel, request: Request,
+                           current: dict = Depends(security.require("cloud.cspm.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.resolve_cspm_exception, exception_uid, data.status, data.reason,
+                    user=current, request=request, con=con)
+
+
+@router.get("/remediations")
+def remediations(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.remediations(con, integer(limit, "limit", 1, 500))
+
+
+@router.post("/remediations")
+def create_remediation(data: RemediationCreateModel, request: Request,
+                       current: dict = Depends(security.require("cloud.remediation.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.create_remediation, data.finding_uid, data.owner, data.due_at,
+                    data.reason, user=current, request=request, con=con)
+
+
+@router.patch("/remediations/{remediation_uid}")
+def update_remediation(remediation_uid: str, data: RemediationUpdateModel, request: Request,
+                       current: dict = Depends(security.require("cloud.remediation.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.update_remediation, remediation_uid, data.status, data.evidence,
+                    data.retest_result, data.reason, user=current, request=request, con=con)
+
+
+@router.get("/containers")
+def containers(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.containers(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/images")
+def images(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.images(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/container-events")
+def container_events(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.container_events(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/kubernetes/clusters")
+def kubernetes_clusters(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.kubernetes_clusters(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/kubernetes/resources")
+def kubernetes_resources(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.kubernetes_resources(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/kubernetes/events")
+def kubernetes_events(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.kubernetes_events(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/workloads")
+def workloads(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.workloads(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/investigations")
+def investigations(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.investigations(con, integer(limit, "limit", 1, 500))
+
+
+@router.post("/investigations")
+def create_investigation(data: InvestigationCreateModel, request: Request,
+                         current: dict = Depends(security.require("cloud.investigation.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.create_investigation, data.title, data.incident_uid,
+                    data.resource_uid, data.finding_uid, data.reason,
+                    user=current, request=request, con=con)
+
+
+@router.patch("/investigations/{investigation_uid}")
+def update_investigation(investigation_uid: str, data: InvestigationUpdateModel, request: Request,
+                         current: dict = Depends(security.require("cloud.investigation.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.update_investigation, investigation_uid, data.status,
+                    data.summary, data.note, data.reason, user=current, request=request, con=con)
+
+
+@router.get("/connector-health")
+def connector_health(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.connector_health(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/connector-syncs")
+def connector_syncs(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.connector_syncs(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/connector-tests")
+def connector_tests(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.connector_tests(con, integer(limit, "limit", 1, 500))
+
+
+@router.post("/connectors/{connector_uid}/test")
+def test_connector(connector_uid: str, data: ReasonModel, request: Request,
+                   current: dict = Depends(security.require("cloud.connector.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.test_connector, connector_uid, data.reason,
+                    user=current, request=request, con=con)
+
+
+@router.post("/connectors/{connector_uid}/retry")
+def retry_connector(connector_uid: str, data: ReasonModel, request: Request,
+                    current: dict = Depends(security.require("cloud.connector.manage"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.retry_connector, connector_uid, data.reason,
+                    user=current, request=request, con=con)
+
+
+@router.get("/ti-enrichments")
+def ti_enrichments(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.ti_enrichments(con, integer(limit, "limit", 1, 500))
+
+
+@router.post("/ti-enrichments/stix")
+def import_stix(data: StixModel, request: Request,
+                current: dict = Depends(security.require("cloud.ti.import"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.import_stix_bundle, data.bundle, data.source, data.reason,
+                    user=current, request=request, con=con)
+
+
+@router.get("/ai-analyses")
+def ai_analyses(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.ai_analyses(con, integer(limit, "limit", 1, 500))
+
+
+@router.post("/ai-analyses")
+def ai_analysis(data: AiModel, request: Request,
+                current: dict = Depends(security.require("cloud.ai.analyze"))):
+    with db.session(write=True) as con:
+        return _run(cloud_intel.ai_cloud_analysis, data.resource_uid, data.question, data.reason,
+                    user=current, request=request, con=con)
+
+
+@router.get("/incidents")
+def cloud_incidents(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.cloud_incidents(con, integer(limit, "limit", 1, 500))
+
+
+@router.get("/reports/catalog")
+def report_catalog(current: dict = Depends(view_permission)):
+    return cloud_intel.report_catalog()
+
+
+@router.get("/reports")
+def reports(limit: int = 200, current: dict = Depends(view_permission)):
+    with db.session() as con:
+        return cloud_intel.reports(con, integer(limit, "limit", 1, 500))
+
+
+@router.post("/reports/generate")
+def generate_report(data: ReportGenerateModel, request: Request,
+                    current: dict = Depends(security.require("cloud.report.generate"))):
+    with db.session(write=True) as con:
+        content, media, report_uid = _run(
+            cloud_intel.generate_report, data.report_type, data.format, data.period_from,
+            data.period_to, user=current, request=request, con=con, reason=data.reason)
+    extension = str(data.format or "json").lower()
+    return Response(content=content, media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="{report_uid}.{extension}"',
+                             "X-Report-Uid": report_uid})

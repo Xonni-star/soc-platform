@@ -13,13 +13,15 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import uuid
 
 from . import config, db, detection
 
 ALLOWED_SETTINGS = {
     "cloud.spec.max_bytes", "cloud.resources.max", "cloud.identities.max",
     "cloud.permissions.max", "cloud.secrets.max", "cloud.review.max_items",
-    "cloud.risk.high",
+    "cloud.risk.high", "cloud.containers.max", "cloud.kubernetes.max",
+    "cloud.activity.max", "cloud.report.max_rows", "cloud.ti.max_indicators",
 }
 LOCKED_SETTINGS = {
     "cloud.api.fetch_enabled", "cloud.active.scan_enabled",
@@ -40,6 +42,178 @@ RESPONSE_KINDS = {
     "permission_review_request", "incident_followup",
 }
 FINDING_STATUSES = {"open", "acknowledged", "in_progress", "closed", "false_positive"}
+INVESTIGATION_STATUSES = {"open", "in_progress", "closed", "informational"}
+REMEDIATION_STATUSES = {"open", "assigned", "in_progress", "awaiting_verification",
+                        "verified", "closed", "reopened"}
+
+CLOUD_PROVIDER_CATALOG = (
+    ("aws", "Amazon Web Services", ["cloudtrail", "config", "guardduty", "security_hub",
+                                     "inspector", "vpc_flow_logs", "iam", "s3", "eks",
+                                     "organizations", "security_groups"]),
+    ("azure", "Microsoft Azure", ["entra_id", "activity_logs", "monitor", "defender", "policy",
+                                   "resource_graph", "nsg_flow_logs", "storage", "aks",
+                                   "subscriptions"]),
+    ("gcp", "Google Cloud Platform", ["audit_logs", "security_command_center", "asset_inventory",
+                                       "logging", "monitoring", "iam", "vpc_flow_logs",
+                                       "storage", "gke", "organization_policies"]),
+)
+
+# Deklarative CSPM-Regeln. ``conditions`` wird ausschließlich gegen lokale,
+# nicht vertrauenswürdige Inventardaten ausgewertet; es gibt keine Cloud-API.
+CSPM_RULES = (
+    {"rule_id": "P22-CSPM-001", "title": "Öffentlich lesbarer Object Storage",
+     "description": "Storage-Ressource mit öffentlichem Zugriff im lokalen Inventar",
+     "severity": "high", "framework": "CIS", "control_id": "CIS-2.1.5",
+     "conditions": {"source": "storages", "field": "public_access", "op": "eq", "value": 1},
+     "remediation": "Öffentlichen Zugriff entfernen und Zugriffsrichtlinie prüfen (manuell).",
+     "mitre": "T1530"},
+    {"rule_id": "P22-CSPM-002", "title": "Fehlende Storage-Verschlüsselung",
+     "description": "Storage ohne nachgewiesene Verschlüsselung",
+     "severity": "high", "framework": "CIS", "control_id": "CIS-2.1.1",
+     "conditions": {"source": "storages", "field": "encryption", "op": "in",
+                    "value": ["none", "disabled", "false", "off", "unencrypted"]},
+     "remediation": "Verschlüsselung aktivieren und Nachweis dokumentieren (manuell).",
+     "mitre": "T1530"},
+    {"rule_id": "P22-CSPM-003", "title": "Öffentlich erreichbare Ressource",
+     "description": "Ressource ist im Inventar als öffentlich erreichbar markiert",
+     "severity": "high", "framework": "CIS", "control_id": "CIS-4.1",
+     "conditions": {"source": "resource", "field": "public", "op": "eq", "value": 1},
+     "remediation": "Exposition reduzieren und Netzwerkfreigabe prüfen (manuell).",
+     "mitre": "T1580"},
+    {"rule_id": "P22-CSPM-004", "title": "Netzwerk für alle Quellen offen",
+     "description": "Ingress-Regel mit 0.0.0.0/0 oder ::/0",
+     "severity": "critical", "framework": "CIS", "control_id": "CIS-3.1",
+     "conditions": {"source": "networks", "field": "cidr", "op": "in",
+                    "value": ["0.0.0.0/0", "::/0"]},
+     "remediation": "CIDR auf bekannte Quellen einschränken (manuell, freigabepflichtig).",
+     "mitre": "T1562.007"},
+    {"rule_id": "P22-CSPM-005", "title": "Verwaltungsport öffentlich exponiert",
+     "description": "Offene Ports 22 oder 3389 in einer Netzwerkregel",
+     "severity": "high", "framework": "CIS", "control_id": "CIS-3.2",
+     "conditions": {"source": "networks", "field": "ports", "op": "contains_any",
+                    "value": ["22", "3389"]},
+     "remediation": "Verwaltungszugang auf Bastion/Private Link beschränken (manuell).",
+     "mitre": "T1021"},
+    {"rule_id": "P22-CSPM-006", "title": "Wildcard-Berechtigung",
+     "description": "Principal mit * oder *:*-Berechtigung",
+     "severity": "critical", "framework": "NIST 800-53", "control_id": "AC-6",
+     "conditions": {"source": "permissions", "field": "permission", "op": "in",
+                    "value": ["*", "*:*", "administratoraccess"]},
+     "remediation": "Berechtigung nach Least Privilege reduzieren (manuell, freigabepflichtig).",
+     "mitre": "T1098"},
+    {"rule_id": "P22-CSPM-007", "title": "Privilegierter Cloud-Principal",
+     "description": "Principal mit Administrator-/Owner-Zugriff",
+     "severity": "high", "framework": "NIST 800-53", "control_id": "AC-6",
+     "conditions": {"source": "identities", "field": "access_level", "op": "in",
+                    "value": ["owner", "admin", "administrator", "root", "*"]},
+     "remediation": "Privilegien bestätigen, MFA und getrennte Admin-Konten prüfen.",
+     "mitre": "T1098"},
+    {"rule_id": "P22-CSPM-008", "title": "Geheimnisartiger Konfigurationsschlüssel",
+     "description": "Konfiguration enthält einen geheimnisartigen Schlüssel",
+     "severity": "high", "framework": "ISO 27001", "control_id": "A.8.24",
+     "conditions": {"source": "configs", "field": "key", "op": "regex",
+                    "value": "(?i)(password|secret|token|api[_-]?key|authorization|credential)"},
+     "remediation": "Wert bleibt redigiert; Secret in vorgesehener Secrets-Verwaltung ablegen.",
+     "mitre": "T1552"},
+    {"rule_id": "P22-CSPM-009", "title": "Logging deaktiviert",
+     "description": "Konfiguration zeigt deaktiviertes Logging",
+     "severity": "high", "framework": "NIST CSF", "control_id": "DE.AE-3",
+     "conditions": {"all": [
+         {"source": "configs", "field": "key", "op": "regex", "value": "(?i)(logging|audit)"},
+         {"source": "configs", "field": "value_redacted", "op": "in",
+          "value": ["false", "disabled", "off", "none"]}]},
+     "remediation": "Cloud-Logging wieder aktivieren und Nachweis erfassen (manuell).",
+     "mitre": "T1562.008"},
+    {"rule_id": "P22-CSPM-010", "title": "Fehlende Backup-Konfiguration",
+     "description": "Keine Backup-Konfiguration im Inventar dokumentiert",
+     "severity": "medium", "framework": "ISO 27001", "control_id": "A.8.13",
+     "conditions": {"all": [
+         {"source": "configs", "field": "key", "op": "regex", "value": "(?i)backup"},
+         {"source": "configs", "field": "value_redacted", "op": "in",
+          "value": ["false", "disabled", "off", "none"]}]},
+     "remediation": "Backup-Richtlinie dokumentieren und Wiederherstellung testen.",
+     "mitre": "T1485"},
+    {"rule_id": "P22-CSPM-011", "title": "Veraltete TLS-Konfiguration",
+     "description": "TLS 1.0/1.1 oder SSLv3 im Inventar",
+     "severity": "high", "framework": "PCI DSS", "control_id": "4.2.1",
+     "conditions": {"source": "configs", "field": "value_redacted", "op": "in",
+                    "value": ["sslv3", "tls1.0", "tls1.1", "tlsv1", "tlsv1.1"]},
+     "remediation": "Auf TLS 1.2+ umstellen (manuell).", "mitre": "T1040"},
+    {"rule_id": "P22-CSPM-012", "title": "Verschlüsselung der Ressource nicht aktiv",
+     "description": "Ressource ohne aktive Verschlüsselung",
+     "severity": "high", "framework": "CIS", "control_id": "CIS-1.1",
+     "conditions": {"source": "resource", "field": "encryption", "op": "in",
+                    "value": ["none", "disabled", "false", "off", "unencrypted"]},
+     "remediation": "Verschlüsselung anhand der Provider-Dokumentation aktivieren (manuell).",
+     "mitre": "T1530"},
+    {"rule_id": "P22-CSPM-013", "title": "Privilegierter Container",
+     "description": "Container läuft mit privileged=true",
+     "severity": "critical", "framework": "CIS", "control_id": "CIS-5.3",
+     "conditions": {"source": "containers", "field": "privileged", "op": "eq", "value": 1},
+     "remediation": "Privilegierten Modus entfernen und Capabilities minimieren (manuell).",
+     "mitre": "T1611"},
+    {"rule_id": "P22-CSPM-014", "title": "Container läuft als root",
+     "description": "Container-Prozess läuft als root",
+     "severity": "high", "framework": "CIS", "control_id": "CIS-5.4",
+     "conditions": {"source": "containers", "field": "root_user", "op": "eq", "value": 1},
+     "remediation": "Nicht-root Image verwenden (manuell).", "mitre": "T1611"},
+    {"rule_id": "P22-CSPM-015", "title": "Image ohne verlässliche Signatur",
+     "description": "Image-Signatur unbekannt oder unverifiziert",
+     "severity": "medium", "framework": "NIST CSF", "control_id": "SR.3-1",
+     "conditions": {"source": "images", "field": "signature", "op": "in",
+                    "value": ["unbekannt", "unsigned", "unverified", "none"]},
+     "remediation": "Image-Signatur und Herkunft prüfen; nur vertrauenswürdige Registries nutzen.",
+     "mitre": "T1612"},
+    {"rule_id": "P22-CSPM-016", "title": "Container-Image mit bekannten CVEs",
+     "description": "Im lokalen Inventar dokumentierte CVEs am Image",
+     "severity": "high", "framework": "NIST 800-53", "control_id": "RA-5",
+     "conditions": {"source": "images", "field": "cves", "op": "nonempty"},
+     "remediation": "Basisimage aktualisieren und Retest dokumentieren.", "mitre": "T1611"},
+    {"rule_id": "P22-CSPM-017", "title": "Kubernetes hostPath-Mount",
+     "description": "Pod verwendet einen hostPath-Mount",
+     "severity": "high", "framework": "CIS", "control_id": "CIS-5.7",
+     "conditions": {"source": "k8s", "field": "host_path", "op": "eq", "value": 1},
+     "remediation": "hostPath entfernen und persistente Volumes nutzen (manuell).",
+     "mitre": "T1611"},
+    {"rule_id": "P22-CSPM-018", "title": "Fehlende Kubernetes Network Policy",
+     "description": "Namespace/Pod ohne Network Policy",
+     "severity": "medium", "framework": "CIS", "control_id": "CIS-5.3",
+     "conditions": {"source": "k8s", "field": "network_policy", "op": "eq", "value": 0},
+     "remediation": "Default-Deny Network Policy ergänzen (manuell).", "mitre": "T1570"},
+    {"rule_id": "P22-CSPM-019", "title": "Öffentlich erreichbarer Kubernetes API-Server",
+     "description": "Cluster-API im Inventar als öffentlich markiert",
+     "severity": "critical", "framework": "CIS", "control_id": "CIS-5.1",
+     "conditions": {"source": "clusters", "field": "api_exposure", "op": "in",
+                    "value": ["public", "internet", "0.0.0.0/0"]},
+     "remediation": "API-Serverzugriff einschränken (manuell, freigabepflichtig).",
+     "mitre": "T1613"},
+    {"rule_id": "P22-CSPM-020", "title": "Anomale Workload-Aktivität",
+     "description": "Workload mit Prozess- oder Netzwerkanomalie",
+     "severity": "high", "framework": "NIST CSF", "control_id": "DE.AE-2",
+     "conditions": {"any": [
+         {"source": "workloads", "field": "process_anomaly", "op": "eq", "value": 1},
+         {"source": "workloads", "field": "network_anomaly", "op": "eq", "value": 1}]},
+     "remediation": "Workload isolieren lassen und Prozess/Netzwerkbelege prüfen.",
+     "mitre": "T1610"},
+    {"rule_id": "P22-CSPM-021", "title": "Ressource ohne Klassifizierung",
+     "description": "Keine Tags oder Klassifizierung im Inventar",
+     "severity": "low", "framework": "ISO 27001", "control_id": "A.8.9",
+     "conditions": {"source": "resource", "field": "tags", "op": "empty"},
+     "remediation": "Owner und Klassifizierung dokumentieren.", "mitre": "T1580"},
+    {"rule_id": "P22-CSPM-022", "title": "Ressource ohne Verantwortlichen",
+     "description": "Kein Owner in den Attributen dokumentiert",
+     "severity": "low", "framework": "ISO 27001", "control_id": "A.5.3",
+     "conditions": {"source": "resource", "field": "owner", "op": "missing"},
+     "remediation": "Verantwortliches Team hinterlegen.", "mitre": "T1580"},
+)
+
+REPORT_TYPES = (
+    "cloud_security_overview", "cloud_asset_inventory", "cloud_security_posture_assessment",
+    "cspm_findings", "cloud_threat_detection", "iam_risk_assessment", "cloud_network_security",
+    "storage_security", "container_security", "kubernetes_security", "cloud_vulnerability_report",
+    "cloud_compliance_assessment", "cloud_risk_report", "cloud_incident_report",
+    "executive_cloud_security_report",
+)
 
 
 def _clean(value, limit: int = 300) -> str:
@@ -196,6 +370,10 @@ def parse_inventory(document, source: str, source_ref: str, cfg: dict | None = N
     max_identities = int(cfg.get("cloud.identities.max", config.CLOUD_MAX_IDENTITIES))
     max_permissions = int(cfg.get("cloud.permissions.max", config.CLOUD_MAX_PERMISSIONS))
     max_secrets = int(cfg.get("cloud.secrets.max", config.CLOUD_MAX_SECRETS))
+    max_containers = int(cfg.get("cloud.containers.max", config.CLOUD_MAX_CONTAINERS))
+    max_k8s = int(cfg.get("cloud.kubernetes.max", config.CLOUD_MAX_K8S_RESOURCES))
+    max_activity = int(cfg.get("cloud.activity.max", config.CLOUD_MAX_ACTIVITY))
+    max_ti = int(cfg.get("cloud.ti.max_indicators", config.CLOUD_MAX_TI_INDICATORS))
     if len(raw_resources) > max_resources:
         raise ValueError("Zu viele Ressourcen im Cloud-Inventar")
     doc_hash = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
@@ -203,6 +381,9 @@ def parse_inventory(document, source: str, source_ref: str, cfg: dict | None = N
     resources, flags_all, identities_all, permissions_all = [], [], [], []
     networks_all, storages_all, encryption_all = [], [], []
     secrets_all, configs_all, services_all, compliance_all = [], [], [], []
+    accounts_all, organizations_all, subscriptions_all, projects_all, regions_all = [], [], [], [], []
+    relationships_all, containers_all, images_all, container_events_all = [], [], [], []
+    clusters_all, k8s_resources_all, k8s_events_all, workloads_all, activity_all, ti_all = [], [], [], [], [], []
 
     for raw in raw_resources:
         if not isinstance(raw, dict):
@@ -210,6 +391,9 @@ def parse_inventory(document, source: str, source_ref: str, cfg: dict | None = N
         provider = _clean(raw.get("provider", parsed.get("provider", "unbekannt")), 40).lower()
         resource_id = _clean(raw.get("id", raw.get("resource_id", raw.get("name", ""))), 200)
         name = _clean(raw.get("name", resource_id), 200)
+        account_ref = _clean(raw.get("account_ref", parsed.get("account_ref", "")), 200)
+        region = _clean(raw.get("region", "unbekannt"), 120) or "unbekannt"
+        resource_type = _clean(raw.get("type", raw.get("resource_type", "unbekannt")), 120) or "unbekannt"
         if not resource_id or not name:
             continue
         resource_uid = "PHASE22-RES-" + hashlib.sha256(
@@ -245,13 +429,210 @@ def parse_inventory(document, source: str, source_ref: str, cfg: dict | None = N
         resources.append({
             "resource_uid": resource_uid, "inventory_uid": inventory_uid,
             "connector_uid": _clean(raw.get("connector_uid", ""), 120),
-            "provider": provider, "account_ref": _clean(raw.get("account_ref", parsed.get("account_ref", "")), 200),
-            "resource_type": _clean(raw.get("type", raw.get("resource_type", "unbekannt")), 120) or "unbekannt",
-            "name": name, "region": _clean(raw.get("region", "unbekannt"), 120) or "unbekannt",
+            "provider": provider, "account_ref": account_ref,
+            "resource_type": resource_type,
+            "name": name, "region": region,
             "resource_id": resource_id, "attributes": attributes, "tags": tags,
             "public": int(public), "encryption": encryption_status, "flags": flags,
         })
         flags_all.extend({"resource_uid": resource_uid, **f} for f in flags)
+
+        for item in (raw.get("relationships") or [])[:100]:
+            if not isinstance(item, dict) or not _clean(item.get("target_ref", ""), 200):
+                continue
+            relationships_all.append({
+                "resource_uid": resource_uid,
+                "target_type": _clean(item.get("target_type", "unbekannt"), 80) or "unbekannt",
+                "target_ref": _clean(item.get("target_ref", ""), 200),
+                "relation": _clean(item.get("relation", "associated_with"), 80) or "associated_with",
+            })
+
+        for item in (raw.get("containers") or [])[:max_containers]:
+            if not isinstance(item, dict):
+                continue
+            name = _clean(item.get("name", item.get("container_id", "")), 200)
+            if not name:
+                continue
+            container_uid = "PHASE22-CTR-" + hashlib.sha256(
+                (resource_uid + name + _clean(item.get("container_id", ""), 120)).encode()).hexdigest()[:16].upper()
+            privileged = int(bool(item.get("privileged", False)))
+            root_user = int(bool(item.get("root", False)) or str(item.get("user", "")).lower() == "root")
+            containers_all.append({
+                "container_uid": container_uid, "resource_uid": resource_uid,
+                "cluster_uid": _clean(item.get("cluster_uid", ""), 120),
+                "name": name, "container_id": _clean(item.get("container_id", ""), 120),
+                "image_ref": _clean(item.get("image", item.get("image_ref", "")), 200) or "unbekannt",
+                "host": _clean(item.get("host", "unbekannt"), 200) or "unbekannt",
+                "runtime": _clean(item.get("runtime", "unbekannt"), 80) or "unbekannt",
+                "application": _clean(item.get("application", "unbekannt"), 200) or "unbekannt",
+                "environment": _clean(item.get("environment", "unbekannt"), 80) or "unbekannt",
+                "status": _clean(item.get("status", "unbekannt"), 80) or "unbekannt",
+                "criticality": _clean(item.get("criticality", "unbekannt"), 80) or "unbekannt",
+                "privileged": privileged, "root_user": root_user,
+            })
+            if privileged:
+                flags_all.append({"resource_uid": resource_uid, "category": "privileged_container",
+                                  "severity": "high", "title": "Privilegierter Container",
+                                  "evidence": name})
+            if root_user:
+                flags_all.append({"resource_uid": resource_uid, "category": "root_container",
+                                  "severity": "medium", "title": "Container läuft als root",
+                                  "evidence": name})
+            for event in (item.get("events") or [])[:50]:
+                if not isinstance(event, dict):
+                    continue
+                container_events_all.append({
+                    "resource_uid": resource_uid, "container_uid": container_uid,
+                    "kind": _clean(event.get("kind", "unbekannt"), 80) or "unbekannt",
+                    "detail": redact(event.get("detail", ""), 300),
+                    "severity": _clean(event.get("severity", "unbekannt"), 40) or "unbekannt",
+                })
+
+        for item in (raw.get("images") or [])[:max_containers]:
+            if not isinstance(item, dict):
+                continue
+            image_name = _clean(item.get("name", ""), 200)
+            if not image_name:
+                continue
+            cves = [_clean(c, 40) for c in (item.get("cves") or [])[:100] if isinstance(c, str)]
+            signature = _clean(item.get("signature", "unbekannt"), 80) or "unbekannt"
+            images_all.append({
+                "resource_uid": resource_uid,
+                "container_uid": _clean(item.get("container_uid", ""), 120),
+                "registry": _clean(item.get("registry", "unbekannt"), 200) or "unbekannt",
+                "name": image_name, "tag": _clean(item.get("tag", "unbekannt"), 120) or "unbekannt",
+                "digest": _clean(item.get("digest", ""), 200),
+                "base_image": _clean(item.get("base_image", "unbekannt"), 200) or "unbekannt",
+                "cves": cves, "signature": signature,
+                "origin": _clean(item.get("origin", "unbekannt"), 120) or "unbekannt",
+            })
+            if cves:
+                flags_all.append({"resource_uid": resource_uid, "category": "image_cves",
+                                  "severity": "high", "title": "Container-Image mit CVEs",
+                                  "evidence": ", ".join(cves[:5])})
+            if signature.lower() in ("unbekannt", "unsigned", "unverified", "none"):
+                flags_all.append({"resource_uid": resource_uid, "category": "unsigned_image",
+                                  "severity": "medium", "title": "Image ohne verlässliche Signatur",
+                                  "evidence": image_name})
+
+        cluster_uid = ""
+        for item in (raw.get("clusters") or [])[:max_k8s]:
+            if not isinstance(item, dict):
+                continue
+            cluster_name = _clean(item.get("name", ""), 200)
+            if not cluster_name:
+                continue
+            cluster_uid = "PHASE22-K8S-" + hashlib.sha256(
+                (resource_uid + cluster_name).encode()).hexdigest()[:16].upper()
+            api_exposure = _clean(item.get("api_exposure", "unbekannt"), 80) or "unbekannt"
+            clusters_all.append({
+                "cluster_uid": cluster_uid, "resource_uid": resource_uid,
+                "provider": provider, "account_ref": account_ref,
+                "name": cluster_name, "region": region,
+                "version": _clean(item.get("version", "unbekannt"), 80) or "unbekannt",
+                "status": _clean(item.get("status", "unbekannt"), 80) or "unbekannt",
+                "api_exposure": api_exposure,
+                "integration": _clean(item.get("integration", "unbekannt"), 120) or "unbekannt",
+            })
+            if api_exposure.lower() in ("public", "internet", "0.0.0.0/0"):
+                flags_all.append({"resource_uid": resource_uid, "category": "k8s_api_exposed",
+                                  "severity": "critical", "title": "Kubernetes API öffentlich erreichbar",
+                                  "evidence": cluster_name})
+            for event in (item.get("events") or [])[:50]:
+                if not isinstance(event, dict):
+                    continue
+                k8s_events_all.append({
+                    "cluster_uid": cluster_uid,
+                    "kind": _clean(event.get("kind", "unbekannt"), 80) or "unbekannt",
+                    "detail": redact(event.get("detail", ""), 300),
+                    "severity": _clean(event.get("severity", "unbekannt"), 40) or "unbekannt",
+                })
+
+        for item in (raw.get("kubernetes") or [])[:max_k8s]:
+            if not isinstance(item, dict):
+                continue
+            k8s_name = _clean(item.get("name", ""), 200)
+            if not k8s_name:
+                continue
+            host_path = int(bool(item.get("host_path", False)))
+            network_policy = int(bool(item.get("network_policy", False)))
+            rbac_risk = int(bool(item.get("rbac_risk", False)))
+            k8s_resources_all.append({
+                "cluster_uid": _clean(item.get("cluster_uid", cluster_uid), 120),
+                "kind": _clean(item.get("kind", "pod"), 80) or "pod",
+                "namespace": _clean(item.get("namespace", "unbekannt"), 120) or "unbekannt",
+                "name": k8s_name, "privileged": int(bool(item.get("privileged", False))),
+                "host_network": int(bool(item.get("host_network", False))),
+                "host_pid": int(bool(item.get("host_pid", False))),
+                "host_path": host_path, "network_policy": network_policy,
+                "rbac_risk": rbac_risk, "image_policy": int(bool(item.get("image_policy", False))),
+                "limits": int(bool(item.get("limits", False))),
+            })
+            if host_path:
+                flags_all.append({"resource_uid": resource_uid, "category": "k8s_host_path",
+                                  "severity": "high", "title": "Kubernetes hostPath-Mount",
+                                  "evidence": k8s_name})
+            if not network_policy:
+                flags_all.append({"resource_uid": resource_uid, "category": "k8s_no_network_policy",
+                                  "severity": "medium", "title": "Fehlende Network Policy",
+                                  "evidence": k8s_name})
+            if rbac_risk:
+                flags_all.append({"resource_uid": resource_uid, "category": "k8s_rbac_risk",
+                                  "severity": "high", "title": "Riskante Kubernetes-RBAC",
+                                  "evidence": k8s_name})
+
+        for item in (raw.get("workloads") or [])[:max_k8s]:
+            if not isinstance(item, dict):
+                continue
+            workload_name = _clean(item.get("name", ""), 200)
+            if not workload_name:
+                continue
+            process_anomaly = int(bool(item.get("process_anomaly", False)))
+            network_anomaly = int(bool(item.get("network_anomaly", False)))
+            config_change = int(bool(item.get("config_change", False)))
+            known_vuln = int(bool(item.get("known_vulnerability", False)))
+            workloads_all.append({
+                "resource_uid": resource_uid, "kind": _clean(item.get("kind", "vm"), 80) or "vm",
+                "name": workload_name, "runtime": _clean(item.get("runtime", "unbekannt"), 80) or "unbekannt",
+                "status": _clean(item.get("status", "unbekannt"), 80) or "unbekannt",
+                "process_anomaly": process_anomaly, "network_anomaly": network_anomaly,
+                "config_change": config_change, "known_vulnerability": known_vuln,
+            })
+            if process_anomaly or network_anomaly:
+                flags_all.append({"resource_uid": resource_uid, "category": "workload_anomaly",
+                                  "severity": "high", "title": "Anomale Workload-Aktivität",
+                                  "evidence": workload_name})
+
+        for item in (raw.get("activity") or [])[:max_activity]:
+            if not isinstance(item, dict):
+                continue
+            activity_all.append({
+                "ts": _clean(item.get("ts", db.now()), 40), "provider": provider,
+                "account_ref": account_ref, "region": region,
+                "resource_uid": resource_uid, "resource_type": resource_type,
+                "principal": _clean(item.get("principal", "unbekannt"), 200) or "unbekannt",
+                "action": _clean(item.get("action", "unbekannt"), 200) or "unbekannt",
+                "src_ip": _clean(item.get("src_ip", ""), 100),
+                "result": _clean(item.get("result", "unbekannt"), 80) or "unbekannt",
+                "severity": _clean(item.get("severity", "unbekannt"), 40) or "unbekannt",
+                "rule_id": _clean(item.get("rule", ""), 80),
+                "alert_uid": _clean(item.get("alert_uid", ""), 120),
+            })
+
+        for item in (raw.get("ti") or parsed.get("ti") or [])[:max_ti]:
+            if not isinstance(item, dict):
+                continue
+            indicator = _clean(item.get("indicator", ""), 300)
+            if not indicator:
+                continue
+            ti_all.append({
+                "resource_uid": resource_uid, "indicator": indicator,
+                "indicator_type": _clean(item.get("type", "unbekannt"), 80) or "unbekannt",
+                "source": _clean(item.get("source", "lokales Inventar"), 200) or "lokales Inventar",
+                "confidence": max(0, min(100, int(item.get("confidence", 0) or 0))),
+                "observed_at": _clean(item.get("observed_at", ""), 40),
+                "mitre": _clean(item.get("mitre", ""), 40),
+            })
 
         for item in (raw.get("services") or [])[:100]:
             entry = item if isinstance(item, dict) else {"name": str(item)}
@@ -373,6 +754,99 @@ def parse_inventory(document, source: str, source_ref: str, cfg: dict | None = N
                 compliance_all.append({"resource_uid": resource_uid, "control_id": control,
                                        "control_title": "unbekannt", "status": "unbekannt"})
 
+    for item in (parsed.get("organizations") or [])[:200]:
+        if not isinstance(item, dict) or not _clean(item.get("ref", ""), 200):
+            continue
+        organizations_all.append({
+            "provider": _clean(item.get("provider", parsed.get("provider", "unbekannt")), 40).lower(),
+            "org_ref": _clean(item.get("ref", item.get("org_ref", "")), 200),
+            "parent_ref": _clean(item.get("parent_ref", ""), 200),
+            "name": _clean(item.get("name", "unbekannt"), 200) or "unbekannt",
+        })
+    for item in (parsed.get("accounts") or [])[:500]:
+        if not isinstance(item, dict) or not _clean(item.get("account_ref", ""), 200):
+            continue
+        accounts_all.append({
+            "provider": _clean(item.get("provider", parsed.get("provider", "unbekannt")), 40).lower(),
+            "account_ref": _clean(item.get("account_ref", ""), 200),
+            "subscription_ref": _clean(item.get("subscription_ref", ""), 200),
+            "project_ref": _clean(item.get("project_ref", ""), 200),
+            "org_ref": _clean(item.get("org_ref", ""), 200),
+            "tenant_ref": _clean(item.get("tenant_ref", ""), 200),
+            "name": _clean(item.get("name", "unbekannt"), 200) or "unbekannt",
+            "owner": _clean(item.get("owner", "unbekannt"), 200) or "unbekannt",
+            "tech_contact": _clean(item.get("tech_contact", "unbekannt"), 200) or "unbekannt",
+            "criticality": _clean(item.get("criticality", "unbekannt"), 80) or "unbekannt",
+            "regions": [_clean(r, 120) for r in (item.get("regions") or [])[:100] if isinstance(r, str)],
+            "permission_scope": _clean(item.get("permission_scope", "unbekannt"), 120) or "unbekannt",
+        })
+    for item in (parsed.get("subscriptions") or [])[:500]:
+        if isinstance(item, dict) and _clean(item.get("ref", ""), 200):
+            subscriptions_all.append({
+                "provider": _clean(item.get("provider", parsed.get("provider", "unbekannt")), 40).lower(),
+                "subscription_ref": _clean(item.get("ref", ""), 200),
+                "account_ref": _clean(item.get("account_ref", ""), 200),
+                "name": _clean(item.get("name", "unbekannt"), 200) or "unbekannt",
+            })
+    for item in (parsed.get("projects") or [])[:500]:
+        if isinstance(item, dict) and _clean(item.get("ref", ""), 200):
+            projects_all.append({
+                "provider": _clean(item.get("provider", parsed.get("provider", "unbekannt")), 40).lower(),
+                "project_ref": _clean(item.get("ref", ""), 200),
+                "account_ref": _clean(item.get("account_ref", ""), 200),
+                "name": _clean(item.get("name", "unbekannt"), 200) or "unbekannt",
+            })
+    for item in (parsed.get("regions") or [])[:500]:
+        if isinstance(item, dict) and _clean(item.get("region", ""), 120):
+            regions_all.append({
+                "provider": _clean(item.get("provider", parsed.get("provider", "unbekannt")), 40).lower(),
+                "account_ref": _clean(item.get("account_ref", ""), 200),
+                "region": _clean(item.get("region", ""), 120),
+            })
+    for resource in resources:
+        account_ref = resource["account_ref"]
+        if account_ref and not any(a["account_ref"] == account_ref for a in accounts_all):
+            accounts_all.append({
+                "provider": resource["provider"], "account_ref": account_ref,
+                "subscription_ref": "", "project_ref": "", "org_ref": "", "tenant_ref": "",
+                "name": account_ref, "owner": "unbekannt", "tech_contact": "unbekannt",
+                "criticality": "unbekannt", "regions": [resource["region"]],
+                "permission_scope": "unbekannt",
+            })
+        if not any(r["region"] == resource["region"] and r["account_ref"] == account_ref
+                   for r in regions_all):
+            regions_all.append({"provider": resource["provider"], "account_ref": account_ref,
+                                "region": resource["region"]})
+    for item in (parsed.get("activity") or [])[:max_activity]:
+        if not isinstance(item, dict) or not _clean(item.get("action", ""), 200):
+            continue
+        activity_all.append({
+            "ts": _clean(item.get("ts", db.now()), 40),
+            "provider": _clean(item.get("provider", parsed.get("provider", "unbekannt")), 40).lower(),
+            "account_ref": _clean(item.get("account_ref", ""), 200),
+            "region": _clean(item.get("region", "unbekannt"), 120) or "unbekannt",
+            "resource_uid": _clean(item.get("resource_uid", ""), 120),
+            "resource_type": _clean(item.get("resource_type", "unbekannt"), 120) or "unbekannt",
+            "principal": _clean(item.get("principal", "unbekannt"), 200) or "unbekannt",
+            "action": _clean(item.get("action", ""), 200),
+            "src_ip": _clean(item.get("src_ip", ""), 100),
+            "result": _clean(item.get("result", "unbekannt"), 80) or "unbekannt",
+            "severity": _clean(item.get("severity", "unbekannt"), 40) or "unbekannt",
+            "rule_id": _clean(item.get("rule", ""), 80),
+            "alert_uid": _clean(item.get("alert_uid", ""), 120),
+        })
+    for item in (parsed.get("ti") or [])[:max_ti]:
+        if isinstance(item, dict) and _clean(item.get("indicator", ""), 300):
+            ti_all.append({
+                "resource_uid": _clean(item.get("resource_uid", ""), 120),
+                "indicator": _clean(item.get("indicator", ""), 300),
+                "indicator_type": _clean(item.get("type", "unbekannt"), 80) or "unbekannt",
+                "source": _clean(item.get("source", "lokales Inventar"), 200) or "lokales Inventar",
+                "confidence": max(0, min(100, int(item.get("confidence", 0) or 0))),
+                "observed_at": _clean(item.get("observed_at", ""), 40),
+                "mitre": _clean(item.get("mitre", ""), 40),
+            })
+
     by_uid = {r["resource_uid"]: r for r in resources}
     for flag in flags_all:
         target = by_uid.get(flag["resource_uid"])
@@ -387,6 +861,12 @@ def parse_inventory(document, source: str, source_ref: str, cfg: dict | None = N
         "services": services_all, "identities": identities_all, "permissions": permissions_all,
         "networks": networks_all, "storages": storages_all, "encryption": encryption_all,
         "secrets": secrets_all, "configs": configs_all, "compliance": compliance_all,
+        "accounts": accounts_all, "organizations": organizations_all,
+        "subscriptions": subscriptions_all, "projects": projects_all, "regions": regions_all,
+        "relationships": relationships_all, "containers": containers_all, "images": images_all,
+        "container_events": container_events_all, "clusters": clusters_all,
+        "k8s_resources": k8s_resources_all, "k8s_events": k8s_events_all,
+        "workloads": workloads_all, "activity": activity_all, "ti": ti_all,
         "note": "Nicht vertrauenswürdiger lokaler Import; kein API-Abruf und keine Ausführung",
     }
 
@@ -474,7 +954,7 @@ def analyze(con, parsed: dict) -> dict:
     networks = parsed.get("networks", [])
     storages = parsed.get("storages", [])
     permissions = parsed.get("permissions", [])
-    identities = parsed.get("identities", [])
+    cloud_identities = parsed.get("identities", [])
     for resource in parsed["resources"]:
         uid = resource["resource_uid"]
         flags = list(resource.get("flags", []))
@@ -485,10 +965,10 @@ def analyze(con, parsed: dict) -> dict:
         score += min(25, sum(s["risk_score"] for s in storages
                              if s["resource_uid"] == uid) // 2)
         score += min(20, sum(p["risk_score"] for p in permissions
-                             if p["identity_uid"] in {i["identity_uid"] for i in identities
+                             if p["identity_uid"] in {i["identity_uid"] for i in cloud_identities
                                                       if i["resource_uid"] == uid}) // 4)
         correlated, links = _correlate(con, resource, high)
-        iocs, vulns, assets, risks, identities, compliance = correlated
+        iocs, vulns, assets, risks, p19_identities, compliance = correlated
         if iocs:
             score += 35
             flags.append({"resource_uid": uid, "category": "ioc_match", "severity": "high",
@@ -567,6 +1047,310 @@ def _finding(con, resource_uid: str, flag: dict, actor) -> bool:
         (uid, resource_uid, flag["category"], flag["severity"], flag["title"][:200],
          redact(flag["evidence"], 500), "open", "unbekannt", str(actor)[:120], db.now(), db.now()))
     return True
+
+
+def _value_equal(actual, expected) -> bool:
+    if isinstance(expected, bool):
+        return bool(actual) is expected
+    if isinstance(expected, (int, float)) and not isinstance(actual, bool):
+        try:
+            return float(actual) == float(expected)
+        except (TypeError, ValueError):
+            return False
+    return str(actual).strip().lower() == str(expected).strip().lower()
+
+
+def _match_condition(condition: dict, facts: dict) -> tuple[bool, str]:
+    if not isinstance(condition, dict):
+        return False, ""
+    if "all" in condition:
+        matches, evidence = [], []
+        for part in condition["all"]:
+            hit, proof = _match_condition(part, facts)
+            matches.append(hit)
+            if proof:
+                evidence.append(proof)
+        return all(matches), "; ".join(evidence)[:400]
+    if "any" in condition:
+        matches, evidence = [], []
+        for part in condition["any"]:
+            hit, proof = _match_condition(part, facts)
+            matches.append(hit)
+            if proof:
+                evidence.append(proof)
+        return any(matches), "; ".join(evidence)[:400]
+    source = str(condition.get("source", ""))
+    rows = facts.get(source, [])
+    if isinstance(rows, dict):
+        rows = [rows]
+    field = str(condition.get("field", ""))
+    op = str(condition.get("op", "eq")).lower()
+    expected = condition.get("value")
+    hits = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        value = row.get(field)
+        matched = False
+        if op == "eq":
+            matched = _value_equal(value, expected)
+        elif op == "in":
+            matched = any(_value_equal(value, item) for item in (expected or []))
+        elif op == "contains":
+            matched = str(expected).lower() in str(value or "").lower()
+        elif op == "contains_any":
+            matched = any(str(item).lower() in str(value or "").lower() for item in (expected or []))
+        elif op == "regex":
+            try:
+                matched = bool(re.search(str(expected), str(value or "")))
+            except re.error:
+                matched = False
+        elif op == "nonempty":
+            matched = bool(value) and (not isinstance(value, (list, dict, str)) or len(value) > 0)
+        elif op == "empty":
+            matched = not bool(value)
+        elif op == "missing":
+            matched = value in (None, "", "unbekannt", [], {})
+        elif op == "ne":
+            matched = not _value_equal(value, expected)
+        if matched:
+            hits.append(row)
+    if not hits:
+        return False, ""
+    proof = "; ".join(redact(json.dumps({k: h.get(k) for k in list(h)[:5] if k != "attributes"},
+                                        ensure_ascii=False, sort_keys=True, default=str), 200)
+                      for h in hits[:3])
+    return True, proof[:400]
+
+
+def _cspm_facts(parsed: dict, resource: dict) -> dict:
+    uid = resource["resource_uid"]
+    identities = [r for r in parsed.get("identities", []) if r["resource_uid"] == uid]
+    identity_ids = {r["identity_uid"] for r in identities}
+    clusters = [r for r in parsed.get("clusters", []) if r["resource_uid"] == uid]
+    cluster_ids = {r["cluster_uid"] for r in clusters}
+    res_fact = {**resource, "owner": resource.get("attributes", {}).get("owner", "unbekannt")}
+    return {
+        "resource": [res_fact],
+        "networks": [r for r in parsed.get("networks", []) if r["resource_uid"] == uid],
+        "storages": [r for r in parsed.get("storages", []) if r["resource_uid"] == uid],
+        "configs": [r for r in parsed.get("configs", []) if r["resource_uid"] == uid],
+        "permissions": [r for r in parsed.get("permissions", []) if r["identity_uid"] in identity_ids],
+        "identities": identities,
+        "containers": [r for r in parsed.get("containers", []) if r["resource_uid"] == uid],
+        "images": [r for r in parsed.get("images", []) if r["resource_uid"] == uid],
+        "workloads": [r for r in parsed.get("workloads", []) if r["resource_uid"] == uid],
+        "clusters": clusters,
+        "k8s": [r for r in parsed.get("k8s_resources", []) if r["cluster_uid"] in cluster_ids],
+    }
+
+
+def evaluate_cspm(con, parsed: dict, actor="system") -> dict:
+    """Wertet aktivierte CSPM-Regeln gegen ein lokales Inventar aus."""
+    rules = db.rows(con, "SELECT * FROM p22_cspm_rules WHERE enabled=1 ORDER BY rule_id")
+    exceptions = {(r["rule_id"], r["resource_uid"]): dict(r) for r in db.rows(
+        con, "SELECT * FROM p22_cspm_exceptions WHERE status='active'")}
+    results = []
+    for resource in parsed.get("resources", []):
+        uid = resource["resource_uid"]
+        facts = _cspm_facts(parsed, resource)
+        for rule in rules:
+            condition = _json(rule["conditions"], {})
+            matched, evidence = _match_condition(condition, facts)
+            exception = exceptions.get((rule["rule_id"], uid))
+            status = "fail" if matched else "pass"
+            if exception and matched:
+                status = "exception"
+                evidence = redact(exception["reason"], 300)
+            result_uid = "PHASE22-CSPM-" + hashlib.sha256(
+                (rule["rule_id"] + str(rule["version"]) + uid).encode()).hexdigest()[:16].upper()
+            con.execute(
+                "INSERT OR REPLACE INTO p22_cspm_results(result_uid,rule_id,rule_version,resource_uid,"
+                "status,severity,evidence,exception_id,checked_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                (result_uid, rule["rule_id"], rule["version"], uid, status, rule["severity"],
+                 evidence, exception["exception_uid"] if exception else "", db.now()))
+            if status == "fail":
+                _finding(con, uid, {"category": "cspm", "severity": rule["severity"],
+                                    "title": rule["rule_id"] + ": " + rule["title"],
+                                    "evidence": evidence}, actor)
+            results.append({"rule_id": rule["rule_id"], "resource_uid": uid, "status": status,
+                            "severity": rule["severity"], "evidence": evidence})
+    return {"results": results,
+            "failed": sum(1 for r in results if r["status"] == "fail"),
+            "passed": sum(1 for r in results if r["status"] == "pass"),
+            "exceptions": sum(1 for r in results if r["status"] == "exception")}
+
+
+def _insert_extended(con, parsed: dict, actor: str, inventory_uid: str, reason: str = "") -> None:
+    """Speichert erweiterte Inventarbestandteile ohne externe Abfragen."""
+    def uid(prefix, *parts):
+        return "PHASE22-" + prefix + "-" + hashlib.sha256(
+            "".join(str(p) for p in parts).encode()).hexdigest()[:16].upper()
+
+    for row in parsed.get("organizations", []):
+        con.execute("INSERT OR IGNORE INTO p22_organizations(org_uid,provider,org_ref,parent_ref,name,"
+                    "source,verified,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                    (uid("ORG", row["provider"], row["org_ref"]), row["provider"], row["org_ref"],
+                     row["parent_ref"], row["name"], "lokales Inventar", 0, db.now()))
+    account_uids = {}
+    for row in parsed.get("accounts", []):
+        account_uid = uid("ACC", row["provider"], row["account_ref"])
+        account_uids[(row["provider"], row["account_ref"])] = account_uid
+        con.execute("INSERT OR IGNORE INTO p22_accounts(account_uid,provider,account_ref,"
+                    "subscription_ref,project_ref,org_ref,tenant_ref,name,owner,tech_contact,"
+                    "criticality,regions,permission_scope,connection_status,last_sync,"
+                    "last_security_check,source,verified,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (account_uid, row["provider"], row["account_ref"], row["subscription_ref"],
+                     row["project_ref"], row["org_ref"], row["tenant_ref"], row["name"],
+                     row["owner"], row["tech_contact"], row["criticality"],
+                     json.dumps(row["regions"]), row["permission_scope"], "prepared_unverified",
+                     "", "", "lokales Inventar", 0, db.now(), db.now()))
+    for row in parsed.get("subscriptions", []):
+        con.execute("INSERT OR IGNORE INTO p22_subscriptions(subscription_uid,provider,"
+                    "subscription_ref,account_uid,name,source,verified,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                    (uid("SUB", row["provider"], row["subscription_ref"]), row["provider"],
+                     row["subscription_ref"], account_uids.get(
+                         (row["provider"], row["account_ref"]), ""), row["name"],
+                     "lokales Inventar", 0, db.now()))
+    for row in parsed.get("projects", []):
+        con.execute("INSERT OR IGNORE INTO p22_projects(project_uid,provider,project_ref,"
+                    "account_uid,name,source,verified,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                    (uid("PRJ", row["provider"], row["project_ref"]), row["provider"],
+                     row["project_ref"], account_uids.get((row["provider"], row["account_ref"]), ""),
+                     row["name"], "lokales Inventar", 0, db.now()))
+    for row in parsed.get("regions", []):
+        con.execute("INSERT OR IGNORE INTO p22_regions(region_uid,provider,account_ref,region,"
+                    "source,verified,created_at) VALUES(?,?,?,?,?,?,?)",
+                    (uid("REG", row["provider"], row["account_ref"], row["region"]),
+                     row["provider"], row["account_ref"], row["region"], "lokales Inventar", 0, db.now()))
+    for row in parsed.get("relationships", []):
+        con.execute("INSERT OR IGNORE INTO p22_resource_relationships(rel_uid,resource_uid,"
+                    "target_type,target_ref,relation,source,created_at) VALUES(?,?,?,?,?,?,?)",
+                    (uid("REL", row["resource_uid"], row["target_type"], row["target_ref"],
+                         row["relation"]), row["resource_uid"], row["target_type"], row["target_ref"],
+                     row["relation"], "lokales Inventar", db.now()))
+    container_uids = {}
+    for row in parsed.get("containers", []):
+        container_uids[row["name"]] = row["container_uid"]
+        con.execute("INSERT OR IGNORE INTO p22_containers(container_uid,resource_uid,cluster_uid,name,"
+                    "container_id,image_ref,host,runtime,application,environment,status,criticality,"
+                    "privileged,root_user,source,verified,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (row["container_uid"], row["resource_uid"], row["cluster_uid"], row["name"],
+                     row["container_id"], row["image_ref"], row["host"], row["runtime"],
+                     row["application"], row["environment"], row["status"], row["criticality"],
+                     row["privileged"], row["root_user"], "lokales Inventar", 0, db.now()))
+    for row in parsed.get("images", []):
+        con.execute("INSERT OR IGNORE INTO p22_images(image_uid,resource_uid,container_uid,registry,"
+                    "name,tag,digest,base_image,cves,signature,origin,source,verified,created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (uid("IMG", row["resource_uid"], row["name"], row["tag"]),
+                     row["resource_uid"], row["container_uid"], row["registry"], row["name"],
+                     row["tag"], row["digest"], row["base_image"], json.dumps(row["cves"]),
+                     row["signature"], row["origin"], "lokales Inventar", 0, db.now()))
+    for row in parsed.get("container_events", []):
+        con.execute("INSERT OR IGNORE INTO p22_container_events(event_uid,resource_uid,container_uid,"
+                    "kind,detail,severity,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                    (uid("CEV", row["container_uid"], row["kind"], row["detail"], db.now()),
+                     row["resource_uid"], row["container_uid"], row["kind"], row["detail"],
+                     row["severity"], "lokales Inventar", db.now()))
+    for row in parsed.get("clusters", []):
+        con.execute("INSERT OR IGNORE INTO p22_k8s_clusters(cluster_uid,resource_uid,provider,"
+                    "account_ref,name,region,version,status,api_exposure,integration,source,verified,"
+                    "created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (row["cluster_uid"], row["resource_uid"], row["provider"], row["account_ref"],
+                     row["name"], row["region"], row["version"], row["status"], row["api_exposure"],
+                     row["integration"], "lokales Inventar", 0, db.now()))
+    for row in parsed.get("k8s_resources", []):
+        con.execute("INSERT OR IGNORE INTO p22_k8s_resources(k8s_uid,cluster_uid,kind,namespace,name,"
+                    "privileged,host_network,host_pid,host_path,network_policy,rbac_risk,image_policy,"
+                    "limits,source,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (uid("K8S", row["cluster_uid"], row["kind"], row["namespace"], row["name"]),
+                     row["cluster_uid"], row["kind"], row["namespace"], row["name"],
+                     row["privileged"], row["host_network"], row["host_pid"], row["host_path"],
+                     row["network_policy"], row["rbac_risk"], row["image_policy"], row["limits"],
+                     "lokales Inventar", db.now()))
+    for row in parsed.get("k8s_events", []):
+        con.execute("INSERT OR IGNORE INTO p22_k8s_events(event_uid,cluster_uid,kind,detail,severity,"
+                    "source,created_at) VALUES(?,?,?,?,?,?,?)",
+                    (uid("KEV", row["cluster_uid"], row["kind"], row["detail"], db.now()),
+                     row["cluster_uid"], row["kind"], row["detail"], row["severity"],
+                     "lokales Inventar", db.now()))
+    for row in parsed.get("workloads", []):
+        con.execute("INSERT OR IGNORE INTO p22_workloads(workload_uid,resource_uid,kind,name,runtime,"
+                    "status,process_anomaly,network_anomaly,config_change,known_vulnerability,source,"
+                    "created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (uid("WLD", row["resource_uid"], row["name"], row["kind"]),
+                     row["resource_uid"], row["kind"], row["name"], row["runtime"], row["status"],
+                     row["process_anomaly"], row["network_anomaly"], row["config_change"],
+                     row["known_vulnerability"], "lokales Inventar", db.now()))
+    for row in parsed.get("activity", []):
+        con.execute("INSERT OR IGNORE INTO p22_activity(activity_uid,ts,provider,account_ref,region,"
+                    "resource_uid,resource_type,principal,action,src_ip,result,severity,rule_id,"
+                    "alert_uid,source,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (uid("ACT", row["ts"], row["provider"], row["principal"], row["action"],
+                         row["src_ip"], db.now()),
+                     row["ts"], row["provider"], row["account_ref"], row["region"],
+                     row["resource_uid"], row["resource_type"], row["principal"], row["action"],
+                     row["src_ip"], row["result"], row["severity"], row["rule_id"],
+                     row["alert_uid"], "lokales Inventar", db.now()))
+    for row in parsed.get("ti", []):
+        con.execute("INSERT OR IGNORE INTO p22_ti_enrichments(enrichment_uid,resource_uid,indicator,"
+                    "indicator_type,source,source_type,confidence,observed_at,mitre,created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (uid("TIE", row["resource_uid"], row["indicator"], row["source"]),
+                     row["resource_uid"], row["indicator"], row["indicator_type"], row["source"],
+                     "local_stix", row["confidence"], row["observed_at"], row["mitre"], db.now()))
+    for resource in parsed.get("resources", []):
+        connector_uid = resource.get("connector_uid", "")
+        if not connector_uid:
+            continue
+        provider = _clean(resource.get("provider", "unbekannt"), 40).lower()
+        account_ref = _clean(resource.get("account_ref", parsed.get("account_ref", "")), 200)
+        auth_mode = "local_inventory"
+        connector = db.one(con, "SELECT connector_uid FROM p22_connectors WHERE connector_uid=?",
+                           (connector_uid,))
+        if not connector and provider in config.CLOUD_PROVIDERS and account_ref:
+            con.execute(
+                "INSERT OR IGNORE INTO p22_connectors(connector_uid,provider,account_ref,auth_mode,"
+                "credential_ref,credential_fingerprint,endpoint_hint,config_status,status,enabled,"
+                "verified,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (connector_uid, provider, account_ref, auth_mode, "", "", "", "incomplete",
+                 "prepared_unverified", 0, 0, str(actor)[:120], db.now(), db.now()))
+            connector = db.one(con, "SELECT connector_uid FROM p22_connectors WHERE connector_uid=?",
+                               (connector_uid,))
+            if connector:
+                audit_change(con, actor, "", "cloud_connector_prepared_from_inventory",
+                             "p22_connectors", connector_uid, {},
+                             {"provider": provider, "account_ref": account_ref,
+                              "status": "prepared_unverified", "verified": 0, "enabled": 0},
+                             reason or "Lokales Inventar", object_uid=connector_uid,
+                             severity="warning")
+        sync_connector_uid = connector["connector_uid"] if connector else connector_uid
+        _connector_sync(con, sync_connector_uid, len(parsed.get("resources", [])), actor)
+        _connector_health(con, sync_connector_uid, "local_import", "lokaler Import ausgewertet", actor)
+
+
+def _connector_sync(con, connector_uid: str, items: int, actor: str, mode="local_import") -> dict:
+    sync_uid = "PHASE22-SYN-" + uuid.uuid4().hex[:16].upper()
+    con.execute(
+        "INSERT INTO p22_connector_syncs(sync_uid,connector_uid,started_at,finished_at,status,mode,"
+        "items,error_count,quota_remaining,rate_limit_status,retry_count,detail,source) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (sync_uid, connector_uid, db.now(), db.now(), "prepared_unverified", mode, items, 0,
+         "nicht abgefragt", "nicht angefragt", 0,
+         "Lokale Verarbeitung; kein Cloud-API-Aufruf und keine Authentifizierung", "lokales Inventar"))
+    return dict(db.one(con, "SELECT * FROM p22_connector_syncs WHERE sync_uid=?", (sync_uid,)))
+
+
+def _connector_health(con, connector_uid: str, status: str, detail: str, actor: str) -> None:
+    con.execute(
+        "INSERT INTO p22_connector_health(health_uid,connector_uid,ts,status,auth_status,last_success,"
+        "failed_calls,permission_errors,quota_remaining,rate_limit_status,detail) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        ("PHASE22-HLT-" + uuid.uuid4().hex[:16].upper(),
+         connector_uid, db.now(), status, "unbekannt", "", 0, 0, "nicht abgefragt",
+         "nicht angefragt", redact(detail, 300)))
 
 
 def import_inventory(con, source: str, source_ref: str, document, reason: str,
@@ -700,12 +1484,32 @@ def import_inventory(con, source: str, source_ref: str, document, reason: str,
                          link["score"], db.now()))
         for flag in resource["flags"]:
             _finding(con, resource["resource_uid"], flag, actor)
+    _insert_extended(con, parsed, str(actor), parsed["inventory_uid"], reason)
+    cspm = evaluate_cspm(con, parsed, str(actor))
+    high = _int_setting(con, "cloud.risk.high", config.CLOUD_RISK_HIGH)
+    weights = {"critical": 15, "high": 10, "medium": 5, "low": 2}
+    analysis_by_uid = {r["resource_uid"]: r for r in analysis["resources"]}
+    for result in cspm["results"]:
+        if result["status"] != "fail":
+            continue
+        row = db.one(con, "SELECT risk_score FROM p22_resources WHERE resource_uid=?",
+                     (result["resource_uid"],))
+        if not row:
+            continue
+        score = min(100, float(row["risk_score"] or 0) + weights.get(result["severity"], 2))
+        level = "critical" if score >= max(90, high + 20) else \
+            "high" if score >= high else "medium" if score >= 40 else "low" if score > 0 else "unbekannt"
+        con.execute("UPDATE p22_resources SET risk_score=?,risk_level=? WHERE resource_uid=?",
+                    (score, level, result["resource_uid"]))
+        item = analysis_by_uid.get(result["resource_uid"])
+        if item:
+            item["risk_score"], item["risk_level"] = score, level
     events = _insert_events(con, analysis)
     audit_change(con, actor, client_ip, "cloud_inventory_imported", "p22_inventories",
                  parsed["inventory_uid"], {}, {"resources": len(analysis["resources"]),
                  "high_risk": sum(1 for r in analysis["resources"]
                                   if r["risk_level"] in ("high", "critical")),
-                 "events": events}, reason, actor_id=actor_id,
+                 "cspm_failed": cspm["failed"], "events": events}, reason, actor_id=actor_id,
                  object_uid=parsed["inventory_uid"], severity="warning")
     return resource_detail(con, analysis["resources"][0]["resource_uid"]) if analysis["resources"] else \
         {"inventory": dict(db.one(con, "SELECT * FROM p22_inventories WHERE inventory_uid=?",
@@ -1129,3 +1933,782 @@ def report(con, resource_uid: str, format: str, reason: str = "", actor=None,
                  resource_uid, {}, {"format": fmt, "bytes": len(content.encode("utf-8"))},
                  reason, actor_id=actor_id, object_uid=resource_uid)
     return content, media
+
+
+# ---------------------------------------------------------------------------
+# Erweiterte P22-Bereiche: Provider/Konten, CSPM-Lebenszyklus, Container,
+# Kubernetes, Workloads, Investigations, Connector-Health, AI, TI und Berichte.
+# ---------------------------------------------------------------------------
+
+def integer_limit(value) -> int:
+    try:
+        return max(1, min(500, int(value)))
+    except (TypeError, ValueError):
+        return 200
+
+
+def safe_data(value):
+    """Redigiert Ausgaben zusätzlich zur Redaktion bei der Speicherung."""
+    if isinstance(value, dict):
+        return {k: safe_data(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [safe_data(v) for v in value]
+    if isinstance(value, str):
+        return redact(value, 4000)
+    return value
+
+
+def _limited(con, table: str, limit: int, where: str = "", args=(),
+             order: str = "id DESC") -> dict:
+    sql = f"SELECT * FROM {table}" + (" WHERE " + where if where else "") + \
+        f" ORDER BY {order} LIMIT ?"
+    rows = db.rows(con, sql, tuple(args) + (integer_limit(limit),))
+    return {"items": [safe_data(dict(r)) for r in rows], "total": len(rows)}
+
+
+def providers(con, limit: int = 200) -> dict:
+    items = []
+    for row in db.rows(con, "SELECT * FROM p22_providers ORDER BY provider LIMIT ?",
+                       (integer_limit(limit),)):
+        item = dict(row)
+        item["capabilities"] = _json(item["capabilities"], [])
+        item["connectors"] = db.one(
+            con, "SELECT COUNT(*) n FROM p22_connectors WHERE provider=?", (item["provider"],))["n"]
+        item["accounts"] = db.one(
+            con, "SELECT COUNT(*) n FROM p22_accounts WHERE provider=?", (item["provider"],))["n"]
+        items.append(safe_data(item))
+    return {"items": items,
+            "note": "AWS, Azure und GCP sind vorbereitet; keine Live-Verbindung und keine Verifikation"}
+
+
+def accounts(con, provider: str = "", limit: int = 200, offset: int = 0) -> dict:
+    where, args = [], []
+    if provider:
+        where.append("provider=?")
+        args.append(provider[:40])
+    clause = " WHERE " + " AND ".join(where) if where else ""
+    total = db.one(con, "SELECT COUNT(*) n FROM p22_accounts" + clause, tuple(args))["n"]
+    rows = db.rows(con, "SELECT * FROM p22_accounts" + clause +
+                   " ORDER BY id DESC LIMIT ? OFFSET ?",
+                   tuple(args) + (integer_limit(limit), max(0, min(100000, int(offset or 0)))))
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["regions"] = _json(item["regions"], [])
+        item["resources"] = db.one(
+            con, "SELECT COUNT(*) n FROM p22_resources WHERE provider=? AND account_ref=?",
+            (item["provider"], item["account_ref"]))["n"]
+        item["findings"] = db.one(
+            con, "SELECT COUNT(*) n FROM p22_findings f JOIN p22_resources r "
+                 "ON r.resource_uid=f.resource_uid WHERE r.provider=? AND r.account_ref=? "
+                 "AND f.status='open'", (item["provider"], item["account_ref"]))["n"]
+        items.append(safe_data(item))
+    return {"total": total, "items": items,
+            "note": "Konten aus lokalen Inventaren; Verbindungsstatus bleibt prepared_unverified"}
+
+
+def account_detail(con, account_uid: str) -> dict:
+    row = db.one(con, "SELECT * FROM p22_accounts WHERE account_uid=?", (account_uid,))
+    if not row:
+        raise LookupError("Cloud-Konto nicht gefunden")
+    detail = dict(row)
+    detail["regions"] = _json(detail["regions"], [])
+    detail["resources"] = [safe_data(dict(r)) for r in db.rows(
+        con, "SELECT resource_uid,name,resource_type,region,risk_score,risk_level "
+             "FROM p22_resources WHERE provider=? AND account_ref=? "
+             "ORDER BY risk_score DESC LIMIT 500", (detail["provider"], detail["account_ref"]))]
+    connectors = [dict(r) for r in db.rows(
+        con, "SELECT * FROM p22_connectors WHERE provider=? AND account_ref=? "
+             "ORDER BY id DESC LIMIT 100", (detail["provider"], detail["account_ref"]))]
+    detail["connectors"] = safe_data(connectors)
+    detail["syncs"] = safe_data([dict(r) for c in connectors for r in db.rows(
+        con, "SELECT * FROM p22_connector_syncs WHERE connector_uid=? ORDER BY id DESC LIMIT 20",
+        (c["connector_uid"],))])
+    return detail
+
+
+def account_structure(con, limit: int = 200) -> dict:
+    count = integer_limit(limit)
+    return safe_data({
+        "organizations": _limited(con, "p22_organizations", count)["items"],
+        "subscriptions": _limited(con, "p22_subscriptions", count)["items"],
+        "projects": _limited(con, "p22_projects", count)["items"],
+        "regions": _limited(con, "p22_regions", count)["items"],
+        "accounts": accounts(con, limit=count)["items"],
+        "note": "AWS Organizations, Azure Management Groups/Subscriptions und GCP "
+                "Organizations/Projects aus lokalen Inventaren; keine Provider-API",
+    })
+
+
+def topology(con, limit: int = 200) -> dict:
+    count = integer_limit(limit)
+    resources = _limited(con, "p22_resources", count)["items"]
+    nodes = [{"id": r["resource_uid"], "label": r["name"][:80], "type": r["resource_type"],
+              "provider": r["provider"], "account": r["account_ref"], "risk": r["risk_level"]}
+             for r in resources]
+    edges = [{"from": r["resource_uid"], "to": str(x["target_ref"]), "relation": x["relation"],
+              "target_type": x["target_type"]}
+             for r in resources for x in db.rows(
+                 con, "SELECT target_ref,target_type,relation FROM p22_resource_relationships "
+                      "WHERE resource_uid=? LIMIT 50", (r["resource_uid"],))]
+    for net in db.rows(con, "SELECT resource_uid,cidr FROM p22_networks LIMIT ?", (count,)):
+        if net["resource_uid"]:
+            edges.append({"from": net["resource_uid"], "to": str(net["cidr"]),
+                          "relation": "network_access", "target_type": "network"})
+    return safe_data({
+        "nodes": nodes, "edges": edges,
+        "note": "Beziehungen aus lokalen Inventaren und P18-Verknüpfungen; keine aktive Topologie-Erkennung",
+    })
+
+
+def activity(con, provider: str = "", account_ref: str = "", region: str = "",
+             resource_type: str = "", principal: str = "", action: str = "",
+             severity: str = "", hours: int = 0, limit: int = 200, offset: int = 0) -> dict:
+    where, args = [], []
+    for field, value in (("provider", provider), ("account_ref", account_ref), ("region", region),
+                         ("resource_type", resource_type), ("severity", severity)):
+        if value:
+            where.append(field + "=?")
+            args.append(str(value)[:200])
+    for field, value in (("principal", principal), ("action", action)):
+        if value:
+            where.append(field + " LIKE ?")
+            args.append("%" + str(value)[:200] + "%")
+    if hours > 0:
+        where.append("ts >= datetime('now', ?)")
+        args.append(f"-{min(8760, int(hours))} hours")
+    clause = " WHERE " + " AND ".join(where) if where else ""
+    total = db.one(con, "SELECT COUNT(*) n FROM p22_activity" + clause, tuple(args))["n"]
+    rows = db.rows(con, "SELECT * FROM p22_activity" + clause +
+                   " ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?",
+                   tuple(args) + (integer_limit(limit), max(0, min(100000, int(offset or 0)))))
+    return {"total": total, "items": [safe_data(dict(r)) for r in rows],
+            "note": "Aktivitäten aus lokalen Inventaren und echten P4-Ereignissen; keine Live-Telemetrie"}
+
+
+def cspm_rules(con, limit: int = 200) -> dict:
+    items = []
+    for row in db.rows(con, "SELECT * FROM p22_cspm_rules ORDER BY rule_id LIMIT ?",
+                       (integer_limit(limit),)):
+        item = dict(row)
+        item["conditions"] = _json(item["conditions"], {})
+        item["results"] = {r["status"]: r["n"] for r in db.rows(
+            con, "SELECT status,COUNT(*) n FROM p22_cspm_results WHERE rule_id=? GROUP BY status",
+            (item["rule_id"],))}
+        item["history"] = [safe_data(dict(r)) for r in db.rows(
+            con, "SELECT version,action,old,new,reason,actor,created_at "
+                 "FROM p22_cspm_rule_history WHERE rule_id=? ORDER BY id DESC LIMIT 20",
+            (item["rule_id"],))]
+        item["tests"] = [safe_data(dict(r)) for r in db.rows(
+            con, "SELECT expected,actual,passed,actor,created_at FROM p22_cspm_rule_tests "
+                 "WHERE rule_id=? ORDER BY id DESC LIMIT 20", (item["rule_id"],))]
+        items.append(safe_data(item))
+    return {"items": items,
+            "note": "Regeln werden ausschließlich gegen lokale Inventardaten angewendet"}
+
+
+def update_cspm_rule(con, rule_id: str, updates: dict, reason: str, actor, client_ip,
+                     actor_id=None) -> dict:
+    row = db.one(con, "SELECT * FROM p22_cspm_rules WHERE rule_id=?", (rule_id,))
+    if not row:
+        raise LookupError("CSPM-Regel nicht gefunden")
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    allowed = {"title", "description", "severity", "framework", "control_id", "enabled",
+               "conditions", "remediation", "mitre"}
+    changes = {k: v for k, v in (updates or {}).items() if k in allowed}
+    if not changes:
+        raise ValueError("Keine änderbaren Felder übergeben")
+    if "severity" in changes and changes["severity"] not in ("critical", "high", "medium", "low", "info"):
+        raise ValueError("Ungültiger Schweregrad")
+    if "enabled" in changes:
+        changes["enabled"] = int(bool(changes["enabled"]))
+    if "conditions" in changes:
+        if not isinstance(changes["conditions"], dict):
+            raise ValueError("conditions muss ein Objekt sein")
+        changes["conditions"] = json.dumps(changes["conditions"], ensure_ascii=False, sort_keys=True)
+    for key in ("title", "description", "remediation", "mitre", "framework", "control_id"):
+        if key in changes:
+            changes[key] = redact(changes[key], 500)
+    version = int(row["version"]) + 1
+    old = {k: row[k] for k in changes}
+    assignments = ",".join(k + "=? " for k in changes).rstrip()
+    con.execute(f"UPDATE p22_cspm_rules SET {assignments},version=?,updated_at=?,updated_by=? "
+                "WHERE rule_id=?", tuple(changes.values()) + (version, db.now(), str(actor)[:120], rule_id))
+    con.execute("INSERT INTO p22_cspm_rule_history(history_uid,rule_id,version,action,old,new,reason,"
+                "actor,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                ("PHASE22-RH-" + hashlib.sha256(
+                    (rule_id + str(version) + db.now()).encode()).hexdigest()[:16].upper(),
+                 rule_id, version, "activated" if changes == {"enabled": 1} else
+                 "deactivated" if changes == {"enabled": 0} else "updated",
+                 json.dumps(old, ensure_ascii=False, sort_keys=True, default=str)[:4000],
+                 json.dumps(changes, ensure_ascii=False, sort_keys=True, default=str)[:4000],
+                 redact(reason, 500), str(actor)[:120], db.now()))
+    audit_change(con, actor, client_ip, "cloud_cspm_rule_updated", "p22_cspm_rules", rule_id,
+                 old, {**changes, "version": version}, reason, actor_id=actor_id, object_uid=rule_id,
+                 severity="warning")
+    result = dict(db.one(con, "SELECT * FROM p22_cspm_rules WHERE rule_id=?", (rule_id,)))
+    result["conditions"] = _json(result["conditions"], {})
+    return safe_data(result)
+
+
+def test_cspm_rule(con, rule_id: str, sample: dict, expected: str, reason: str,
+                   actor, client_ip, actor_id=None) -> dict:
+    row = db.one(con, "SELECT * FROM p22_cspm_rules WHERE rule_id=?", (rule_id,))
+    if not row:
+        raise LookupError("CSPM-Regel nicht gefunden")
+    if expected not in ("pass", "fail"):
+        raise ValueError("expected muss pass oder fail sein")
+    if not isinstance(sample, dict):
+        raise ValueError("sample muss ein Objekt sein")
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    facts = {}
+    for key, value in sample.items():
+        facts[str(key)[:80]] = value if isinstance(value, list) else [value]
+    matched, evidence = _match_condition(_json(row["conditions"], {}), facts)
+    actual = "fail" if matched else "pass"
+    con.execute("INSERT INTO p22_cspm_rule_tests(test_uid,rule_id,sample,expected,actual,passed,"
+                "actor,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                ("PHASE22-RT-" + hashlib.sha256(
+                    (rule_id + db.now()).encode()).hexdigest()[:16].upper(), rule_id,
+                 json.dumps(safe_data(sample), ensure_ascii=False, sort_keys=True,
+                            default=str)[:4000], expected, actual, int(actual == expected),
+                 str(actor)[:120], db.now()))
+    audit_change(con, actor, client_ip, "cloud_cspm_rule_tested", "p22_cspm_rules", rule_id, {},
+                 {"expected": expected, "actual": actual, "passed": int(actual == expected)},
+                 reason, actor_id=actor_id, object_uid=rule_id)
+    return safe_data({"rule_id": rule_id, "expected": expected, "actual": actual,
+                      "passed": int(actual == expected), "evidence": evidence})
+
+
+def cspm_results(con, status: str = "", rule_id: str = "", limit: int = 200) -> dict:
+    where, args = [], []
+    if status:
+        where.append("status=?")
+        args.append(status[:40])
+    if rule_id:
+        where.append("rule_id=?")
+        args.append(rule_id[:80])
+    return _limited(con, "p22_cspm_results", limit, " AND ".join(where), tuple(args))
+
+
+def cspm_rule_history(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_cspm_rule_history", limit)
+
+
+def cspm_exceptions(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_cspm_exceptions", limit)
+
+
+def create_cspm_exception(con, rule_id: str, resource_uid: str, reason: str, expires_at: str,
+                          owner: str, actor, client_ip, actor_id=None) -> dict:
+    if not db.one(con, "SELECT id FROM p22_cspm_rules WHERE rule_id=?", (rule_id,)):
+        raise LookupError("CSPM-Regel nicht gefunden")
+    if not db.one(con, "SELECT id FROM p22_resources WHERE resource_uid=?", (resource_uid,)):
+        raise LookupError("Ressource nicht gefunden")
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    uid = "PHASE22-EXC-" + hashlib.sha256((rule_id + resource_uid).encode()).hexdigest()[:16].upper()
+    con.execute("INSERT OR REPLACE INTO p22_cspm_exceptions(exception_uid,rule_id,resource_uid,reason,"
+                "owner,expires_at,status,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                (uid, rule_id, resource_uid, redact(reason, 500), _clean(owner, 120) or "unbekannt",
+                 _clean(expires_at, 40), "active", str(actor)[:120], db.now()))
+    audit_change(con, actor, client_ip, "cloud_cspm_exception_created", "p22_cspm_exceptions", uid, {},
+                 {"rule_id": rule_id, "resource_uid": resource_uid, "expires_at": expires_at},
+                 reason, actor_id=actor_id, object_uid=uid, severity="warning")
+    return dict(db.one(con, "SELECT * FROM p22_cspm_exceptions WHERE exception_uid=?", (uid,)))
+
+
+def resolve_cspm_exception(con, exception_uid: str, status: str, reason: str,
+                           actor, client_ip, actor_id=None) -> dict:
+    if status not in ("active", "expired", "revoked"):
+        raise ValueError("Ungültiger Ausnahmestatus")
+    row = db.one(con, "SELECT * FROM p22_cspm_exceptions WHERE exception_uid=?", (exception_uid,))
+    if not row:
+        raise LookupError("Ausnahme nicht gefunden")
+    con.execute("UPDATE p22_cspm_exceptions SET status=? WHERE exception_uid=?",
+                (status, exception_uid))
+    audit_change(con, actor, client_ip, "cloud_cspm_exception_updated", "p22_cspm_exceptions",
+                 exception_uid, {"status": row["status"]}, {"status": status}, reason,
+                 actor_id=actor_id, object_uid=exception_uid)
+    return dict(db.one(con, "SELECT * FROM p22_cspm_exceptions WHERE exception_uid=?", (exception_uid,)))
+
+
+def remediations(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_remediations", limit)
+
+
+def create_remediation(con, finding_uid: str, owner: str, due_at: str, reason: str,
+                       actor, client_ip, actor_id=None) -> dict:
+    if not db.one(con, "SELECT id FROM p22_findings WHERE finding_uid=?", (finding_uid,)):
+        raise LookupError("Finding nicht gefunden")
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    uid = "PHASE22-REM-" + hashlib.sha256((finding_uid + db.now()).encode()).hexdigest()[:16].upper()
+    con.execute("INSERT OR REPLACE INTO p22_remediations(remediation_uid,finding_uid,owner,due_at,"
+                "status,evidence,retest_result,retested_at,created_by,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (uid, finding_uid, _clean(owner, 120) or "unbekannt", _clean(due_at, 40),
+                 "assigned", "", "unbekannt", "", str(actor)[:120], db.now(), db.now()))
+    audit_change(con, actor, client_ip, "cloud_remediation_created", "p22_remediations", uid, {},
+                 {"finding_uid": finding_uid, "owner": owner, "due_at": due_at}, reason,
+                 actor_id=actor_id, object_uid=uid, severity="warning")
+    return dict(db.one(con, "SELECT * FROM p22_remediations WHERE remediation_uid=?", (uid,)))
+
+
+def update_remediation(con, remediation_uid: str, status: str, evidence: str, retest_result: str,
+                       reason: str, actor, client_ip, actor_id=None) -> dict:
+    if status not in REMEDIATION_STATUSES:
+        raise ValueError("Ungültiger Remediation-Status")
+    row = db.one(con, "SELECT * FROM p22_remediations WHERE remediation_uid=?", (remediation_uid,))
+    if not row:
+        raise LookupError("Remediation nicht gefunden")
+    con.execute("UPDATE p22_remediations SET status=?,evidence=?,retest_result=?,retested_at=?,"
+                "updated_at=? WHERE remediation_uid=?",
+                (status, redact(evidence, 500), _clean(retest_result, 80) or "unbekannt",
+                 db.now() if status in ("verified", "closed") else "", db.now(), remediation_uid))
+    audit_change(con, actor, client_ip, "cloud_remediation_updated", "p22_remediations",
+                 remediation_uid, {"status": row["status"], "retest_result": row["retest_result"]},
+                 {"status": status, "retest_result": retest_result, "evidence": redact(evidence, 200)},
+                 reason, actor_id=actor_id, object_uid=remediation_uid)
+    return dict(db.one(con, "SELECT * FROM p22_remediations WHERE remediation_uid=?", (remediation_uid,)))
+
+
+def containers(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_containers", limit)
+
+
+def images(con, limit: int = 200) -> dict:
+    items = _limited(con, "p22_images", limit)["items"]
+    for item in items:
+        item["cves"] = _json(item["cves"], [])
+    return {"items": items, "total": len(items)}
+
+
+def container_events(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_container_events", limit)
+
+
+def kubernetes_clusters(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_k8s_clusters", limit)
+
+
+def kubernetes_resources(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_k8s_resources", limit)
+
+
+def kubernetes_events(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_k8s_events", limit)
+
+
+def workloads(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_workloads", limit)
+
+
+def investigations(con, limit: int = 200) -> dict:
+    items = _limited(con, "p22_investigations", limit)["items"]
+    for item in items:
+        item["evidence"] = _json(item["evidence"], [])
+        item["events"] = [safe_data(dict(r)) for r in db.rows(
+            con, "SELECT ts,kind,detail,actor FROM p22_investigation_events "
+                 "WHERE investigation_uid=? ORDER BY id DESC LIMIT 30", (item["investigation_uid"],))]
+    return {"items": items,
+            "note": "Untersuchungen verweisen auf echte P6-Incidents; keine zweite Incident-Verwaltung"}
+
+
+def create_investigation(con, title: str, incident_uid: str, resource_uid: str, finding_uid: str,
+                         reason: str, actor, client_ip, actor_id=None) -> dict:
+    title = _clean(title, 200)
+    if not title:
+        raise ValueError("Titel ist erforderlich")
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    incident_id = None
+    if incident_uid:
+        incident = db.one(con, "SELECT id,incident_uid FROM incidents WHERE incident_uid=?",
+                          (incident_uid,))
+        if not incident:
+            raise LookupError("P6-Incident nicht gefunden")
+        incident_id, incident_uid = incident["id"], incident["incident_uid"]
+    if resource_uid and not db.one(con, "SELECT id FROM p22_resources WHERE resource_uid=?",
+                                   (resource_uid,)):
+        raise LookupError("Ressource nicht gefunden")
+    uid = "PHASE22-INV-" + hashlib.sha256(
+        (title + incident_uid + resource_uid + db.now()).encode()).hexdigest()[:16].upper()
+    con.execute("INSERT INTO p22_investigations(investigation_uid,title,incident_uid,incident_id,"
+                "resource_uid,finding_uid,status,owner,summary,evidence,created_by,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (uid, title, incident_uid, incident_id, resource_uid, finding_uid, "open",
+                 str(actor)[:120], redact(reason, 500), "[]", str(actor)[:120], db.now(), db.now()))
+    con.execute("INSERT INTO p22_investigation_events(event_uid,investigation_uid,ts,kind,detail,actor,"
+                "created_at) VALUES(?,?,?,?,?,?,?)",
+                ("PHASE22-IEV-" + hashlib.sha256((uid + db.now()).encode()).hexdigest()[:16].upper(),
+                 uid, db.now(), "created", redact(reason, 500), str(actor)[:120], db.now()))
+    audit_change(con, actor, client_ip, "cloud_investigation_created", "p22_investigations", uid, {},
+                 {"title": title, "incident_uid": incident_uid, "resource_uid": resource_uid}, reason,
+                 actor_id=actor_id, object_uid=uid, severity="warning")
+    return dict(db.one(con, "SELECT * FROM p22_investigations WHERE investigation_uid=?", (uid,)))
+
+
+def update_investigation(con, investigation_uid: str, status: str, summary: str, note: str,
+                         reason: str, actor, client_ip, actor_id=None) -> dict:
+    if status not in INVESTIGATION_STATUSES:
+        raise ValueError("Ungültiger Investigationsstatus")
+    row = db.one(con, "SELECT * FROM p22_investigations WHERE investigation_uid=?", (investigation_uid,))
+    if not row:
+        raise LookupError("Investigation nicht gefunden")
+    evidence = _json(row["evidence"], [])
+    evidence.append({"ts": db.now(), "note": redact(note, 500), "actor": str(actor)[:120]})
+    con.execute("UPDATE p22_investigations SET status=?,summary=?,evidence=?,updated_at=? "
+                "WHERE investigation_uid=?",
+                (status, redact(summary, 1000), json.dumps(evidence[-50:], ensure_ascii=False),
+                 db.now(), investigation_uid))
+    con.execute("INSERT INTO p22_investigation_events(event_uid,investigation_uid,ts,kind,detail,actor,"
+                "created_at) VALUES(?,?,?,?,?,?,?)",
+                ("PHASE22-IEV-" + hashlib.sha256(
+                    (investigation_uid + note + db.now()).encode()).hexdigest()[:16].upper(),
+                 investigation_uid, db.now(), status, redact(note, 500), str(actor)[:120], db.now()))
+    audit_change(con, actor, client_ip, "cloud_investigation_updated", "p22_investigations",
+                 investigation_uid, {"status": row["status"]}, {"status": status}, reason,
+                 actor_id=actor_id, object_uid=investigation_uid)
+    return dict(db.one(con, "SELECT * FROM p22_investigations WHERE investigation_uid=?",
+                       (investigation_uid,)))
+
+
+def connector_health(con, limit: int = 200) -> dict:
+    rows = db.rows(con, "SELECT h.*,c.provider,c.account_ref,c.status connector_status "
+                        "FROM p22_connector_health h LEFT JOIN p22_connectors c "
+                        "ON c.connector_uid=h.connector_uid ORDER BY h.id DESC LIMIT ?",
+                   (integer_limit(limit),))
+    return {"items": [safe_data(dict(r)) for r in rows], "total": len(rows),
+            "note": "Health bezieht sich ausschließlich auf lokale Vorbereitung und Importe; "
+                    "keine Cloud-API, kein Provider-Quota- und kein Rate-Limit-Status"}
+
+
+def connector_syncs(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_connector_syncs", limit)
+
+
+def connector_tests(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_connector_tests", limit)
+
+
+def test_connector(con, connector_uid: str, reason: str, actor, client_ip, actor_id=None) -> dict:
+    """Lokaler Konfigurationscheck; es wird keine Verbindung zu einem Provider aufgebaut."""
+    row = db.one(con, "SELECT * FROM p22_connectors WHERE connector_uid=?", (connector_uid,))
+    if not row:
+        raise LookupError("Connector nicht gefunden")
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    checks = {
+        "provider_prepared": row["provider"] in config.CLOUD_PROVIDERS,
+        "account_reference_present": bool(row["account_ref"]),
+        "credential_reference_redacted": "[REDACTED]" in str(row["credential_ref"]) or
+                                         not row["credential_ref"],
+        "enabled": bool(row["enabled"]), "verified": bool(row["verified"]),
+    }
+    ready = all(checks[k] for k in ("provider_prepared", "account_reference_present",
+                                    "credential_reference_redacted"))
+    result = "prepared_unverified" if ready and not checks["enabled"] and not checks["verified"] \
+        else "configuration_incomplete"
+    detail = ("Lokale Konfigurationsprüfung; keine Authentifizierung, kein API-Aufruf, "
+              "kein Datenabruf und keine Verifikation")
+    con.execute("INSERT INTO p22_connector_tests(test_uid,connector_uid,ts,result,detail,actor) "
+                "VALUES(?,?,?,?,?,?)",
+                ("PHASE22-TST-" + uuid.uuid4().hex[:16].upper(),
+                 connector_uid, db.now(), result, detail, str(actor)[:120]))
+    _connector_health(con, connector_uid, result, detail, str(actor))
+    audit_change(con, actor, client_ip, "cloud_connector_tested", "p22_connectors", connector_uid,
+                 {"status": row["status"]}, {"test_result": result, "checks": checks}, reason,
+                 actor_id=actor_id, object_uid=connector_uid, severity="warning")
+    return {"connector_uid": connector_uid, "result": result, "checks": checks, "note": detail}
+
+
+def retry_connector(con, connector_uid: str, reason: str, actor, client_ip, actor_id=None) -> dict:
+    if not db.one(con, "SELECT id FROM p22_connectors WHERE connector_uid=?", (connector_uid,)):
+        raise LookupError("Connector nicht gefunden")
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    sync = _connector_sync(con, connector_uid, 0, str(actor), mode="retry_requested")
+    audit_change(con, actor, client_ip, "cloud_connector_retry_requested", "p22_connectors",
+                 connector_uid, {}, {"sync_uid": sync["sync_uid"], "mode": "retry_requested"},
+                 reason, actor_id=actor_id, object_uid=connector_uid, severity="warning")
+    return {**sync, "note": "Retry wurde nur dokumentiert; es fand kein Cloud-API-Aufruf statt"}
+
+
+def ti_enrichments(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_ti_enrichments", limit)
+
+
+def import_stix_bundle(con, bundle: dict, source: str, reason: str,
+                       actor, client_ip, actor_id=None) -> dict:
+    """Parst ein lokales STIX-2-Bundle; es findet kein TAXII-Abruf statt."""
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    if not isinstance(bundle, dict) or bundle.get("type") != "bundle":
+        raise ValueError("Erforderlich ist ein lokales STIX-2-Bundle vom Typ bundle")
+    objects = bundle.get("objects")
+    max_items = _int_setting(con, "cloud.ti.max_indicators", config.CLOUD_MAX_TI_INDICATORS)
+    if not isinstance(objects, list) or not objects or len(objects) > max_items:
+        raise ValueError("STIX-Bundle enthält keine oder zu viele Objekte")
+    source_name = _clean(source, 200) or "lokales STIX-Bundle"
+    findings = []
+    for obj in objects:
+        if not isinstance(obj, dict) or obj.get("type") != "indicator":
+            continue
+        pattern = _clean(obj.get("pattern", ""), 500)
+        match = re.search(r"'\s*([^']{3,300})\s*'", pattern)
+        indicator = match.group(1) if match else ""
+        if not indicator:
+            continue
+        labels = [_clean(x, 60) for x in (obj.get("labels") or [])[:20] if isinstance(x, str)]
+        confidence = max(0, min(100, int(obj.get("confidence", 0) or 0)))
+        mitre = next((_clean(x.get("external_id", ""), 40)
+                      for x in (obj.get("external_references") or [])
+                      if isinstance(x, dict) and str(x.get("source_name", "")).startswith("mitre")), "")
+        uid = "PHASE22-TIE-" + hashlib.sha256((source_name + indicator).encode()).hexdigest()[:16].upper()
+        con.execute("INSERT OR REPLACE INTO p22_ti_enrichments(enrichment_uid,resource_uid,indicator,"
+                    "indicator_type,source,source_type,confidence,observed_at,mitre,created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (uid, "", SECRET_VALUE_PATTERN.sub("[REDACTED]", _clean(indicator, 300)),
+                     labels[0] if labels else "unbekannt", source_name, "local_stix", confidence,
+                     _clean(obj.get("valid_from", ""), 40), mitre, db.now()))
+        findings.append({"indicator": "[REDACTED]" if SECRET_VALUE_PATTERN.search(indicator)
+                         else indicator, "confidence": confidence,
+                         "type": labels[0] if labels else "unbekannt"})
+    audit_change(con, actor, client_ip, "cloud_stix_bundle_imported", "p22_ti_enrichments",
+                 _clean(source_name, 120), {}, {"indicators": len(findings), "source": source_name},
+                 reason, actor_id=actor_id, object_uid=_clean(source_name, 120), severity="warning")
+    return {"indicators": len(findings), "items": safe_data(findings),
+            "note": "Lokales STIX-2-Bundle; kein TAXII-Abruf und keine externe Anreicherung"}
+
+
+def ai_analyses(con, limit: int = 200) -> dict:
+    return _limited(con, "p22_ai_analyses", limit)
+
+
+def ai_cloud_analysis(con, resource_uid: str, question: str, reason: str,
+                      actor, client_ip, actor_id=None) -> dict:
+    """Lokale, deterministische P13-gestützte Analyse ohne externe KI-Aufrufe."""
+    from . import ai
+    detail = resource_detail(con, resource_uid)
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    text = _clean(question, 1000)
+    if not text:
+        raise ValueError("Frage ist erforderlich")
+    flags = ai.check_injection(text)
+    if flags:
+        ai.record_injection(con, "p22_cloud_analyst", flags, "block", detail=text[:300],
+                            actor=str(actor)[:120])
+        # Die Ablehnung wird als HTTP-Fehler zurückgegeben; das Guardrail-Ereignis
+        # muss davon unabhängig persistiert bleiben.
+        con.commit()
+        raise ValueError("Prompt-Injection erkannt; Analyse abgelehnt und auditiert")
+    enabled = [p for p in ai.list_providers(con) if p.get("effective")]
+    provider_status = "verified_provider_available" if enabled else "no_verified_provider"
+    high = [f for f in detail["findings"] if f["severity"] in ("high", "critical")]
+    citations = []
+    for finding in high[:10]:
+        citations.append({"source_module": "P22 CSPM/Findings",
+                          "source_ref": finding["finding_uid"],
+                          "snippet": redact(finding["title"], 200)})
+    for link in detail["iocs"][:5]:
+        citations.append({"source_module": "P7 Threat Intelligence",
+                          "source_ref": str(link["ioc_id"]), "snippet": redact(link["value"], 120)})
+    for link in detail["vulnerabilities"][:5]:
+        citations.append({"source_module": "P8 Vulnerabilities",
+                          "source_ref": str(link["vuln_id"]),
+                          "snippet": redact(link["cve"] or link["title"], 120)})
+    answer = " ".join([
+        "Lokale Empfehlung (kein externer KI-Provider aufgerufen):",
+        f"Ressource {detail['name']} ({detail['provider']}, {detail['region']}) hat Risiko "
+        f"{detail['risk_level']} / {detail['risk_score']}.",
+        f"Offene relevante Findings: {len(high)}; dokumentierte IOC-Treffer: {len(detail['iocs'])}; "
+        f"Schwachstellenverknüpfungen: {len(detail['vulnerabilities'])}.",
+        "Empfehlung: Findings mit hohem Schweregrad priorisieren, Nachweise prüfen und Maßnahmen "
+        "über den P22-Response-Dry-Run mit Vier-Augen-Freigabe vorbereiten.",
+        "Daten sind nicht vertrauenswürdige lokale Importe; ungeprüfte Bereiche bleiben unbekannt.",
+    ])
+    uid = "PHASE22-AI-" + hashlib.sha256(
+        (resource_uid + text + db.now()).encode()).hexdigest()[:16].upper()
+    con.execute("INSERT INTO p22_ai_analyses(analysis_uid,resource_uid,question,answer,citations,mode,"
+                "provider_status,injection_flags,actor,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (uid, resource_uid, redact(text, 500), answer,
+                 json.dumps(safe_data(citations), ensure_ascii=False), "local_deterministic",
+                 provider_status, json.dumps(flags), str(actor)[:120], db.now()))
+    audit_change(con, actor, client_ip, "cloud_ai_analysis_created", "p22_ai_analyses", uid, {},
+                 {"resource_uid": resource_uid, "mode": "local_deterministic",
+                  "provider_status": provider_status}, reason, actor_id=actor_id, object_uid=uid)
+    return {"analysis_uid": uid, "answer": answer, "citations": citations,
+            "mode": "local_deterministic", "provider_status": provider_status,
+            "note": "Empfehlung, keine produktive Änderung; keine externen KI-Daten gesendet"}
+
+
+def cloud_incidents(con, limit: int = 200) -> dict:
+    rows = db.rows(con, "SELECT DISTINCT i.incident_uid,i.title,i.status,i.severity,i.priority_code,"
+                        "e.source_id,e.ts FROM incident_events ie JOIN incidents i ON i.id=ie.incident_id "
+                        "JOIN events e ON e.id=ie.event_id WHERE e.source LIKE 'PHASE22%' "
+                        "ORDER BY i.id DESC LIMIT ?", (integer_limit(limit),))
+    return {"items": [safe_data(dict(r)) for r in rows],
+            "note": "Echte P6-Incidents aus P22-Ereignissen; keine parallele Incident-Verwaltung"}
+
+
+REPORT_DESCRIPTIONS = {
+    "cloud_security_overview": "KPI- und Grenzübersicht des Cloud Security Centers",
+    "cloud_asset_inventory": "Inventarisierte Cloud-Ressourcen inklusive Risiko",
+    "cloud_security_posture_assessment": "Ergebnisse der CSPM-Regelauswertung",
+    "cspm_findings": "Offene und bearbeitete CSPM-Findings",
+    "cloud_threat_detection": "P4-Regeln, Alerts, Ereignisse und SOAR-Ausführungen",
+    "iam_risk_assessment": "Cloud-Principals, Berechtigungen und P19-Zuordnungen",
+    "cloud_network_security": "Netzwerkbereiche, Freigaben und Risikoscores",
+    "storage_security": "Storage-Zugriff, Verschlüsselung und Versionierung",
+    "container_security": "Container, Images und Runtime-Ereignisse",
+    "kubernetes_security": "Cluster, Kubernetes-Ressourcen und Ereignisse",
+    "cloud_vulnerability_report": "P8-Schwachstellen mit P11-Risikokontext",
+    "cloud_compliance_assessment": "P12-Controlverknüpfungen und Bewertungen",
+    "cloud_risk_report": "P11-Risikowerte und Ressourcenrisiken",
+    "cloud_incident_report": "P6-Incidents aus P22-Ereignissen",
+    "executive_cloud_security_report": "Verdichtete Managementübersicht mit offenen Punkten",
+}
+
+
+def report_catalog() -> dict:
+    return {"items": [{"type": name, "description": description,
+                       "formats": ["json", "csv", "pdf"]}
+                      for name, description in REPORT_DESCRIPTIONS.items()],
+            "note": "Alle Berichte enthalten Datenquellen, Zeitraum, Erstellungszeitpunkt und Methode"}
+
+
+def reports(con, limit: int = 200) -> dict:
+    items = _limited(con, "p22_reports", limit)["items"]
+    for item in items:
+        item["sources"] = _json(item["sources"], [])
+    return {"items": items, "total": len(items)}
+
+
+def _report_rows(con, report_type: str) -> tuple[list[dict], str]:
+    def grab(table, limit=5000, where="", args=()):
+        return _limited(con, table, limit, where, tuple(args))["items"]
+    if report_type == "cloud_security_overview":
+        rows = [{"kennzahl": k, "wert": v} for k, v in overview(con).items()
+                if k not in ("note", "generated_at")]
+        return rows, "Zählung aus vorhandenen P22-Tabellen; keine Live-Verbindung"
+    if report_type == "cloud_asset_inventory":
+        return grab("p22_resources"), "Lokale Inventarressourcen, unverifiziert"
+    if report_type == "cloud_security_posture_assessment":
+        return grab("p22_cspm_results"), "Deklarative CSPM-Regeln gegen lokale Daten"
+    if report_type == "cspm_findings":
+        return grab("p22_findings", where="category='cspm'"), "CSPM-Findings mit Status"
+    if report_type == "cloud_threat_detection":
+        return detection_view(con, 1000)["alerts"], "P4-Detection und P10-SOAR; keine zweite Engine"
+    if report_type == "iam_risk_assessment":
+        return cloud_identities(con, 5000)["items"], "Cloud-Principals mit P19-Treffern nur bei echtem Match"
+    if report_type == "cloud_network_security":
+        return grab("p22_networks"), "Netzwerkbereiche aus lokalen Inventaren"
+    if report_type == "storage_security":
+        return grab("p22_storages"), "Storage-Metadaten ohne Dateninhalte"
+    if report_type == "container_security":
+        return grab("p22_containers") + grab("p22_images") + grab("p22_container_events"), \
+            "Container-, Image- und Runtime-Metadaten aus lokalen Inventaren"
+    if report_type == "kubernetes_security":
+        return grab("p22_k8s_clusters") + grab("p22_k8s_resources") + grab("p22_k8s_events"), \
+            "Cluster- und Pod-Konfiguration aus lokalen Inventaren"
+    if report_type == "cloud_vulnerability_report":
+        return vulnerabilities(con, 5000)["items"], "P8-Schwachstellen mit P11-Risikokontext"
+    if report_type == "cloud_compliance_assessment":
+        return compliance(con, 5000)["items"], "P12-Controlverknüpfungen; ungeprüft bleibt unbekannt"
+    if report_type == "cloud_risk_report":
+        return risk(con, 5000)["items"], "P11-Bewertungen nur bei vorhandener Zuordnung"
+    if report_type == "cloud_incident_report":
+        return cloud_incidents(con, 5000)["items"], "P6-Incidents aus echten P22-Ereignissen"
+    if report_type == "executive_cloud_security_report":
+        summary = overview(con)
+        rows = [{"bereich": k, "wert": v} for k, v in summary.items()
+                if k not in ("note", "generated_at")]
+        rows += [{"bereich": "cspm_failed", "wert": db.one(
+            con, "SELECT COUNT(*) n FROM p22_cspm_results WHERE status='fail'")["n"]},
+                 {"bereich": "offene_investigations", "wert": db.one(
+                     con, "SELECT COUNT(*) n FROM p22_investigations "
+                          "WHERE status IN ('open','in_progress')")["n"]}]
+        return rows, "Managementübersicht aus vorhandenen SOC-Daten; keine erfundenen Kennzahlen"
+    raise LookupError("Unbekannter Berichtstyp")
+
+
+def _pdf_report(title: str, meta: dict, rows: list[dict]) -> bytes:
+    import textwrap
+    from io import BytesIO
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4)
+    width, height = A4
+    y = height - 48
+    lines = [title] + [f"{k}: {v}" for k, v in meta.items()] + [""]
+    for row in rows[:2000]:
+        lines.append(" | ".join(f"{k}={v}" for k, v in list(row.items())[:8]))
+    for line in lines:
+        font = "Helvetica-Bold" if line == title else "Helvetica"
+        for chunk in textwrap.wrap(str(line), 110) or [""]:
+            if y < 48:
+                pdf.showPage()
+                y = height - 48
+            pdf.setFont(font, 8)
+            pdf.drawString(42, y, chunk[:150])
+            y -= 11
+    pdf.save()
+    return buffer.getvalue()
+
+
+def generate_report(con, report_type: str, format: str, period_from: str, period_to: str,
+                    reason: str = "", actor=None, client_ip="", actor_id=None) -> tuple[bytes, str, str]:
+    if report_type not in REPORT_DESCRIPTIONS:
+        raise LookupError("Unbekannter Berichtstyp")
+    fmt = str(format or "json").lower()
+    if fmt not in ("json", "csv", "pdf"):
+        raise ValueError("Nur json, csv und pdf werden unterstützt")
+    if not str(reason or "").strip():
+        raise ValueError("Begründung ist erforderlich")
+    rows, method = _report_rows(con, report_type)
+    rows = safe_data(rows)[:_int_setting(con, "cloud.report.max_rows", config.CLOUD_MAX_REPORT_ROWS)]
+    period_from, period_to = _clean(period_from, 40), _clean(period_to, 40)
+    sources = ["P22 lokale Inventare", "P4 Detection", "P6 Incidents", "P7 Threat Intelligence",
+               "P8 Vulnerabilities", "P11 Risk", "P12 Governance", "P18 CMDB", "P19 Identities"]
+    meta = {
+        "berichtstyp": report_type,
+        "erstellt_am": db.now(),
+        "zeitraum": (period_from or "unbekannt") + " bis " + (period_to or "unbekannt"),
+        "methode": method,
+        "quellen": sources,
+        "hinweis": "Keine Live-Verbindung; Geheimnisse redigiert; ungeprüfte Daten unbekannt",
+    }
+    report_uid = "PHASE22-RPT-" + hashlib.sha256(
+        (report_type + fmt + db.now()).encode()).hexdigest()[:16].upper()
+    if fmt == "json":
+        content = json.dumps({"meta": meta, "rows": rows}, ensure_ascii=False,
+                             indent=2, default=str).encode("utf-8")
+        media = "application/json"
+    elif fmt == "csv":
+        keys = list(dict.fromkeys(k for row in rows for k in row))[:20]
+        lines = [";".join(keys)]
+        for row in rows:
+            lines.append(";".join(redact(row.get(k, ""), 200).replace(";", ",").replace("\n", " ")
+                                  for k in keys))
+        lines = [";".join(keys)] + ["# " + f"{k}={v}" for k, v in meta.items()] + lines[1:]
+        content = ("\n".join(lines) + "\n").encode("utf-8")
+        media = "text/csv; charset=utf-8"
+    else:
+        content = _pdf_report("PHASE22 " + report_type.replace("_", " ").title(), meta, rows)
+        media = "application/pdf"
+    con.execute("INSERT INTO p22_reports(report_uid,report_type,format,period_from,period_to,method,"
+                "sources,rows,bytes,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (report_uid, report_type, fmt, period_from, period_to, method,
+                 json.dumps(sources, ensure_ascii=False), len(rows), len(content),
+                 str(actor or "system")[:120], db.now()))
+    audit_change(con, actor or "system", client_ip, "cloud_report_generated", "p22_reports",
+                 report_uid, {}, {"report_type": report_type, "format": fmt, "rows": len(rows),
+                                  "bytes": len(content)}, reason, actor_id=actor_id,
+                 object_uid=report_uid)
+    return content, media, report_uid
