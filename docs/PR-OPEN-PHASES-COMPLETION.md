@@ -50,4 +50,4 @@ Die zuvor fehlenden Phasen vollständig prüfen, implementieren, testen, dokumen
 
 ## Status
 
-`RELEASE_STATUS`
+Branches gepusht. Dies ist PR #8; PRs #4–#7 dokumentieren die einzelnen Phasen und sind ausdrücklich nicht zum Merge vorgesehen. Kein Merge durchgeführt.

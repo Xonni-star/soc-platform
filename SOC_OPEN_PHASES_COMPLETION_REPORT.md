@@ -14,7 +14,7 @@ Ausgangsbasis: `5846b0d` (`docs: update README and phase docs for GitHub publica
 | P23 | `feature/p23-network-intelligence` | `974b084` | `5f8728e` | Network Intelligence Center implementiert |
 | P28 | `feature/p28-original-phase-implementation` | `6612375` | `025680f` | Security Architecture Center als Neuspezifikation |
 | P29 | `feature/p29-original-phase-implementation` | `7465bbb` | `edfdb17` | Supply Chain Risk als Neuspezifikation, Basis P28-Commit `6612375` |
-| Statuskorrektur | `integration/open-phases-completion` | – | in diesem Abschluss-Commit | P30/P32-Status auf Realstand gebracht |
+| Statuskorrektur | `integration/open-phases-completion` | – | `76609ee` | P30/P32-Status auf Realstand gebracht |
 
 Alle Übernahmen erfolgten als kontrollierte Cherry-Picks. Es gab keinen Force-Push und keinen blinden Merge. Konflikte in `soc/app.py`, `soc/config.py`, `soc/db.py`, `soc/iam_catalog.py` sowie `static/index.html`/`static/js/app.js` wurden manuell so aufgelöst, dass P28, P23 und P29 vollständig erhalten blieben.
 
@@ -145,7 +145,7 @@ Alle Läufe nutzten ein isoliertes `SOC_DATA_DIR`. Der einzige Skip ist der bere
 - Bestehender GitHub-Stand: `https://github.com/Xonni-star/soc-platform`, Default-Branch `main`, PRs #1–#3 gemergt, `origin/main` entsprach `5846b0d`.
 - Neue Branches: `audit/p7-p10-test-completion`, `feature/p23-network-intelligence`, `feature/p28-original-phase-implementation`, `feature/p29-original-phase-implementation`, `integration/open-phases-completion`.
 - Kein Force-Push, kein Reset, kein destruktiver Merge.
-- Push- und PR-Status: `RELEASE_STATUS`.
+- Push- und PR-Status: alle fünf neuen Branches wurden ohne Force-Push gepusht. PRs #4 (`audit/p7-p10-test-completion`), #5 (`feature/p28-original-phase-implementation`), #6 (`feature/p23-network-intelligence`) und #7 (`feature/p29-original-phase-implementation`) sind Provenanz-/Review-PRs und **nicht zum Merge vorgesehen**. PR #8 (`integration/open-phases-completion` → `main`) enthält alle Änderungen und ist der einzige für einen kontrollierten Merge vorgesehene PR. Es wurde kein PR gemergt.
 
 ## 12. Gesamtbewertung
 
