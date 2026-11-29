@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
+from starlette.websockets import WebSocketDisconnect
+
 from soc import config, db, worker
 
 
@@ -110,7 +113,16 @@ def test_reports_are_exported(client, admin_headers):
 
 
 def test_websocket_requires_token_and_sends_hello(client, admin_token):
-    with client.websocket_connect("/ws/live?token=" + admin_token) as ws:
+    with client.websocket_connect("/ws/live") as ws:
+        ws.send_json({"type": "auth", "token": admin_token})
         message = ws.receive_json()
         assert message["kind"] == "hello"
         assert message["user"] == "admin"
+
+
+def test_websocket_rejects_invalid_auth(client):
+    with client.websocket_connect("/ws/live") as ws:
+        ws.send_json({"type": "auth", "token": "ungueltig"})
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 4401

@@ -15,13 +15,19 @@
       <h1>Security Operations Center</h1>
       <p class="muted">Authentifizierung erforderlich</p>
     </div>
-    <label for="login-user">Benutzername</label>
+    <label for="login-user">Benutzername oder E-Mail</label>
     <input id="login-user" name="username" autocomplete="username" required>
     <label for="login-pass">Passwort</label>
     <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
     <label for="login-mfa">MFA-Code <span class="muted">(falls aktiviert)</span></label>
     <input id="login-mfa" name="mfa_code" inputmode="numeric" autocomplete="one-time-code">
+    <label for="login-recovery">Recovery-Code <span class="muted">(alternativ zum MFA-Code)</span></label>
+    <input id="login-recovery" name="recovery_code" autocomplete="off" spellcheck="false" placeholder="Einmalcode bei Verlust des Authenticators">
     <button class="btn primary wide" type="submit">Anmelden</button>
+    <div class="login-links">
+      <button id="login-reset-btn" class="link-btn" type="button">Passwort-Reset anfordern</button>
+      <button id="login-emergency-btn" class="link-btn" type="button">Notfallzugang (Super Admin)</button>
+    </div>
     <p id="login-error" class="error" role="alert"></p>
     <p class="muted login-foot">Eigenständige SOC-Plattform · keine Verbindung zu anderen Systemen</p>
   </form>
@@ -70,10 +76,20 @@
       <button class="nav-group" type="button" data-nav-group="admin" aria-expanded="true"><span>ADMINISTRATION</span><i class="chev"></i></button>
       <div class="nav-section" data-section="admin">
         <a href="#users" data-view="users" title="Benutzerverwaltung"><i class="ic-user"></i><span class="nav-label">Benutzerverwaltung</span></a>
-        <a href="#roles" data-view="roles" title="Rollen und Berechtigungen"><i class="ic-key"></i><span class="nav-label">Rollen &amp; Berechtigungen</span></a>
+        <a href="#roles" data-view="roles" title="Rollen"><i class="ic-key"></i><span class="nav-label">Rollen</span></a>
+        <a href="#permissions" data-view="permissions" title="Berechtigungskatalog"><i class="ic-key"></i><span class="nav-label">Berechtigungen</span></a>
+        <a href="#policies" data-view="policies" title="Sicherheitsrichtlinien"><i class="ic-sliders"></i><span class="nav-label">Richtlinien</span></a>
+        <a href="#sessions" data-view="sessions" title="Sitzungen"><i class="ic-pulse"></i><span class="nav-label">Sitzungen</span></a>
+        <a href="#login_history" data-view="login_history" title="Anmeldehistorie"><i class="ic-history"></i><span class="nav-label">Anmeldehistorie</span></a>
+        <a href="#security_log" data-view="security_log" title="Sicherheitsprotokoll"><i class="ic-shield"></i><span class="nav-label">Sicherheitsprotokoll</span></a>
         <a href="#sources" data-view="sources" title="Datenquellen"><i class="ic-database"></i><span class="nav-label">Datenquellen</span></a>
         <a href="#integrations" data-view="integrations" title="Integrationen"><i class="ic-plug"></i><span class="nav-label">Integrationen</span></a>
         <a href="#config" data-view="config" title="Systemkonfiguration"><i class="ic-cog"></i><span class="nav-label">Systemkonfiguration</span></a>
+      </div>
+
+      <button class="nav-group" type="button" data-nav-group="account" aria-expanded="true"><span>ACCOUNT</span><i class="chev"></i></button>
+      <div class="nav-section" data-section="account">
+        <a href="#profile" data-view="profile" title="Mein Profil"><i class="ic-user"></i><span class="nav-label">Mein Profil</span></a>
       </div>
     </nav>
     <div class="sidebar-foot"><span class="foot-dot"></span><span>SOC v1.0 · lokal isoliert</span></div>

@@ -11,12 +11,52 @@
   const short = U.short || (v => v ? String(v).replace('T', ' ').slice(0, 19) : '–');
   const S = {
     token: localStorage.getItem('soc-token') || '', user: null, perms: [], view: 'dashboard',
+    scope: 'full', sid: '', mustChangePassword: false, mfaRequired: false,
+    pendingAuth: null, iam: {},
     ws: null, wsConnected: false, feed: [], streamTotal: 0, paused: false,
     filters: {}, timer: null, health: null, notifMode: 'unread', notifItems: [],
     searchTimer: null, compact: localStorage.getItem('soc-compact') === '1'
   };
 
-  const can = p => S.perms.includes(p);
+  // Alte Berechtigungsnamen aus Phase 1/2 werden clientseitig auf die
+  // kanonischen Namen aus dem Server-Katalog abgebildet. S.perms enthält
+  // ausschließlich die vom Server gelieferten Rechte.
+  const PERM_ALIASES = {
+    dashboard_read: 'dashboard.view', events_read: 'events.view', events_write: 'events.ack',
+    alerts_read: 'alerts.view', alerts_manage: 'alerts.update', incidents_read: 'incidents.view',
+    intel_read: 'threat_intelligence.view', intel_write: 'threat_intelligence.manage',
+    intel_reputation: 'threat_intelligence.view', network_read: 'network.view', network_write: 'network.manage',
+    endpoints_read: 'endpoint.view', endpoints_write: 'endpoint.manage',
+    vulns_read: 'vulnerability.view', vulns_write: 'vulnerability.manage',
+    soar_read: 'soar.view', soar_write: 'soar.execute', rules_read: 'rules.view',
+    playbooks_read: 'playbooks.view', analytics_read: 'analytics.view', reports_read: 'reports.view',
+    audit_read: 'audit.view', users_read: 'users.view', roles_read: 'roles.view',
+    sources_read: 'sources.view', integrations_read: 'system.view', admin_status: 'system.view',
+    'dashboard.read': 'dashboard.view', 'events.read': 'events.view', 'events.write': 'events.ack',
+    'alerts.read': 'alerts.view', 'alerts.manage': 'alerts.update', 'alerts.write': 'alerts.update',
+    'incidents.read': 'incidents.view', 'incidents.write': 'incidents.update',
+    'intel.read': 'threat_intelligence.view', 'intel.write': 'threat_intelligence.manage',
+    'intel.reputation': 'threat_intelligence.view', 'network.read': 'network.view',
+    'network.write': 'network.manage', 'endpoints.read': 'endpoint.view',
+    'endpoints.write': 'endpoint.manage', 'vulns.read': 'vulnerability.view',
+    'vulns.write': 'vulnerability.manage', 'soar.read': 'soar.view', 'soar.write': 'soar.execute',
+    'rules.read': 'rules.view', 'playbooks.read': 'playbooks.view',
+    'analytics.read': 'analytics.view', 'reports.read': 'reports.view', 'audit.read': 'audit.view',
+    'users.read': 'users.view', 'admin.users': 'users.manage', 'admin.roles': 'roles.manage',
+    'admin.sources': 'sources.manage', 'admin.integrations': 'integrations.manage',
+    'admin.config': 'system.configure', 'roles.read': 'roles.view',
+    'sources.read': 'sources.view', 'integrations.read': 'system.view'
+  };
+  function canonicalPerm(p) {
+    const key = String(p || '').trim();
+    if (PERM_ALIASES[key]) return PERM_ALIASES[key];
+    if (S.perms.indexOf(key) >= 0 || /^[a-z_]+\.[a-z_]+$/.test(key)) return key;
+    if (/\.read$/.test(key) && S.perms.indexOf(key.replace(/\.read$/, '.view')) >= 0) return key.replace(/\.read$/, '.view');
+    if (/\.write$/.test(key) && S.perms.indexOf(key.replace(/\.write$/, '.update')) >= 0) return key.replace(/\.write$/, '.update');
+    return key;
+  }
+  const can = p => S.perms.indexOf(canonicalPerm(p)) >= 0;
+  const canAny = list => (list || []).some(can);
   const sev = v => U.sev ? U.sev(v) : '<span class="badge">' + esc(v || 'info') + '</span>';
   const statusBadge = v => U.status ? U.status(v) : '<span class="badge">' + esc(v) + '</span>';
   const empty = msg => U.empty ? U.empty(msg) : '<div class="empty">' + esc(msg) + '</div>';
@@ -84,8 +124,9 @@
     } catch (e) {
       throw new Error('Verbindung zur SOC-API nicht verfügbar');
     }
-    if (res.status === 401 && !path.endsWith('/auth/login')) {
-      logout();
+    if (res.status === 401 && !opts.skipAuthRedirect && !path.endsWith('/auth/login') &&
+        !path.endsWith('/auth/emergency') && S.token) {
+      dropSession(false, 'Sitzung abgelaufen – bitte neu anmelden');
       throw new Error('Sitzung abgelaufen');
     }
     const text = await res.text();
@@ -121,53 +162,240 @@
 
   // ---------- Session, Shell, Health ----------
 
-  async function login(form) {
-    const fd = new FormData(form);
-    try {
-      const data = await api('/api/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({
-          username: fd.get('username'), password: fd.get('password'), mfa_code: fd.get('mfa_code') || ''
-        })
-      });
-      S.token = data.token;
-      localStorage.setItem('soc-token', data.token);
-      S.user = data.user;
-      S.perms = data.permissions || [];
-      $('#login-error').textContent = '';
-      showShell();
-      route();
-      connectWS();
-      refreshChrome();
-    } catch (e) { $('#login-error').textContent = e.message; }
+  function setLoginNotice(msg, info) {
+    const node = $('#login-error');
+    if (!node) return;
+    node.textContent = msg || '';
+    node.classList.toggle('info', !!info && !!msg);
   }
 
-  function logout() {
-    if (S.token) api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  function fieldValue(id) {
+    const node = document.getElementById(id);
+    return node ? String(node.value || '').trim() : '';
+  }
+
+  function rawFieldValue(id) {
+    const node = document.getElementById(id);
+    return node ? node.value : '';
+  }
+
+  function selectedValues(id) {
+    const node = document.getElementById(id);
+    if (!node) return [];
+    return Array.from(node.options || []).filter(o => o.selected).map(o => o.value).filter(Boolean);
+  }
+
+  function safeSvg(markup) {
+    return String(markup || '')
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(['"]).*?\1/gi, '');
+  }
+
+  function oneTimeModal(title, sub, values, notice, footer) {
+    const list = (values || []).map(c => '<div class="mono">' + esc(c) + '</div>').join('');
+    openModal(modalHead(title, sub) +
+      '<div class="notice critical">' + esc(notice) + '</div>' +
+      '<div class="recovery-list">' + (list || '<span class="muted">Keine Werte erzeugt</span>') + '</div>' +
+      (footer || '<div class="row-actions" style="margin-top:14px"><button class="btn primary" data-act="close-modal">Schließen</button></div>'));
+  }
+
+  function recoveryCodesModal(codes, footer) {
+    oneTimeModal('Recovery-Codes', 'Nur einmal sichtbar – bitte sicher aufbewahren', codes,
+      'Diese Codes werden nicht erneut angezeigt. Jeder Code ist nur einmal gültig.', footer);
+  }
+
+  const VIEW_ACCESS = {
+    users: 'users.view', roles: 'roles.view', permissions: 'permissions.view',
+    policies: 'policies.view', sessions: 'sessions.view', login_history: 'security_log.view',
+    security_log: 'security_log.view', sources: 'sources.view',
+    integrations: 'integrations.manage', config: 'system.configure'
+  };
+
+  function applyNavPermissions() {
+    $$('nav a[data-view]').forEach(a => {
+      const required = VIEW_ACCESS[a.dataset.view];
+      a.classList.toggle('hidden', !!required && !can(required));
+    });
+    $$('.nav-group').forEach(group => {
+      const section = document.querySelector('.nav-section[data-section="' + group.dataset.navGroup + '"]');
+      if (!section) return;
+      const hasVisible = Array.from(section.querySelectorAll('a')).some(a => !a.classList.contains('hidden'));
+      group.classList.toggle('hidden', !hasVisible);
+      section.classList.toggle('hidden', !hasVisible);
+    });
+  }
+
+  async function performLogin(payload, silent) {
+    try {
+      const data = await api('/api/auth/login', {
+        method: 'POST', body: JSON.stringify(payload), skipAuthRedirect: true
+      });
+      S.pendingAuth = {
+        username: payload.username, password: payload.password,
+        mfa_code: payload.mfa_code || '', recovery_code: payload.recovery_code || ''
+      };
+      await applyAuth(data);
+      return S.scope === 'full';
+    } catch (e) {
+      if (!silent) setLoginNotice(e.message);
+      return false;
+    }
+  }
+
+  async function login(form) {
+    const fd = new FormData(form);
+    await performLogin({
+      username: String(fd.get('username') || '').trim(),
+      password: String(fd.get('password') || ''),
+      mfa_code: String(fd.get('mfa_code') || '').trim(),
+      recovery_code: String(fd.get('recovery_code') || '').trim()
+    }, false);
+  }
+
+  async function applyAuth(data) {
+    S.token = data.token || '';
+    if (S.token) localStorage.setItem('soc-token', S.token);
+    S.scope = data.scope || 'full';
+    S.sid = data.sid || '';
+    S.mustChangePassword = !!data.must_change_password;
+    S.mfaRequired = !!data.mfa_enrollment_required || S.scope === 'mfa_enrollment';
+    let user = data.user;
+    if (!user && S.token) {
+      try { user = await api('/api/auth/me', { skipAuthRedirect: true }); } catch (_) { user = null; }
+    }
+    S.user = user || { username: (S.pendingAuth || {}).username || '', role: '' };
+    S.perms = data.permissions || (user && user.permissions) || [];
+    setLoginNotice('');
+    if (!S.token) return;
+    if (S.scope === 'password_reset' || S.mustChangePassword) {
+      openForcedPasswordModal();
+      return;
+    }
+    if (S.scope === 'mfa_enrollment' || S.mfaRequired) {
+      openMfaSetupModal('enrollment');
+      return;
+    }
+    showShell();
+    route();
+    connectWS();
+    refreshChrome();
+  }
+
+  function openForcedPasswordModal() {
+    openModal(modalHead('Passwort ändern', 'Ein einmaliges oder temporäres Passwort muss jetzt ersetzt werden') +
+      '<div class="notice critical">Aus Sicherheitsgründen ist die Sitzung eingeschränkt, bis das Passwort geändert wurde. Danach erfolgt eine automatische Neuanmeldung.</div>' +
+      '<div class="form-grid"><div><label>Aktuelles Passwort</label><input id="pw-old" type="password" value="' +
+      esc((S.pendingAuth && S.pendingAuth.password) || '') + '"></div>' +
+      '<div><label>Neues Passwort (min. 12)</label><input id="pw-new" type="password"></div>' +
+      '<div><label>Neues Passwort wiederholen</label><input id="pw-new2" type="password"></div></div>' +
+      '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="pw-save">Passwort speichern und neu anmelden</button>' +
+      '<button class="btn ghost" data-act="logout">Abmelden</button></div>');
+  }
+
+  function openMfaSetupModal(mode) {
+    const reverify = mode === 'profile' && !!(S.user && S.user.mfa_enabled);
+    S.iam.mfaMode = mode;
+    openModal(modalHead('MFA einrichten', 'TOTP mit Authenticator-App') +
+      (mode === 'enrollment'
+        ? '<div class="notice info">MFA ist für dieses Konto erforderlich. Nach der Einrichtung erfolgt die Neuanmeldung mit einem frischen Code.</div>'
+        : '') +
+      '<div class="form-grid"><div><label>Passwort zur Bestätigung</label><input id="mfa-pass" type="password" value="' +
+      esc((S.pendingAuth && S.pendingAuth.password) || '') + '"></div>' +
+      (reverify ? '<div><label>Aktueller MFA-Code</label><input id="mfa-current-code" inputmode="numeric"></div>' +
+        '<div><label>Recovery-Code (alternativ)</label><input id="mfa-current-recovery" autocomplete="off"></div>' : '') +
+      '</div><div class="row-actions" style="margin-top:12px">' +
+      '<button class="btn primary" data-mact="mfa-generate">Secret erzeugen</button></div>');
+  }
+
+  async function emergencyLogin() {
+    const username = fieldValue('login-user');
+    const recovery_code = fieldValue('login-recovery');
+    if (!username || !recovery_code) {
+      setLoginNotice('Für den Notfallzugang werden Benutzername/E-Mail und Recovery-Code benötigt.');
+      return;
+    }
+    try {
+      const data = await api('/api/auth/emergency', {
+        method: 'POST', body: JSON.stringify({ username: username, recovery_code: recovery_code }),
+        skipAuthRedirect: true
+      });
+      S.pendingAuth = { username: username, password: '', mfa_code: '', recovery_code: recovery_code };
+      await applyAuth(data);
+    } catch (e) { setLoginNotice(e.message); }
+  }
+
+  async function requestPasswordReset() {
+    const username = fieldValue('login-user');
+    if (!username) { setLoginNotice('Bitte zuerst Benutzername oder E-Mail eingeben.'); return; }
+    try {
+      const r = await api('/api/auth/password-reset/request', {
+        method: 'POST', body: JSON.stringify({ username: username })
+      });
+      const msg = (r && r.notice) || 'Reset-Anfrage angenommen. Ein Super Admin muss den Reset freigeben.';
+      setLoginNotice(msg, true);
+      toast(msg, 'ok');
+    } catch (e) { setLoginNotice(e.message); }
+  }
+
+  async function finishReauth(username, password) {
+    dropSession(false);
+    $('#login-user').value = username || '';
+    $('#login-pass').value = password || '';
+    $('#login-mfa').value = '';
+    $('#login-recovery').value = '';
+    setLoginNotice('Sitzungssystem gewechselt – erneute Anmeldung läuft …', true);
+    const ok = await performLogin({
+      username: username || '', password: password || '', mfa_code: '', recovery_code: ''
+    }, true);
+    if (!ok) setLoginNotice('Erneute Anmeldung erforderlich – bitte MFA-Code eingeben und Anmelden klicken.', true);
+  }
+
+  function dropSession(showLogin, message) {
     S.token = '';
     S.user = null;
     S.perms = [];
+    S.scope = 'full';
+    S.sid = '';
+    S.mustChangePassword = false;
+    S.mfaRequired = false;
     S.health = null;
     S.feed = [];
     S.notifItems = [];
+    S.iam = {};
     localStorage.removeItem('soc-token');
     if (S.ws) { S.ws.close(); S.ws = null; }
+    S.wsConnected = false;
+    closeModal();
     $('#notif-panel').classList.add('hidden');
     $('#search-results').classList.add('hidden');
     $('#app-shell').classList.add('hidden');
     $('#login-screen').classList.remove('hidden');
+    if (message) setLoginNotice(message);
+  }
+
+  async function logout() {
+    const token = S.token;
+    if (token) {
+      try { await api('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }); } catch (_) { /* lokale Abmeldung trotzdem */ }
+    }
+    dropSession(false);
+    $('#login-pass').value = '';
+    $('#login-mfa').value = '';
+    $('#login-recovery').value = '';
+    setLoginNotice('Abgemeldet.', true);
   }
 
   function showShell() {
     $('#login-screen').classList.add('hidden');
     $('#app-shell').classList.remove('hidden');
-    $('#user-name').textContent = S.user.full_name || S.user.username;
-    $('#user-role').textContent = S.user.role_label || S.user.role;
+    $('#user-name').textContent = (S.user && (S.user.full_name || S.user.username)) || '–';
+    $('#user-role').textContent = (S.user && (S.user.role_label || S.user.role)) || '–';
     const pill = $('#pill-status');
     pill.textContent = 'SYSTEM PRÜFUNG';
     pill.className = 'pill';
+    applyNavPermissions();
     const quick = $('#quick-critical');
-    if (quick) quick.classList.toggle('hidden', !can('incidents.read'));
+    if (quick) quick.classList.toggle('hidden', !can('incidents.view'));
   }
 
   function setPillStatus(status) {
@@ -225,11 +453,13 @@
   }
 
   function connectWS() {
-    if (!S.token || S.ws) return;
+    if (!S.token || S.ws || S.scope !== 'full') return;
     const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
-    const socket = new WebSocket(scheme + location.host + '/ws/live?token=' + encodeURIComponent(S.token));
+    const socket = new WebSocket(scheme + location.host + '/ws/live');
     S.ws = socket;
     socket.onopen = () => {
+      // Authentifizierung als erste Nachricht – niemals als URL-Parameter.
+      socket.send(JSON.stringify({ type: 'auth', token: S.token }));
       S.wsConnected = true;
       setLiveIndicator(true);
     };
@@ -275,8 +505,11 @@
     network: 'Network Security', endpoints: 'Endpoint Security', vulnerabilities: 'Vulnerability Mgmt',
     soar: 'SOAR', rules: 'Automatisierungsregeln', playbooks: 'Playbooks',
     explorer: 'Event Explorer', analytics: 'Security Analytics', reports: 'Reports',
-    audit: 'Audit Trail', users: 'Benutzerverwaltung', roles: 'Rollen & Berechtigungen',
-    sources: 'Datenquellen', integrations: 'Integrationen', config: 'Systemkonfiguration'
+    audit: 'Audit Trail', users: 'Benutzerverwaltung', roles: 'Rollen',
+    permissions: 'Berechtigungskatalog', policies: 'Sicherheitsrichtlinien',
+    sessions: 'Sitzungen', login_history: 'Anmeldehistorie', security_log: 'Sicherheitsprotokoll',
+    profile: 'Mein Profil', sources: 'Datenquellen', integrations: 'Integrationen',
+    config: 'Systemkonfiguration'
   };
   const GROUPS = {
     dashboard: 'COMMAND CENTER', live: 'COMMAND CENTER', alarms: 'COMMAND CENTER',
@@ -284,8 +517,10 @@
     network: 'SECURITY OPERATIONS', endpoints: 'SECURITY OPERATIONS', vulnerabilities: 'SECURITY OPERATIONS',
     soar: 'AUTOMATION', rules: 'AUTOMATION', playbooks: 'AUTOMATION',
     explorer: 'ANALYSE', analytics: 'ANALYSE', reports: 'ANALYSE', audit: 'ANALYSE',
-    users: 'ADMINISTRATION', roles: 'ADMINISTRATION', sources: 'ADMINISTRATION',
-    integrations: 'ADMINISTRATION', config: 'ADMINISTRATION'
+    users: 'ADMINISTRATION', roles: 'ADMINISTRATION', permissions: 'ADMINISTRATION',
+    policies: 'ADMINISTRATION', sessions: 'ADMINISTRATION', login_history: 'ADMINISTRATION',
+    security_log: 'ADMINISTRATION', sources: 'ADMINISTRATION',
+    integrations: 'ADMINISTRATION', config: 'ADMINISTRATION', profile: 'ACCOUNT'
   };
 
   function navigate(view, filters) {
@@ -306,6 +541,10 @@
     $('#notif-panel').classList.add('hidden');
     $('#notif-btn').setAttribute('aria-expanded', 'false');
     $('#search-results').classList.add('hidden');
+    if (VIEW_ACCESS[view] && !can(VIEW_ACCESS[view])) {
+      $('#main').innerHTML = empty('Keine Berechtigung für diese Ansicht');
+      return;
+    }
     $('#main').innerHTML = loading();
     try {
       await VIEWS[view]();
@@ -972,33 +1211,6 @@
 
   // ---------- ADMINISTRATION ----------
 
-  VIEWS.users = async function () {
-    const d = await api('/api/admin/users');
-    $('#main').innerHTML = '<div class="view-head"><div><h1>SOC-Team</h1>' +
-      '<div class="sub">Benutzer, Rollen und MFA-Status. Zuweisungen berücksichtigen Rolle und MFA.</div></div>' +
-      '<div class="spacer"></div>' +
-      (can('admin.users') ? '<button class="btn primary" data-act="new-user">Benutzer anlegen</button>' : '') + '</div>' +
-      panel('Benutzer', table([
-        { t: 'Benutzername', r: r => esc(r.username) }, { t: 'Name', r: r => esc(r.full_name || '–') },
-        { t: 'Rolle', r: r => esc(r.role_label) },
-        { t: 'MFA', r: r => r.mfa_enabled ? '<span class="ok">aktiv</span>' : '<span class="warn">inaktiv</span>' },
-        { t: 'Aktiv', r: r => r.active ? 'ja' : 'nein' }, { t: 'Fehlversuche', r: r => num(r.failed_logins) },
-        { t: 'Letzte Anmeldung', ts: true, r: r => short(r.last_login) },
-        { t: 'Aktion', r: r => can('admin.users') ? '<button class="btn small" data-user-edit="' + r.id + '">Bearbeiten</button>' : '–' }
-      ], d.items, { empty: 'Keine Benutzer sichtbar' }));
-  };
-
-  VIEWS.roles = async function () {
-    const d = await api('/api/admin/roles');
-    $('#main').innerHTML = '<div class="view-head"><div><h1>Rollen &amp; Berechtigungen</h1>' +
-      '<div class="sub">Fein granulare Rechte je SOC-Rolle.</div></div></div>' +
-      panel('Rollenmatrix', table([
-        { t: 'Rolle', r: r => '<b>' + esc(r.label) + '</b>' },
-        { t: 'Schlüssel', r: r => '<span class="mono">' + esc(r.role) + '</span>' },
-        { t: 'Berechtigungen', r: r => r.permissions.map(p => '<span class="badge">' + esc(p) + '</span>').join(' ') }
-      ], d.items, { empty: 'Keine Rollen verfügbar' }));
-  };
-
   VIEWS.sources = async function () {
     const d = await api('/api/admin/sources');
     $('#main').innerHTML = '<div class="view-head"><div><h1>Datenquellen</h1>' +
@@ -1049,10 +1261,592 @@
           '<button class="btn small" data-act="clear-demo">Demodaten entfernen</button></div>' : '')) + '</div>';
   };
 
+  // ---------- IAM: Listen, Tabellen und Dialoge ----------
+
+  function roleBadges(roles) {
+    const list = roles || [];
+    return list.length ? list.map(r => '<span class="badge">' + esc(r) + '</span>').join(' ') : '<span class="dim">–</span>';
+  }
+
+  function permBadges(list) {
+    const items = list || [];
+    if (!items.length) return '<span class="dim">Keine</span>';
+    const shown = items.slice(0, 6).map(p => '<span class="badge">' + esc(p) + '</span>').join(' ');
+    return shown + (items.length > 6 ? ' <span class="dim">+' + (items.length - 6) + '</span>' : '');
+  }
+
+  function resultBadge(value) {
+    const cls = { success: 'low', ok: 'low', active: 'low', failure: 'critical', denied: 'critical',
+      warning: 'high', mfa_enrollment: 'high', mfa_failed: 'high', disabled: '' }[String(value || '').toLowerCase()] || '';
+    return '<span class="badge ' + cls + '">' + esc(String(value || '–').replaceAll('_', ' ')) + '</span>';
+  }
+
+  function shortId(value) {
+    const s = String(value || '');
+    if (!s) return '–';
+    return '<span class="mono dim" title="' + esc(s) + '">' + esc(s.slice(0, 14)) + (s.length > 14 ? '…' : '') + '</span>';
+  }
+
+  function iamSessionsTable(items, withUser, own) {
+    return table([
+      { t: 'Benutzer', r: r => withUser ? esc(r.username || '–') : '–' },
+      { t: 'Sitzung', r: r => shortId(r.jti) },
+      { t: 'Erstellt', ts: true, r: r => short(r.created_at) },
+      { t: 'Zuletzt gesehen', ts: true, r: r => short(r.last_seen_at) },
+      { t: 'IP', r: r => esc(r.ip || '–') },
+      { t: 'User-Agent', r: r => '<span class="iam-cell">' + esc(r.user_agent || '–') + '</span>' },
+      { t: 'Scope', r: r => esc(r.scope || 'full') },
+      { t: 'Status', r: r => r.revoked ? resultBadge('revoked') : (r.expired ? resultBadge('expired') : resultBadge('active')) },
+      { t: 'Aktion', r: r => own && !r.revoked && !r.current ?
+        '<button class="btn small danger" data-iam="my-session-revoke" data-sid="' + esc(r.jti) + '">Widerrufen</button>' :
+        ((withUser && !r.revoked && can('sessions.revoke')) ?
+          '<button class="btn small danger" data-iam="admin-session-revoke" data-id="' + esc(r.user_id) +
+          '" data-sid="' + esc(r.jti) + '">Widerrufen</button>' : '–') }
+    ], items, { empty: 'Keine Sitzungen erfasst', compact: true });
+  }
+
+  function loginHistoryTable(items, withUser) {
+    return table([
+      { t: 'Zeit', ts: true, r: r => short(r.ts) },
+      { t: 'Benutzer', r: r => withUser ? esc(r.username || '–') : '–' },
+      { t: 'Ergebnis', r: r => resultBadge(r.result) },
+      { t: 'IP', r: r => esc(r.ip || '–') },
+      { t: 'User-Agent', r: r => '<span class="iam-cell">' + esc(r.user_agent || '–') + '</span>' },
+      { t: 'Methode', r: r => esc(r.method || '–') },
+      { t: 'Correlation', r: r => shortId(r.correlation_id) },
+      { t: 'Sitzung', r: r => shortId(r.session_id) },
+      { t: 'Grund', r: r => '<span class="iam-cell">' + esc(r.failure_reason || '–') + '</span>' }
+    ], items, { empty: 'Keine Anmeldungen im gewählten Filter', compact: true });
+  }
+
+  function securityTable(items, withUser) {
+    return table([
+      { t: 'Zeit', ts: true, r: r => short(r.ts) },
+      { t: 'Benutzer', r: r => withUser ? esc(r.username || '–') : '–' },
+      { t: 'Ereignis', r: r => esc(r.event_type) },
+      { t: 'Ergebnis', r: r => resultBadge(r.result) },
+      { t: 'IP', r: r => esc(r.ip || '–') },
+      { t: 'User-Agent', r: r => '<span class="iam-cell">' + esc(r.user_agent || '–') + '</span>' },
+      { t: 'Beschreibung', r: r => '<span class="iam-cell">' + esc(r.description || '–') + '</span>' },
+      { t: 'Correlation', r: r => shortId(r.correlation_id) },
+      { t: 'Sitzung', r: r => shortId(r.session_id) }
+    ], items, { empty: 'Keine Sicherheitseinträge im gewählten Filter', compact: true });
+  }
+
+  function permissionChecklist(items, selected, id) {
+    const chosen = selected || [];
+    if (!items || !items.length) return empty('Kein Berechtigungskatalog verfügbar');
+    return '<div class="iam-perm-list" id="' + esc(id || 'iam-perms') + '">' + items.map(p =>
+      '<label class="' + (p.critical ? 'critical' : '') + '"><input type="checkbox" value="' + esc(p.permission) + '"' +
+      (chosen.indexOf(p.permission) >= 0 ? ' checked' : '') + '><span><span class="mono">' +
+      esc(p.permission) + '</span> – ' + esc(p.label) + (p.critical ? ' <b>(kritisch)</b>' : '') +
+      '</span></label>').join('') + '</div>';
+  }
+
+  function findUser(id) {
+    return (S.iam.users || []).find(u => String(u.id) === String(id)) || null;
+  }
+
+  function roleOptions(roles, primary, selected) {
+    const chosen = selected || [];
+    return roles.map(r => '<option value="' + esc(r.role_key) + '"' +
+      (r.role_key === primary ? ' selected' : '') + '>' + esc(r.label || r.role_key) + '</option>').join('') +
+      (roles.some(r => r.role_key === primary) ? '' :
+        '<option value="' + esc(primary) + '" selected>' + esc(primary) + '</option>');
+  }
+
+  function roleMultiOptions(roles, selected) {
+    const chosen = selected || [];
+    return roles.map(r => '<option value="' + esc(r.role_key) + '"' +
+      (chosen.indexOf(r.role_key) >= 0 ? ' selected' : '') + '>' + esc(r.label || r.role_key) + '</option>').join('');
+  }
+
+  function isSuperAdmin() {
+    const u = S.user || {};
+    return ((u.roles || []).concat([u.role])).some(r => r === 'admin' || r === 'super_admin');
+  }
+
+  function userActions(u) {
+    const out = [];
+    const id = esc(u.id);
+    const self = String(u.id) === String((S.user || {}).id);
+    if (can('users.update')) out.push('<button class="btn small" data-iam="user-edit" data-id="' + id + '">Bearbeiten</button>');
+    if (can('users.reset_password') && !self) {
+      out.push('<button class="btn small" data-iam="user-password-reset" data-id="' + id + '">Passwort-Reset</button>');
+      out.push('<button class="btn small" data-iam="user-mfa-reset" data-id="' + id + '">MFA-Reset</button>');
+    }
+    if (can('users.reset_password') && !self && isSuperAdmin() &&
+        ((u.roles || []).concat([u.role])).some(r => r === 'admin' || r === 'super_admin')) {
+      out.push('<button class="btn small" data-iam="user-emergency-code" data-id="' + id + '">Notfallcode</button>');
+    }
+    if (can('users.update') && !self) {
+      out.push('<button class="btn small" data-iam="user-unlock" data-id="' + id + '">Entsperren</button>');
+      ['active', 'disabled', 'archived'].forEach(s => {
+        if (s !== u.status) out.push('<button class="btn small" data-iam="user-status" data-id="' + id +
+          '" data-status="' + s + '">' + { active: 'Aktivieren', disabled: 'Deaktivieren', archived: 'Archivieren' }[s] + '</button>');
+      });
+    }
+    if (can('sessions.view')) out.push('<button class="btn small" data-iam="user-sessions" data-id="' + id + '">Sitzungen</button>');
+    if (can('sessions.revoke')) out.push('<button class="btn small danger" data-iam="user-revoke-sessions" data-id="' + id + '">Sitzungen widerrufen</button>');
+    if (can('users.view')) out.push('<button class="btn small" data-iam="user-login-history" data-id="' + id + '">Login-Historie</button>');
+    if (can('permissions.view')) out.push('<button class="btn small" data-iam="user-permissions" data-id="' + id + '">Rechte</button>');
+    return out.length ? '<div class="row-actions iam-actions">' + out.join('') + '</div>' : '–';
+  }
+
+  function iamRoleList() {
+    if (S.iam.roleItems && S.iam.roleItems.length) return S.iam.roleItems;
+    return Object.keys(S.iam.roles || {}).map(k => ({ role_key: k, label: S.iam.roles[k] }));
+  }
+
+  async function iamCatalog() {
+    if (S.iam.catalog) return S.iam.catalog;
+    if (!can('permissions.view')) return [];
+    try { S.iam.catalog = (await api('/api/admin/permissions')).items || []; } catch (_) { S.iam.catalog = []; }
+    return S.iam.catalog;
+  }
+
+  VIEWS.users = async function () {
+    const d = await api('/api/admin/users');
+    S.iam.users = d.items || [];
+    S.iam.roles = d.roles || {};
+    if (can('roles.view')) {
+      try { S.iam.roleItems = (await api('/api/admin/roles')).items || []; } catch (_) { /* Rollenliste optional */ }
+    }
+    const roles = iamRoleList();
+    const q = (S.filters.user_q || '').toLowerCase();
+    const status = S.filters.user_status || '';
+    const rows = S.iam.users.filter(u => {
+      const hay = [u.username, u.full_name, u.email, (u.roles || []).join(' ')].join(' ').toLowerCase();
+      return (!q || hay.indexOf(q) >= 0) && (!status || u.status === status);
+    });
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Benutzerverwaltung</h1>' +
+      '<div class="sub">Konten, Rollen, MFA-Status und Sitzungen aus der eigenen IAM-Datenbank.</div></div>' +
+      '<div class="spacer"></div>' + (can('users.create') ?
+        '<button class="btn primary" data-iam="user-new">Benutzer anlegen</button>' : '') + '</div>' +
+      toolbar([
+        { key: 'user_q', label: 'Suche', placeholder: 'Benutzer, Name, E-Mail, Rolle …' },
+        { key: 'user_status', label: 'Status', type: 'select', options: [
+          ['', 'Alle'], ['active', 'Aktiv'], ['disabled', 'Deaktiviert'], ['archived', 'Archiviert']] }
+      ]) +
+      panel('Benutzer (' + rows.length + ')', table([
+        { t: 'Benutzername', r: r => '<b>' + esc(r.username) + '</b>' },
+        { t: 'Name', r: r => esc(r.full_name || [r.first_name, r.last_name].filter(Boolean).join(' ') || '–') },
+        { t: 'Rollen', r: r => roleBadges(r.roles) },
+        { t: 'Primärrolle', r: r => '<span class="mono">' + esc(r.role) + '</span>' },
+        { t: 'Status', r: r => resultBadge(r.status || (r.active ? 'active' : 'disabled')) },
+        { t: 'MFA', r: r => r.mfa_enabled ? '<span class="badge low">aktiv</span>' :
+          '<span class="badge">inaktiv</span>' + (r.mfa_required ? ' <span class="badge high">pflicht</span>' : '') },
+        { t: 'Fehlversuche', num: true, r: r => num(r.failed_logins) },
+        { t: 'Letzte Anmeldung', ts: true, r: r => short(r.last_login) },
+        { t: 'Aktion', r: r => userActions(r) }
+      ], rows, { empty: 'Keine Benutzer für die gewählten Filter' }));
+  };
+
+  VIEWS.roles = async function () {
+    const d = await api('/api/admin/roles');
+    S.iam.roleItems = d.items || [];
+    await iamCatalog();
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Rollen</h1>' +
+      '<div class="sub">Rollen mit Labels, Beschreibung und kanonischen Berechtigungen.</div></div>' +
+      '<div class="spacer"></div>' + (can('roles.manage') ?
+        '<button class="btn primary" data-iam="role-new">Rolle anlegen</button>' : '') + '</div>' +
+      (can('roles.manage') ? '<div class="notice info">Rollen dürfen nur von Super Admins angelegt oder kritisch verändert werden.</div>' : '') +
+      panel('Rollen', table([
+        { t: 'Rolle', r: r => '<b>' + esc(r.label) + '</b>' },
+        { t: 'Schlüssel', r: r => '<span class="mono">' + esc(r.role_key) + '</span>' },
+        { t: 'Beschreibung', r: r => '<span class="iam-cell">' + esc(r.description || '–') + '</span>' },
+        { t: 'Typ', r: r => r.system_role ? '<span class="badge">System</span>' : '<span class="badge new">custom</span>' },
+        { t: 'Aktiv', r: r => r.active ? '<span class="ok">ja</span>' : '<span class="dim">nein</span>' },
+        { t: 'Berechtigungen', r: r => permBadges(r.permissions) },
+        { t: 'Aktion', r: r => can('roles.manage') ?
+          '<button class="btn small" data-iam="role-edit" data-key="' + esc(r.role_key) + '">Bearbeiten</button>' : '–' }
+      ], S.iam.roleItems, { empty: 'Keine Rollen verfügbar' }));
+  };
+
+  VIEWS.permissions = async function () {
+    const d = await api('/api/admin/permissions');
+    S.iam.catalog = d.items || [];
+    const q = (S.filters.perm_q || '').toLowerCase();
+    const critical = S.filters.perm_critical || '';
+    const rows = S.iam.catalog.filter(p =>
+      (!q || (p.permission + ' ' + p.label).toLowerCase().indexOf(q) >= 0) &&
+      (!critical || String(!!p.critical) === critical));
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Berechtigungskatalog</h1>' +
+      '<div class="sub">Kanonische Rechte des Servers. Kritische Rechte dürfen nur Super Admins vergeben.</div></div></div>' +
+      toolbar([
+        { key: 'perm_q', label: 'Suche', placeholder: 'Permission oder Label …' },
+        { key: 'perm_critical', label: 'Kritikalität', type: 'select', options: [
+          ['', 'Alle'], ['true', 'Nur kritische'], ['false', 'Nur normale']] }
+      ]) +
+      panel('Berechtigungen (' + rows.length + ')', table([
+        { t: 'Permission', r: r => '<span class="mono">' + esc(r.permission) + '</span>' },
+        { t: 'Bezeichnung', r: r => esc(r.label) },
+        { t: 'Kritisch', r: r => r.critical ? '<span class="badge critical">ja</span>' : '<span class="dim">nein</span>' }
+      ], rows, { empty: 'Keine Berechtigungen für die gewählten Filter' }));
+  };
+
+  VIEWS.policies = async function () {
+    const d = await api('/api/admin/policies');
+    S.iam.policies = d.items || {};
+    const keys = Object.keys(S.iam.policies).sort();
+    const rows = keys.map(k => {
+      const v = S.iam.policies[k];
+      const type = Array.isArray(v) ? 'list' : (typeof v === 'boolean' ? 'bool' : (typeof v === 'number' ? 'number' : 'text'));
+      const id = 'pol-' + k.replace(/[^a-zA-Z0-9_-]/g, '_');
+      let input;
+      if (type === 'bool') input = '<select id="' + id + '" data-pol-type="bool"><option value="true"' +
+        (v ? ' selected' : '') + '>ja</option><option value="false"' + (!v ? ' selected' : '') + '>nein</option></select>';
+      else if (type === 'list') input = '<input id="' + id + '" data-pol-type="list" value="' +
+        esc(v.join(', ')) + '" placeholder="kommagetrennt">';
+      else input = '<input id="' + id + '" data-pol-type="' + type + '" type="' +
+        (type === 'number' ? 'number' : 'text') + '" value="' + esc(String(v)) + '">';
+      return '<div class="policy-row"><label for="' + id + '">' + esc(k) + ' <span class="dim">(' + type + ')</span></label>' +
+        input + (can('policies.manage') ? '<button class="btn small" data-iam="policy-save" data-key="' +
+          esc(k) + '">Speichern</button>' : '') + '</div>';
+    }).join('');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Sicherheitsrichtlinien</h1>' +
+      '<div class="sub">Zahlen, Schalter und Rollenlisten – Änderungen werden sofort serverseitig geprüft und protokolliert.</div></div></div>' +
+      panel('Richtlinien', rows ? '<div class="policy-grid">' + rows + '</div>' : empty('Keine Richtlinien verfügbar'));
+  };
+
+  VIEWS.sessions = async function () {
+    const p = new URLSearchParams();
+    if (S.filters.sess_user) p.set('username', S.filters.sess_user);
+    const d = await api('/api/admin/sessions?' + p.toString());
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Sitzungen</h1>' +
+      '<div class="sub">Alle aktiven und widerrufenen Sitzungen – inklusive IP, User-Agent und Scope.</div></div></div>' +
+      toolbar([{ key: 'sess_user', label: 'Benutzer', placeholder: 'Benutzername …' }]) +
+      panel('Sitzungen (' + d.total + ')', iamSessionsTable(d.items, true));
+  };
+
+  VIEWS.login_history = async function () {
+    const p = new URLSearchParams({ limit: '200' });
+    if (S.filters.lh_user) p.set('username', S.filters.lh_user);
+    if (S.filters.lh_result) p.set('result', S.filters.lh_result);
+    const d = await api('/api/admin/login-history?' + p.toString());
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Anmeldehistorie</h1>' +
+      '<div class="sub">Anmeldeversuche mit Ergebnis, IP, User-Agent und Correlation-ID.</div></div></div>' +
+      toolbar([
+        { key: 'lh_user', label: 'Benutzer', placeholder: 'Benutzername …' },
+        { key: 'lh_result', label: 'Ergebnis', type: 'select', options: [
+          ['', 'Alle'], ['success', 'Erfolg'], ['failure', 'Fehlgeschlagen'],
+          ['mfa_enrollment', 'MFA-Einrichtung']] }
+      ]) + panel('Anmeldungen (' + d.total + ')', loginHistoryTable(d.items, true));
+  };
+
+  VIEWS.security_log = async function () {
+    const p = new URLSearchParams({ limit: '200' });
+    if (S.filters.sl_type) p.set('event_type', S.filters.sl_type);
+    if (S.filters.sl_result) p.set('result', S.filters.sl_result);
+    const [d, req] = await Promise.all([
+      api('/api/admin/security-log?' + p.toString()),
+      can('users.reset_password') ? api('/api/admin/password-reset-requests?limit=20') : Promise.resolve({ items: [] })
+    ]);
+    const openRequests = (req.items || []).filter(r => r.status === 'open');
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Sicherheitsprotokoll</h1>' +
+      '<div class="sub">IAM-Ereignisse mit Ergebnis, Correlation-ID und verantwortlicher Sitzung.</div></div></div>' +
+      toolbar([
+        { key: 'sl_type', label: 'Ereignis', placeholder: 'z. B. login_success' },
+        { key: 'sl_result', label: 'Ergebnis', type: 'select', options: [
+          ['', 'Alle'], ['success', 'Erfolg'], ['failure', 'Fehlgeschlagen'],
+          ['warning', 'Warnung'], ['denied', 'Verweigert']] }
+      ]) +
+      panel('Sicherheitsereignisse (' + d.total + ')', securityTable(d.items, true)) +
+      '<div style="margin-top:14px">' + panel('Offene Passwort-Reset-Anfragen', table([
+        { t: 'Zeit', ts: true, r: r => short(r.ts) },
+        { t: 'Benutzer', r: r => esc(r.username) },
+        { t: 'IP', r: r => esc(r.ip || '–') },
+        { t: 'Status', r: r => resultBadge(r.status) },
+        { t: 'Aktion', r: r => can('users.reset_password') && r.user_id ?
+          '<button class="btn small" data-iam="user-password-reset" data-id="' + esc(r.user_id) +
+          '">Reset ausstellen</button>' : '–' }
+      ], openRequests, { empty: 'Keine offenen Reset-Anfragen' })) + '</div>';
+  };
+
+  VIEWS.profile = async function () {
+    const [me, sessions, hist, sec, rc] = await Promise.all([
+      api('/api/auth/me'),
+      api('/api/auth/sessions'),
+      api('/api/auth/login-history?limit=50'),
+      api('/api/auth/security-log?limit=50'),
+      api('/api/auth/mfa/recovery-codes')
+    ]);
+    S.user = me;
+    S.perms = me.permissions || S.perms;
+    applyNavPermissions();
+    $('#user-name').textContent = me.full_name || me.username;
+    $('#user-role').textContent = me.role_label || me.role;
+    const facts = [
+      ['Benutzername', me.username], ['Name', me.full_name || [me.first_name, me.last_name].filter(Boolean).join(' ') || '–'],
+      ['E-Mail', me.email || '–'], ['Rollen', (me.roles || []).join(', ') || me.role],
+      ['Primärrolle', me.role_label || me.role], ['MFA', me.mfa_enabled ? 'aktiviert' : 'nicht aktiviert'],
+      ['MFA-Pflicht', me.mfa_required ? 'ja' : 'nein'],
+      ['Passwortwechsel fällig', me.must_change_password ? 'ja' : 'nein'],
+      ['Letzte Anmeldung', short(me.last_login)],
+      ['Recovery-Codes', rc.unused + ' unbenutzt / ' + rc.total + ' gesamt']
+    ];
+    $('#main').innerHTML = '<div class="view-head"><div><h1>Mein Profil</h1>' +
+      '<div class="sub">Eigene Daten, MFA, Sitzungen und Anmeldeaktivität aus der IAM-Datenbank.</div></div>' +
+      '<div class="spacer"></div><div class="row-actions">' +
+      '<button class="btn" data-iam="profile-edit">Profil bearbeiten</button>' +
+      '<button class="btn" data-act="change-password">Passwort ändern</button>' +
+      (me.mfa_enabled ? '<button class="btn" data-iam="mfa-disable">MFA deaktivieren</button>' +
+        '<button class="btn" data-iam="mfa-regen">Recovery-Codes neu erzeugen</button>' :
+        '<button class="btn primary" data-iam="mfa-setup">MFA einrichten</button>') +
+      '<button class="btn danger" data-iam="my-sessions-revoke-all">Alle Sitzungen widerrufen</button>' +
+      '</div></div>' +
+      '<div class="grid two">' +
+      panel('Konto', '<div class="detail-grid">' + facts.map(([k, v]) =>
+        '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>') +
+      panel('Effektive Rechte (' + S.perms.length + ')', '<div class="tagline">' +
+        S.perms.map(p => '<span class="badge">' + esc(p) + '</span>').join(' ') + '</div>') + '</div>' +
+      '<div style="margin-top:14px">' + panel('Eigene Sitzungen', iamSessionsTable(sessions.items || [], false, true)) + '</div>' +
+      '<div class="grid two" style="margin-top:14px">' +
+      panel('Eigene Anmeldehistorie', loginHistoryTable(hist.items || [], false)) +
+      panel('Eigenes Sicherheitsprotokoll', securityTable(sec.items || [], false)) + '</div>';
+  };
+
+  // ---------- IAM: Dialoge und Aktionen ----------
+
+  function openUserModal(u) {
+    const roles = iamRoleList();
+    const isNew = !u;
+    const prefix = isNew ? 'un' : 'ue2';
+    const primary = isNew ? 'analyst_l1' : u.role;
+    const selected = isNew ? [primary] : (u.roles || [primary]);
+    const self = !isNew && String(u.id) === String((S.user || {}).id);
+    const disabled = self ? ' disabled' : '';
+    const roleSelect = '<select id="' + prefix + '-role"' + disabled + '>' +
+      roleOptions(roles, primary, selected) + '</select>';
+    const multiSelect = '<select id="' + prefix + '-roles" multiple size="5"' + disabled + '>' +
+      roleMultiOptions(roles, selected) + '</select>';
+    const body = '<div class="form-grid">' +
+      (isNew ? '<div><label>Benutzername</label><input id="un-user"></div>' +
+        '<div><label>Passwort (min. 12)</label><input id="un-pass" type="password"></div>' : '') +
+      '<div><label>Primärrolle</label>' + roleSelect + '</div>' +
+      '<div><label>Weitere Rollen (Mehrfachauswahl)</label>' + multiSelect + '</div>' +
+      '<div><label>Vollständiger Name</label><input id="' + prefix + '-full" value="' + esc((u && u.full_name) || '') + '"></div>' +
+      '<div><label>Vorname</label><input id="' + prefix + '-first" value="' + esc((u && u.first_name) || '') + '"></div>' +
+      '<div><label>Nachname</label><input id="' + prefix + '-last" value="' + esc((u && u.last_name) || '') + '"></div>' +
+      '<div><label>E-Mail</label><input id="' + prefix + '-mail" type="email" value="' + esc((u && u.email) || '') + '"></div>' +
+      (isNew ? '<div><label>Aktiv</label><select id="un-active"><option value="1">ja</option>' +
+        '<option value="0">nein</option></select></div>' : '') +
+      '<div><label>MFA-Pflicht</label><select id="' + prefix + '-mfa-required"' + disabled + '>' +
+        '<option value="0"' + (!(u && u.mfa_required) ? ' selected' : '') + '>nein</option>' +
+        '<option value="1"' + ((u && u.mfa_required) ? ' selected' : '') + '>ja</option></select></div>' +
+      (!isNew ? '<div><label>Status</label><select id="ue2-status"' + disabled + '>' +
+        ['active', 'disabled', 'archived'].map(s => '<option value="' + s + '"' +
+          (u.status === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div>' +
+        '<div><label>Konto entsperren</label><input type="checkbox" id="ue2-unlock"' + disabled + '></div>' +
+        '<div><label>Nach Speichern Sitzungen widerrufen</label><input type="checkbox" id="ue2-revoke"' + disabled + '></div>' : '') +
+      '</div>' + (self ? '<div class="notice info">Eigene administrative Attribute (Rollen, Status, MFA) können nicht geändert werden.</div>' : '') +
+      '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="' +
+      (isNew ? 'iam-user-create' : 'iam-user-save') + '"' + (isNew ? '' : ' data-id="' + esc(u.id) + '"') + '>' +
+      (isNew ? 'Benutzer anlegen' : 'Änderungen speichern') + '</button></div>';
+    openModal(modalHead(isNew ? 'Benutzer anlegen' : 'Benutzer ' + u.username,
+      isNew ? 'Konto mit Rollen und MFA-Option' : 'Rollen, Status und Kontodaten') + body);
+  }
+
+  async function openUserPermsModal(id) {
+    const user = findUser(id);
+    const catalog = await iamCatalog();
+    const d = await api('/api/admin/users/' + encodeURIComponent(id) + '/permissions');
+    const grants = d.grants || [];
+    const byPerm = {};
+    grants.forEach(g => { byPerm[g.permission] = g.effect; });
+    const catalogOptions = catalog.map(p => '<option value="' + esc(p.permission) + '">' +
+      esc(p.permission) + ' – ' + esc(p.label) + '</option>').join('');
+    openModal(modalHead('Rechte: ' + (user ? user.username : id), 'Direkte Grants und effektive Rechte') +
+      '<h3>Direkte Zuweisungen</h3>' +
+      table([
+        { t: 'Permission', r: r => '<span class="mono">' + esc(r.permission) + '</span>' },
+        { t: 'Wirkung', r: r => resultBadge(r.effect) },
+        { t: 'Zugewiesen', ts: true, r: r => short(r.granted_at) },
+        { t: 'Aktion', r: r => can('permissions.manage') && String(user && user.id) !== String((S.user || {}).id) ?
+          '<button class="btn small danger" data-iam="perm-revoke" data-id="' + esc(id) +
+          '" data-permission="' + esc(r.permission) + '">Entziehen</button>' : '–' }
+      ], grants, { empty: 'Keine direkten Rechte zugewiesen' }) +
+      (can('permissions.manage') && String(user && user.id) !== String((S.user || {}).id) ?
+        '<div class="form-grid" style="margin-top:12px"><div><label>Permission</label><select id="up-perm">' +
+        catalogOptions + '</select></div><div><label>Wirkung</label><select id="up-effect">' +
+        '<option value="allow">allow</option><option value="deny">deny</option></select></div></div>' +
+        '<div class="row-actions" style="margin-top:10px"><button class="btn primary" data-mact="iam-perm-grant" data-id="' +
+        esc(id) + '">Recht vergeben</button></div>' : '') +
+      '<h3 style="margin-top:16px">Rollen</h3><div class="tagline">' + roleBadges(d.roles) + '</div>' +
+      '<h3 style="margin-top:14px">Effektive Rechte (' + (d.effective || []).length + ')</h3><div class="tagline">' +
+      permBadges(d.effective) + '</div>');
+  }
+
+  function openRoleModal(role) {
+    const isNew = !role;
+    const prefix = isNew ? 'nr2' : 'ro2';
+    const selected = isNew ? [] : (role.permissions || []);
+    openModal(modalHead(isNew ? 'Rolle anlegen' : 'Rolle ' + role.role_key,
+      isNew ? 'Neue Rolle mit Berechtigungen' : (role.description || 'Berechtigungen bearbeiten')) +
+      '<div class="form-grid"><div><label>Role Key</label><input id="nr2-key"' +
+      (isNew ? '' : ' disabled value="' + esc(role.role_key) + '"') + '></div>' +
+      '<div><label>Label</label><input id="' + prefix + '-label" value="' + esc((role && role.label) || '') + '"></div>' +
+      '<div><label>Beschreibung</label><input id="' + prefix + '-desc" value="' + esc((role && role.description) || '') + '"></div>' +
+      (isNew ? '' : '<div><label>Aktiv</label><select id="ro2-active">' +
+        '<option value="1"' + (role.active ? ' selected' : '') + '>ja</option>' +
+        '<option value="0"' + (!role.active ? ' selected' : '') + '>nein</option></select></div>') +
+      '</div><h3 style="margin-top:14px">Berechtigungen</h3>' +
+      permissionChecklist(S.iam.catalog || [], selected, prefix + '-perms') +
+      '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="' +
+      (isNew ? 'iam-role-create' : 'iam-role-save') + '"' + (isNew ? '' : ' data-key="' + esc(role.role_key) + '"') +
+      '>' + (isNew ? 'Rolle anlegen' : 'Rolle speichern') + '</button></div>');
+  }
+
+  function openProfileModal() {
+    const me = S.user || {};
+    openModal(modalHead('Profil bearbeiten', 'Eigene Kontodaten') +
+      '<div class="form-grid"><div><label>Vorname</label><input id="pf-first" value="' + esc(me.first_name || '') + '"></div>' +
+      '<div><label>Nachname</label><input id="pf-last" value="' + esc(me.last_name || '') + '"></div>' +
+      '<div><label>E-Mail</label><input id="pf-mail" type="email" value="' + esc(me.email || '') + '"></div></div>' +
+      '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="iam-profile-save">Speichern</button></div>');
+  }
+
+  function checkedPermissions(id) {
+    const node = document.getElementById(id);
+    if (!node) return [];
+    return Array.from(node.querySelectorAll('input[type=checkbox]:checked')).map(i => i.value);
+  }
+
+  async function handleIamAction(btn) {
+    const act = btn.dataset.iam;
+    const id = btn.dataset.id;
+    try {
+      if (act === 'user-new') { openUserModal(null); return; }
+      if (act === 'user-edit') { const u = findUser(id); if (u) openUserModal(u); return; }
+      if (act === 'user-status') {
+        if (!confirm('Status für diesen Benutzer wirklich ändern?')) return;
+        const status = btn.dataset.status;
+        await api('/api/admin/users/' + encodeURIComponent(id), {
+          method: 'PUT', body: JSON.stringify({ status: status, active: status === 'active' })
+        });
+        toast('Status aktualisiert', 'ok'); route(); return;
+      }
+      if (act === 'user-unlock') {
+        await api('/api/admin/users/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify({ unlock: true }) });
+        toast('Konto entsperrt', 'ok'); route(); return;
+      }
+      if (act === 'user-password-reset') {
+        const r = await api('/api/admin/users/' + encodeURIComponent(id) + '/password-reset', { method: 'POST' });
+        oneTimeModal('Temporäres Passwort', 'Nur einmal anzeigen und sicher übermitteln', [r.temporary_password],
+          r.notice || 'Das temporäre Passwort wird nicht erneut angezeigt. Der Benutzer muss es beim nächsten Login ändern.',
+          '<div class="row-actions" style="margin-top:14px"><button class="btn primary" data-act="close-modal">Notiert</button>' +
+          '<button class="btn" data-act="refresh">Aktualisieren</button></div>');
+        toast('Temporäres Passwort einmalig erzeugt', 'warn');
+        return;
+      }
+      if (act === 'user-emergency-code') {
+        if (!confirm('Einmaligen Notfallcode für diesen Super Admin ausstellen? Alle Sessions werden widerrufen.')) return;
+        const r = await api('/api/admin/users/' + encodeURIComponent(id) + '/emergency-code', { method: 'POST' });
+        oneTimeModal('Einmaliger Notfallcode', 'Nur für Super Admins – nach Verwendung sofort Passwort ändern',
+          [r.recovery_code],
+          r.notice || 'Der Code wird nur einmal angezeigt und verfällt nach der ersten Verwendung.',
+          '<div class="row-actions" style="margin-top:14px"><button class="btn primary" data-act="close-modal">Notiert</button></div>');
+        return;
+      }
+      if (act === 'user-mfa-reset') {
+        if (!confirm('MFA dieses Benutzers zurücksetzen? Alle Sessions werden widerrufen.')) return;
+        await api('/api/admin/users/' + encodeURIComponent(id) + '/mfa-reset', { method: 'POST' });
+        toast('MFA zurückgesetzt – Benutzer muss sie erneut einrichten', 'warn'); route(); return;
+      }
+      if (act === 'user-revoke-sessions') {
+        if (!confirm('Alle Sitzungen dieses Benutzers widerrufen?')) return;
+        const r = await api('/api/admin/users/' + encodeURIComponent(id) + '/sessions', { method: 'DELETE' });
+        toast((r.revoked || 0) + ' Sitzung(en) widerrufen', 'ok'); closeModal(); route(); return;
+      }
+      if (act === 'user-login-history') {
+        const d = await api('/api/admin/users/' + encodeURIComponent(id) + '/login-history?limit=100');
+        openModal(modalHead('Login-Historie', 'Benutzer-ID ' + id) +
+          loginHistoryTable(d.items || [], false));
+        return;
+      }
+      if (act === 'user-sessions') {
+        const d = await api('/api/admin/users/' + encodeURIComponent(id) + '/sessions');
+        openModal(modalHead('Sitzungen', 'Benutzer-ID ' + id) +
+          iamSessionsTable(d.items || [], false) +
+          (can('sessions.revoke') ? '<div class="row-actions" style="margin-top:12px">' +
+            '<button class="btn danger" data-iam="user-revoke-sessions" data-id="' + esc(id) +
+            '">Alle Sitzungen widerrufen</button></div>' : ''));
+        return;
+      }
+      if (act === 'user-permissions') { await openUserPermsModal(id); return; }
+      if (act === 'admin-session-revoke') {
+        if (!confirm('Diese Sitzung widerrufen?')) return;
+        await api('/api/admin/users/' + encodeURIComponent(id) + '/sessions/' + encodeURIComponent(btn.dataset.sid),
+          { method: 'DELETE' });
+        toast('Sitzung widerrufen', 'ok'); route(); return;
+      }
+      if (act === 'perm-revoke') {
+        await api('/api/admin/users/' + encodeURIComponent(id) + '/permissions/' +
+          encodeURIComponent(btn.dataset.permission), { method: 'DELETE' });
+        toast('Recht entzogen', 'ok'); await openUserPermsModal(id); return;
+      }
+      if (act === 'role-new') { await iamCatalog(); openRoleModal(null); return; }
+      if (act === 'role-edit') {
+        await iamCatalog();
+        const role = (S.iam.roleItems || []).find(r => r.role_key === btn.dataset.key);
+        if (role) openRoleModal(role);
+        return;
+      }
+      if (act === 'policy-save') {
+        const node = document.getElementById('pol-' + String(btn.dataset.key).replace(/[^a-zA-Z0-9_-]/g, '_'));
+        if (!node) return;
+        const type = node.dataset.polType;
+        let value;
+        if (type === 'bool') value = node.value === 'true';
+        else if (type === 'number') value = Number(node.value);
+        else if (type === 'list') value = node.value.split(',').map(s => s.trim()).filter(Boolean);
+        else value = node.value;
+        await api('/api/admin/policies/' + encodeURIComponent(btn.dataset.key), {
+          method: 'PUT', body: JSON.stringify({ value: value })
+        });
+        toast('Richtlinie gespeichert', 'ok'); route(); return;
+      }
+      if (act === 'profile-edit') { openProfileModal(); return; }
+      if (act === 'mfa-setup') { openMfaSetupModal('profile'); return; }
+      if (act === 'mfa-disable') {
+        openModal(modalHead('MFA deaktivieren', 'Alle Sitzungen werden widerrufen') +
+          '<div class="form-grid"><div><label>Passwort</label><input id="md-pass" type="password"></div>' +
+          '<div><label>MFA-Code</label><input id="md-code" inputmode="numeric"></div>' +
+          '<div><label>Recovery-Code (alternativ)</label><input id="md-recovery"></div></div>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn danger" data-mact="mfa-disable-confirm">MFA deaktivieren</button></div>');
+        return;
+      }
+      if (act === 'mfa-regen') {
+        openModal(modalHead('Recovery-Codes neu erzeugen', 'Bisherige Codes werden ungültig') +
+          '<div class="form-grid"><div><label>Passwort</label><input id="mr-pass" type="password"></div>' +
+          '<div><label>MFA-Code</label><input id="mr-code" inputmode="numeric"></div></div>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="mfa-regen-confirm">Codes erzeugen</button></div>');
+        return;
+      }
+      if (act === 'mfa-relogin') {
+        dropSession(false);
+        setLoginNotice('MFA ist aktiviert – bitte mit einem neuen Code anmelden.', true);
+        setTimeout(() => { const n = $('#login-mfa'); if (n) n.focus(); }, 0);
+        return;
+      }
+      if (act === 'my-session-revoke') {
+        await api('/api/auth/sessions/' + encodeURIComponent(btn.dataset.sid), { method: 'DELETE' });
+        toast('Sitzung widerrufen', 'ok'); route(); return;
+      }
+      if (act === 'my-sessions-revoke-all') {
+        if (!confirm('Alle eigenen Sitzungen widerrufen? Sie werden anschließend abgemeldet.')) return;
+        const r = await api('/api/auth/sessions', { method: 'DELETE' });
+        dropSession(false);
+        setLoginNotice((r.revoked || 0) + ' Sitzung(en) widerrufen – bitte neu anmelden.', true);
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
   // ---------- Aktionen ----------
 
   async function doAction(btn) {
     const act = btn.dataset.act;
+    if (act === 'logout') return logout();
     if (act === 'close-modal') return closeModal();
     if (act === 'refresh') { await route(); refreshChrome(); return; }
     if (act === 'toggle-live') {
@@ -1082,20 +1876,14 @@
       '<div><label>IP-Adressen</label><input id="ni-ips" placeholder="1.2.3.4"></div>' +
       '<div><label>Beschreibung</label><textarea id="ni-desc"></textarea></div></div>' +
       '<div style="margin-top:12px"><button class="btn primary" data-mact="ni-save">Incident anlegen</button></div>');
-    if (act === 'new-user') return openModal(modalHead('Benutzer anlegen') +
-      '<div class="form-grid"><div><label>Benutzername</label><input id="nu-user"></div>' +
-      '<div><label>Passwort (min. 12)</label><input id="nu-pass" type="password"></div>' +
-      '<div><label>Rolle</label><select id="nu-role">' +
-      ['analyst_l1', 'analyst_l2', 'analyst_l3', 'soc_manager', 'auditor', 'read_only', 'admin'].map(r => '<option>' + r + '</option>').join('') +
-      '</select></div><div><label>Name</label><input id="nu-name"></div><div><label>E-Mail</label><input id="nu-mail" type="email"></div></div>' +
-      '<div style="margin-top:12px"><button class="btn primary" data-mact="nu-save">Benutzer anlegen</button></div>');
+    if (act === 'new-user') { await iamCatalog(); return openUserModal(null); }
     if (act === 'new-rule') return openModal(modalHead('Neue SOAR-Regel') +
       '<div class="form-grid"><div><label>ID</label><input id="nr-id" placeholder="rule-id"></div>' +
       '<div><label>Name</label><input id="nr-name"></div>' +
       '<div><label>Trigger (JSON)</label><textarea id="nr-trigger">{"severity":["high"],"min_count":3,"window_seconds":300}</textarea></div>' +
       '<div><label>Aktionen (JSON)</label><textarea id="nr-actions">[{"type":"notify","target":"soc-manager"}]</textarea></div></div>' +
       '<div style="margin-top:12px"><button class="btn primary" data-mact="nr-save">Regel speichern</button></div>');
-    if (act === 'profile') return showProfile();
+    if (act === 'profile') return navigate('profile');
     if (act === 'settings') return showSettings();
     if (act === 'toggle-density') {
       S.compact = !S.compact;
@@ -1103,13 +1891,13 @@
       localStorage.setItem('soc-compact', S.compact ? '1' : '0');
       return showSettings();
     }
-    if (act === 'change-password') return openModal(modalHead('Passwort ändern') +
+    if (act === 'change-password') return openModal(modalHead('Passwort ändern',
+      'Nach der Änderung werden alle Sitzungen widerrufen und eine automatische Neuanmeldung versucht') +
       '<div class="form-grid"><div><label>Aktuelles Passwort</label><input id="pw-old" type="password"></div>' +
-      '<div><label>Neues Passwort (min. 12)</label><input id="pw-new" type="password"></div></div>' +
+      '<div><label>Neues Passwort (min. 12)</label><input id="pw-new" type="password"></div>' +
+      '<div><label>Neues Passwort wiederholen</label><input id="pw-new2" type="password"></div></div>' +
       '<div style="margin-top:12px"><button class="btn primary" data-mact="pw-save">Passwort speichern</button></div>');
-    if (act === 'mfa-setup') return openModal(modalHead('MFA einrichten', 'TOTP mit Authenticator-App') +
-      '<div class="form-grid"><div><label>Passwort zur Bestätigung</label><input id="mfa-pass" type="password"></div></div>' +
-      '<div style="margin-top:12px"><button class="btn primary" data-mact="mfa-generate">Secret erzeugen</button></div>');
+    if (act === 'mfa-setup') return openMfaSetupModal('profile');
     if (act === 'notif-mode') {
       S.notifMode = btn.dataset.mode || 'unread';
       $$('#notif-panel [data-act="notif-mode"]').forEach(b =>
@@ -1129,20 +1917,6 @@
       if (S.view === 'audit') route();
       return;
     }
-  }
-
-  function showProfile() {
-    const u = S.user || {};
-    openModal(modalHead('Benutzerprofil', 'Angaben aus der eigenen SOC-Datenbank') +
-      '<div class="detail-grid">' + [
-        ['Benutzername', u.username], ['Name', u.full_name || '–'], ['Rolle', u.role_label || u.role],
-        ['MFA', u.mfa_enabled ? 'aktiv' : 'inaktiv'], ['E-Mail', u.email || '–'],
-        ['Letzte Anmeldung', short(u.last_login)]
-      ].map(([k, v]) => '<div class="detail-item"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' +
-      '<h3 style="margin:12px 0 6px">Berechtigungen</h3><div class="tagline">' +
-      S.perms.map(p => '<span class="badge">' + esc(p) + '</span>').join(' ') + '</div>' +
-      '<div class="row-actions" style="margin-top:14px"><button class="btn" data-act="change-password">Passwort ändern</button>' +
-      '<button class="btn" data-act="mfa-setup">MFA einrichten</button></div>');
   }
 
   function showSettings() {
@@ -1218,37 +1992,116 @@
       } else if (act === 'cfg-save') {
         await api('/api/admin/config/' + encodeURIComponent(val('cfg-key')), { method: 'PUT', body: JSON.stringify({ value: val('cfg-value') }) });
         toast('Einstellung gespeichert', 'ok');
-      } else if (act === 'ue-save') {
-        await api('/api/admin/users/' + encodeURIComponent(btn.dataset.id), { method: 'PUT', body: JSON.stringify({ role: val('ue-role'), full_name: val('ue-name'), email: val('ue-mail'), active: val('ue-active') === '1' }) });
-        closeModal(); toast('Benutzer aktualisiert', 'ok');
-      } else if (act === 'ue-unlock') {
-        await api('/api/admin/users/' + encodeURIComponent(btn.dataset.id), { method: 'PUT', body: JSON.stringify({ unlock: true }) });
-        toast('Konto entsperrt', 'ok');
-        return;
       } else if (act === 'ni-save') {
         await api('/api/incidents', { method: 'POST', body: JSON.stringify({ title: val('ni-title'), severity: val('ni-sev'), category: val('ni-cat'), systems: val('ni-systems'), ips: val('ni-ips'), description: val('ni-desc') }) });
         closeModal(); toast('Incident angelegt', 'ok');
-      } else if (act === 'nu-save') {
-        await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ username: val('nu-user'), password: val('nu-pass'), role: val('nu-role'), full_name: val('nu-name'), email: val('nu-mail') }) });
-        closeModal(); toast('Benutzer angelegt', 'ok');
       } else if (act === 'nr-save') {
         await api('/api/soar/rules', { method: 'POST', body: JSON.stringify({ id: val('nr-id'), name: val('nr-name'), trigger: JSON.parse(val('nr-trigger')), actions: JSON.parse(val('nr-actions')) }) });
         closeModal(); toast('Regel gespeichert', 'ok');
+      } else if (act === 'iam-user-create') {
+        const rawPass = document.getElementById('un-pass');
+        const primary = val('un-role');
+        const roles = Array.from(new Set([primary].concat(selectedValues('un-roles')))).filter(Boolean);
+        await api('/api/admin/users', { method: 'POST', body: JSON.stringify({
+          username: val('un-user'), password: rawPass ? rawPass.value : '',
+          role: primary, roles: roles, full_name: val('un-full'),
+          first_name: val('un-first'), last_name: val('un-last'), email: val('un-mail'),
+          active: val('un-active') === '1', mfa_required: val('un-mfa-required') === '1'
+        }) });
+        closeModal(); toast('Benutzer angelegt', 'ok');
+      } else if (act === 'iam-user-save') {
+        const id = btn.dataset.id;
+        const self = String(id) === String((S.user || {}).id);
+        const payload = {
+          full_name: val('ue2-full'), first_name: val('ue2-first'),
+          last_name: val('ue2-last'), email: val('ue2-mail')
+        };
+        if (!self) {
+          const primary = val('ue2-role');
+          payload.role = primary;
+          payload.roles = Array.from(new Set([primary].concat(selectedValues('ue2-roles')))).filter(Boolean);
+          payload.status = val('ue2-status');
+          payload.active = payload.status === 'active';
+          payload.mfa_required = val('ue2-mfa-required') === '1';
+          const unlock = document.getElementById('ue2-unlock');
+          const revoke = document.getElementById('ue2-revoke');
+          payload.unlock = !!(unlock && unlock.checked);
+          payload.revoke_sessions = !!(revoke && revoke.checked);
+        }
+        await api('/api/admin/users/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(payload) });
+        closeModal(); toast('Benutzer aktualisiert', 'ok');
+      } else if (act === 'iam-perm-grant') {
+        await api('/api/admin/users/' + encodeURIComponent(btn.dataset.id) + '/permissions', {
+          method: 'POST', body: JSON.stringify({ permission: val('up-perm'), effect: val('up-effect') })
+        });
+        toast('Recht vergeben', 'ok'); await openUserPermsModal(btn.dataset.id); return;
+      } else if (act === 'iam-role-create') {
+        await api('/api/admin/roles', { method: 'POST', body: JSON.stringify({
+          role_key: val('nr2-key'), label: val('nr2-label'), description: val('nr2-desc'),
+          permissions: checkedPermissions('nr2-perms')
+        }) });
+        closeModal(); toast('Rolle angelegt', 'ok');
+      } else if (act === 'iam-role-save') {
+        const node = document.getElementById('ro2-active');
+        await api('/api/admin/roles/' + encodeURIComponent(btn.dataset.key), { method: 'PATCH', body: JSON.stringify({
+          label: val('ro2-label'), description: val('ro2-desc'),
+          active: node ? node.value === '1' : true, permissions: checkedPermissions('ro2-perms')
+        }) });
+        closeModal(); toast('Rolle gespeichert', 'ok');
+      } else if (act === 'iam-profile-save') {
+        await api('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({
+          first_name: val('pf-first'), last_name: val('pf-last'), email: val('pf-mail')
+        }) });
+        closeModal(); toast('Profil gespeichert', 'ok');
       } else if (act === 'pw-save') {
-        await api('/api/auth/password', { method: 'POST', body: JSON.stringify({ old_password: val('pw-old'), new_password: val('pw-new') }) });
-        closeModal(); toast('Passwort geändert – andere Sitzungen widerrufen', 'ok');
+        const pwNode = document.getElementById('pw-new');
+        const newPw = pwNode ? pwNode.value : '';
+        const confirmNode = document.getElementById('pw-new2');
+        if (confirmNode && confirmNode.value !== newPw) throw new Error('Neue Passwörter stimmen nicht überein');
+        await api('/api/auth/password', { method: 'POST', body: JSON.stringify({
+          old_password: rawFieldValue('pw-old'), new_password: newPw
+        }) });
+        closeModal();
+        const username = (S.user && S.user.username) || (S.pendingAuth && S.pendingAuth.username) || '';
+        toast('Passwort geändert – Neuanmeldung läuft', 'ok');
+        await finishReauth(username, newPw);
         return;
       } else if (act === 'mfa-generate') {
-        const r = await api('/api/auth/mfa/setup', { method: 'POST', body: JSON.stringify({ password: val('mfa-pass') }) });
-        openModal(modalHead('MFA-Secret', 'Secret einmalig anzeigen und in der Authenticator-App erfassen') +
-          '<div class="notice info"><span class="mono">' + esc(r.secret) + '</span></div>' +
-          '<p class="muted">URI: <span class="mono">' + esc(r.uri) + '</span></p>' +
-          '<div class="form-grid"><div><label>6-stelliger Code</label><input id="mfa-code" inputmode="numeric"></div></div>' +
-          '<div style="margin-top:12px"><button class="btn primary" data-mact="mfa-enable">MFA aktivieren</button></div>');
+        const payload = { password: rawFieldValue('mfa-pass') };
+        if (fieldValue('mfa-current-code')) payload.code = fieldValue('mfa-current-code');
+        if (fieldValue('mfa-current-recovery')) payload.recovery_code = fieldValue('mfa-current-recovery');
+        const r = await api('/api/auth/mfa/setup', { method: 'POST', body: JSON.stringify(payload) });
+        openModal(modalHead('MFA-Secret', 'QR-Code scannen, Secret prüfen und mit einem frischen Code bestätigen') +
+          '<div class="qr-box">' + safeSvg(r.qr_svg) + '</div>' +
+          '<div class="notice info">Secret: <span class="mono">' + esc(r.secret) + '</span></div>' +
+          '<p class="muted mono">URI: ' + esc(r.uri) + '</p>' +
+          '<div class="form-grid"><div><label>6-stelliger Code aus der App</label><input id="mfa-code" inputmode="numeric"></div></div>' +
+          '<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-mact="mfa-enable">MFA aktivieren</button>' +
+          '<button class="btn ghost" data-act="close-modal">Abbrechen</button></div>');
         return;
       } else if (act === 'mfa-enable') {
-        await api('/api/auth/mfa/enable', { method: 'POST', body: JSON.stringify({ code: val('mfa-code') }) });
-        closeModal(); toast('MFA aktiviert', 'ok');
+        const r = await api('/api/auth/mfa/enable', { method: 'POST', body: JSON.stringify({ code: val('mfa-code') }) });
+        const enrollment = S.iam.mfaMode === 'enrollment';
+        recoveryCodesModal(r.recovery_codes, '<div class="row-actions" style="margin-top:14px">' +
+          (enrollment ? '<button class="btn primary" data-iam="mfa-relogin">Neu anmelden</button>' :
+            '<button class="btn primary" data-mact="mfa-done">Fertig</button>') + '</div>');
+        toast('MFA aktiviert', 'ok');
+        return;
+      } else if (act === 'mfa-done') {
+        closeModal(); route(); refreshChrome(); return;
+      } else if (act === 'mfa-regen-confirm') {
+        const r = await api('/api/auth/mfa/recovery-codes', { method: 'POST', body: JSON.stringify({
+          password: rawFieldValue('mr-pass'), code: fieldValue('mr-code')
+        }) });
+        recoveryCodesModal(r.recovery_codes);
+        return;
+      } else if (act === 'mfa-disable-confirm') {
+        const password = rawFieldValue('md-pass');
+        const payload = { password: password, code: fieldValue('md-code'), recovery_code: fieldValue('md-recovery') };
+        const r = await api('/api/auth/mfa/disable', { method: 'POST', body: JSON.stringify(payload) });
+        toast('MFA deaktiviert', 'ok');
+        if (r.relogin_required) await finishReauth((S.user || {}).username || '', password);
+        else { closeModal(); route(); }
         return;
       } else if (act === 'int-save') {
         const payload = {};
@@ -1425,6 +2278,8 @@
     }
     const notifOpen = e.target.closest('[data-notif-open]');
     if (notifOpen) { openNotificationRef(notifOpen.dataset.notifOpen, notifOpen.dataset.refId); return; }
+    const iamBtn = e.target.closest('[data-iam]');
+    if (iamBtn) { await handleIamAction(iamBtn); return; }
     const btn = e.target.closest('[data-act]');
     if (btn) { await doAction(btn); return; }
     const mb = e.target.closest('[data-mact]');
@@ -1499,19 +2354,9 @@
     }
     const uE = e.target.closest('[data-user-edit]');
     if (uE) {
-      const [d, r] = await Promise.all([api('/api/admin/users'), api('/api/admin/roles')]);
+      const d = await api('/api/admin/users');
       const u = d.items.find(x => String(x.id) === uE.dataset.userEdit);
-      if (!u) return;
-      openModal(modalHead('Benutzer ' + u.username) + '<div class="form-grid">' +
-        '<div><label>Rolle</label><select id="ue-role">' + r.items.map(x =>
-          '<option value="' + esc(x.role) + '"' + (x.role === u.role ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') +
-        '</select></div><div><label>Name</label><input id="ue-name" value="' + esc(u.full_name || '') + '"></div>' +
-        '<div><label>E-Mail</label><input id="ue-mail" value="' + esc(u.email || '') + '"></div>' +
-        '<div><label>Aktiv</label><select id="ue-active"><option value="1"' + (u.active ? ' selected' : '') + '>ja</option>' +
-        '<option value="0"' + (!u.active ? ' selected' : '') + '>nein</option></select></div>' +
-        '<div><label>MFA</label><span class="badge ' + (u.mfa_enabled ? 'low' : '') + '">' + (u.mfa_enabled ? 'aktiv' : 'inaktiv') + '</span></div>' +
-        '<div><label>Sperre</label><button class="btn small" data-mact="ue-unlock" data-id="' + u.id + '">Entsperren</button></div></div>' +
-        '<div style="margin-top:12px"><button class="btn primary" data-mact="ue-save" data-id="' + u.id + '">Änderungen speichern</button></div>');
+      if (u) { S.iam.users = d.items; S.iam.roles = d.roles || {}; openUserModal(u); }
       return;
     }
     const rT = e.target.closest('[data-rule-toggle]');
@@ -1618,6 +2463,8 @@
   window.addEventListener('hashchange', route);
 
   $('#login-form').addEventListener('submit', e => { e.preventDefault(); login(e.target); });
+  $('#login-reset-btn').addEventListener('click', requestPasswordReset);
+  $('#login-emergency-btn').addEventListener('click', emergencyLogin);
   $('#logout-btn').addEventListener('click', logout);
   $('#menu-toggle').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
   $('#collapse-btn').addEventListener('click', () => {
@@ -1625,7 +2472,7 @@
     localStorage.setItem('soc-collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
   });
   $('#settings-btn').addEventListener('click', () => showSettings());
-  $('#profile-btn').addEventListener('click', () => showProfile());
+  $('#profile-btn').addEventListener('click', () => navigate('profile'));
   $('#quick-critical').addEventListener('click', () => navigate('incidents', { inc_sev: 'critical' }));
   $('#notif-btn').addEventListener('click', async () => {
     const panel = $('#notif-panel');
@@ -1645,9 +2492,20 @@
   if (S.compact) document.body.classList.add('compact');
 
   if (S.token) {
-    api('/api/auth/me').then(u => {
+    api('/api/auth/me', { skipAuthRedirect: true }).then(u => {
       S.user = u;
       S.perms = u.permissions || [];
+      S.pendingAuth = null;
+      if (u.must_change_password) {
+        S.scope = 'password_reset';
+        openForcedPasswordModal();
+        return;
+      }
+      if (u.mfa_required && !u.mfa_enabled) {
+        S.scope = 'mfa_enrollment';
+        openMfaSetupModal('enrollment');
+        return;
+      }
       showShell();
       route();
       connectWS();

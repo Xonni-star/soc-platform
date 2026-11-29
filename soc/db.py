@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -22,15 +22,29 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash TEXT NOT NULL,
-  salt TEXT NOT NULL,
-  role TEXT NOT NULL,
+  salt TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'read_only',
   full_name TEXT NOT NULL DEFAULT '',
+  first_name TEXT NOT NULL DEFAULT '',
+  last_name TEXT NOT NULL DEFAULT '',
   email TEXT NOT NULL DEFAULT '',
   mfa_secret TEXT,
   mfa_enabled INTEGER NOT NULL DEFAULT 0,
-  active INTEGER NOT NULL DEFAULT 1,
+  mfa_required INTEGER NOT NULL DEFAULT 0,
+  must_change_password INTEGER NOT NULL DEFAULT 0,
+  totp_last_counter INTEGER NOT NULL DEFAULT 0,
   failed_logins INTEGER NOT NULL DEFAULT 0,
+  failed_mfa INTEGER NOT NULL DEFAULT 0,
+  mfa_locked_until TEXT,
   locked_until TEXT,
+  emergency_code_hash TEXT,
+  emergency_code_salt TEXT,
+  emergency_code_used_at TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  active INTEGER NOT NULL DEFAULT 1,
+  iam_version INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT,
+  archived_at TEXT,
   created_at TEXT NOT NULL,
   last_login TEXT
 );
@@ -41,8 +55,18 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at TEXT NOT NULL,
   revoked INTEGER NOT NULL DEFAULT 0,
   ip TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  last_seen_at TEXT,
+  absolute_expires_at TEXT,
+  csrf_hash TEXT NOT NULL DEFAULT '',
+  version INTEGER NOT NULL DEFAULT 1,
+  scope TEXT NOT NULL DEFAULT 'full',
+  revoked_at TEXT,
+  revoke_reason TEXT NOT NULL DEFAULT '',
   FOREIGN KEY(user_id) REFERENCES users(id)
 );
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ts TEXT NOT NULL,
@@ -358,6 +382,116 @@ CREATE TABLE IF NOT EXISTS notification_reads (
   FOREIGN KEY(notification_id) REFERENCES notifications(id)
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient);
+
+-- Phase 3: IAM, RBAC, Policies und Sicherheitsprotokoll
+CREATE TABLE IF NOT EXISTS roles (
+  role_key TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  system_role INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS role_permissions (
+  role_key TEXT NOT NULL,
+  permission TEXT NOT NULL,
+  PRIMARY KEY(role_key, permission),
+  FOREIGN KEY(role_key) REFERENCES roles(role_key) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_role_permissions_role ON role_permissions(role_key);
+CREATE TABLE IF NOT EXISTS user_roles (
+  user_id INTEGER NOT NULL,
+  role_key TEXT NOT NULL,
+  assigned_by INTEGER,
+  assigned_at TEXT NOT NULL,
+  PRIMARY KEY(user_id, role_key),
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY(role_key) REFERENCES roles(role_key) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_user_roles_user ON user_roles(user_id);
+CREATE TABLE IF NOT EXISTS user_permissions (
+  user_id INTEGER NOT NULL,
+  permission TEXT NOT NULL,
+  effect TEXT NOT NULL CHECK(effect IN ('allow','deny')),
+  granted_by INTEGER,
+  granted_at TEXT NOT NULL,
+  PRIMARY KEY(user_id, permission),
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS security_policies (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_by INTEGER
+);
+CREATE TABLE IF NOT EXISTS auth_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  user_id INTEGER,
+  username TEXT NOT NULL DEFAULT '',
+  event_type TEXT NOT NULL,
+  result TEXT NOT NULL DEFAULT 'info',
+  ip TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  correlation_id TEXT NOT NULL DEFAULT '',
+  session_id TEXT NOT NULL DEFAULT '',
+  metadata TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_auth_events_ts ON auth_events(ts);
+CREATE INDEX IF NOT EXISTS idx_auth_events_user ON auth_events(user_id);
+CREATE INDEX IF NOT EXISTS idx_auth_events_type ON auth_events(event_type);
+CREATE TABLE IF NOT EXISTS login_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  user_id INTEGER,
+  username TEXT NOT NULL DEFAULT '',
+  result TEXT NOT NULL,
+  ip TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT 'password',
+  failure_reason TEXT NOT NULL DEFAULT '',
+  correlation_id TEXT NOT NULL DEFAULT '',
+  session_id TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_login_history_user ON login_history(user_id);
+CREATE INDEX IF NOT EXISTS idx_login_history_ts ON login_history(ts);
+CREATE TABLE IF NOT EXISTS auth_throttle (
+  key TEXT PRIMARY KEY,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  window_start TEXT NOT NULL,
+  locked_until TEXT
+);
+CREATE TABLE IF NOT EXISTS mfa_recovery_codes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  code_hash TEXT NOT NULL,
+  salt TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  used_at TEXT,
+  used_by_session TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_recovery_user ON mfa_recovery_codes(user_id);
+CREATE TABLE IF NOT EXISTS password_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_password_history_user ON password_history(user_id);
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  user_id INTEGER,
+  username TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  handled_by INTEGER,
+  handled_at TEXT
+);
 """
 
 
@@ -405,22 +539,64 @@ def audit(con, actor: str, action: str, entity: str, entity_id="", detail="",
         (now(), actor, actor_id, action, entity, str(entity_id), str(detail)[:2000], ip, severity))
 
 
+def _ensure_columns(con, table: str, definitions: dict[str, str]) -> None:
+    existing = {row["name"] for row in con.execute(f"PRAGMA table_info({table})")}
+    for name, definition in definitions.items():
+        if name not in existing:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
-        columns = {row["name"] for row in con.execute("PRAGMA table_info(raw_events)")}
-        if "source_type" not in columns:
-            con.execute("ALTER TABLE raw_events ADD COLUMN source_type TEXT NOT NULL DEFAULT ''")
-        if "is_demo" not in columns:
-            con.execute("ALTER TABLE raw_events ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0")
-        notification_columns = {row["name"] for row in con.execute("PRAGMA table_info(notifications)")}
-        if "priority" not in notification_columns:
-            con.execute("ALTER TABLE notifications ADD COLUMN priority TEXT NOT NULL DEFAULT 'info'")
+        _ensure_columns(con, "raw_events", {
+            "source_type": "TEXT NOT NULL DEFAULT ''", "is_demo": "INTEGER NOT NULL DEFAULT 0"})
+        _ensure_columns(con, "notifications", {"priority": "TEXT NOT NULL DEFAULT 'info'"})
+        _ensure_columns(con, "users", {
+            "salt": "TEXT NOT NULL DEFAULT ''", "role": "TEXT NOT NULL DEFAULT 'read_only'",
+            "first_name": "TEXT NOT NULL DEFAULT ''", "last_name": "TEXT NOT NULL DEFAULT ''",
+            "mfa_required": "INTEGER NOT NULL DEFAULT 0",
+            "must_change_password": "INTEGER NOT NULL DEFAULT 0",
+            "totp_last_counter": "INTEGER NOT NULL DEFAULT 0",
+            "failed_mfa": "INTEGER NOT NULL DEFAULT 0", "mfa_locked_until": "TEXT",
+            "emergency_code_hash": "TEXT", "emergency_code_salt": "TEXT",
+            "emergency_code_used_at": "TEXT", "status": "TEXT NOT NULL DEFAULT 'active'",
+            "iam_version": "INTEGER NOT NULL DEFAULT 1", "updated_at": "TEXT",
+            "archived_at": "TEXT"})
+        con.execute("CREATE INDEX IF NOT EXISTS idx_users_status ON users(status)")
+        _ensure_columns(con, "sessions", {
+            "user_agent": "TEXT NOT NULL DEFAULT ''", "last_seen_at": "TEXT",
+            "absolute_expires_at": "TEXT", "csrf_hash": "TEXT NOT NULL DEFAULT ''",
+            "version": "INTEGER NOT NULL DEFAULT 1", "scope": "TEXT NOT NULL DEFAULT 'full'",
+            "revoked_at": "TEXT", "revoke_reason": "TEXT NOT NULL DEFAULT ''"})
+        con.execute("UPDATE users SET status='disabled' WHERE active=0 AND status='active'")
         con.execute("INSERT OR REPLACE INTO schema_meta(key,value) VALUES('version',?)",
                     (str(SCHEMA_VERSION),))
+        _seed_iam(con)
         _seed_static(con)
         _seed_admin(con)
         _seed_sources(con)
+
+
+def _seed_iam(con):
+    from .iam import DEFAULT_POLICIES
+    from .iam_catalog import ROLE_DESCRIPTIONS, ROLE_LABELS, ROLE_PERMISSIONS
+
+    for key, label in ROLE_LABELS.items():
+        con.execute(
+            "INSERT INTO roles(role_key,label,description,system_role,active,created_at,updated_at) "
+            "VALUES(?,?,?,1,1,?,?) ON CONFLICT(role_key) DO UPDATE SET "
+            "label=excluded.label, description=excluded.description, system_role=1, updated_at=excluded.updated_at",
+            (key, label, ROLE_DESCRIPTIONS.get(key, ""), now(), now()))
+        for permission in ROLE_PERMISSIONS.get(key, set()):
+            con.execute("INSERT OR IGNORE INTO role_permissions(role_key,permission) VALUES(?,?)",
+                        (key, permission))
+    for key, value in DEFAULT_POLICIES.items():
+        con.execute("INSERT OR IGNORE INTO security_policies(key,value,updated_at,updated_by) "
+                    "VALUES(?,?,?,NULL)", (key, json.dumps(value), now()))
+    for row in con.execute("SELECT id,role FROM users").fetchall():
+        con.execute("INSERT OR IGNORE INTO user_roles(user_id,role_key,assigned_by,assigned_at) "
+                    "VALUES(?,?,NULL,?)", (row["id"], row["role"], now()))
 
 
 def _seed_static(con):
@@ -482,30 +658,49 @@ def _seed_static(con):
 
 
 def _seed_admin(con):
-    username = os.getenv(config.ADMIN_USER_ENV, "admin")
-    if con.execute("SELECT 1 FROM users WHERE username=?", (username,)).fetchone():
-        return
+    import secrets
     from .security import hash_password
-    password = os.getenv(config.ADMIN_PASSWORD_ENV)
-    bootstrap = False
-    if not password:
-        import secrets
-        password = secrets.token_urlsafe(18)
-        bootstrap = True
-    salt, digest = hash_password(password)
-    con.execute(
-        "INSERT INTO users(username,password_hash,salt,role,full_name,email,created_at) VALUES(?,?,?,?,?,?,?)",
-        (username, digest, salt, "admin", "SOC Administrator",
-         os.getenv(config.ADMIN_EMAIL_ENV, "admin@soc.local"), now()))
-    audit(con, "system", "bootstrap_admin", "users", username,
-          "Administrator angelegt" + (" (Zufallspasswort)" if bootstrap else ""), severity="warning")
-    if bootstrap:
-        path = config.DATA_DIR / "admin-bootstrap.txt"
-        path.write_text(f"Benutzer: {username}\nPasswort: {password}\n")
+
+    username = os.getenv(config.ADMIN_USER_ENV, "admin")
+    row = con.execute("SELECT id,emergency_code_hash FROM users WHERE username=?", (username,)).fetchone()
+    if not row:
+        password = os.getenv(config.ADMIN_PASSWORD_ENV)
+        bootstrap = False
+        if not password:
+            password = secrets.token_urlsafe(24)
+            bootstrap = True
+        salt, digest = hash_password(password)
+        con.execute(
+            "INSERT INTO users(username,password_hash,salt,role,full_name,first_name,last_name,email,"
+            "status,active,must_change_password,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (username, digest, salt, "admin", "SOC Administrator", "SOC", "Administrator",
+             os.getenv(config.ADMIN_EMAIL_ENV, "admin@soc.local"), "active", 1,
+             1 if bootstrap else 0, now(), now()))
+        audit(con, "system", "bootstrap_admin", "users", username,
+              "Administrator angelegt" + (" (Zufallspasswort)" if bootstrap else ""), severity="warning")
+        if bootstrap:
+            path = config.DATA_DIR / "admin-bootstrap.txt"
+            path.write_text(f"Benutzer: {username}\nPasswort: {password}\n")
+            try:
+                path.chmod(0o600)
+            except OSError:
+                pass
+        row = con.execute("SELECT id,emergency_code_hash FROM users WHERE username=?", (username,)).fetchone()
+    if row and not row["emergency_code_hash"]:
+        code = secrets.token_urlsafe(24)
+        code_salt, code_hash = hash_password(code)
+        con.execute("UPDATE users SET emergency_code_hash=?,emergency_code_salt=?,updated_at=? WHERE id=?",
+                    (code_hash, code_salt, now(), row["id"]))
+        path = config.DATA_DIR / "emergency-recovery.txt"
+        path.write_text(
+            f"Notfallzugang für {username}\nCode: {code}\n"
+            "Einmalig. Nach Verwendung Passwort ändern und Datei löschen.\n")
         try:
             path.chmod(0o600)
         except OSError:
             pass
+        audit(con, "system", "emergency_recovery_created", "users", username,
+              "Einmaliger Notfallcode erzeugt (0600)", row["id"], severity="warning")
 
 
 INTEGRATION_DEFS = [

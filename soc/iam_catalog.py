@@ -1,0 +1,232 @@
+"""Zentrale Rollen- und Berechtigungskataloge für Phase 3.
+
+Die alten Punkte-/Doppelpunkt-Bezeichnungen aus Phase 1/2 bleiben als Aliase
+erhalten, damit bestehende Endpunkte und Clients nicht brechen. Nach außen
+werden ausschließlich die hier definierten kanonischen Berechtigungen
+ausgegeben.
+"""
+from __future__ import annotations
+
+PERMISSIONS: dict[str, str] = {
+    "dashboard.view": "Command Center ansehen",
+    "analytics.view": "Kennzahlen und Analysen ansehen",
+    "events.view": "Ereignisse ansehen",
+    "events.search": "Ereignisse durchsuchen",
+    "events.ingest": "Ereignisse aufnehmen",
+    "events.ack": "Ereignisse bestätigen",
+    "events.export": "Ereignisse exportieren",
+    "alerts.view": "Alarme ansehen",
+    "alerts.update": "Alarme bearbeiten",
+    "alerts.assign": "Alarme zuweisen",
+    "alerts.resolve": "Alarme lösen",
+    "alerts.export": "Alarme exportieren",
+    "incidents.view": "Incidents ansehen",
+    "incidents.create": "Incidents anlegen",
+    "incidents.update": "Incidents bearbeiten",
+    "incidents.assign": "Incidents zuweisen",
+    "incidents.close": "Incidents schließen",
+    "incidents.comment": "Incidents kommentieren",
+    "incidents.resolve": "Incidents lösen",
+    "incidents.escalate": "Incidents eskalieren",
+    "incidents.delete_evidence": "Incident-Beweise entfernen",
+    "incidents.export": "Incidents exportieren",
+    "threat_intelligence.view": "Threat Intelligence ansehen",
+    "threat_intelligence.manage": "Threat Intelligence verwalten",
+    "network.view": "Netzwerk ansehen",
+    "network.manage": "Netzwerkkonfiguration ändern",
+    "endpoint.view": "Endpunkte ansehen",
+    "endpoint.manage": "Endpunkte verwalten",
+    "vulnerability.view": "Schwachstellen ansehen",
+    "vulnerability.manage": "Schwachstellen verwalten",
+    "soar.view": "SOAR ansehen",
+    "soar.execute": "Response-Aktionen ausführen",
+    "soar.approve": "Response-Aktionen freigeben",
+    "rules.view": "Erkennungsregeln ansehen",
+    "rules.manage": "Erkennungsregeln verwalten",
+    "playbooks.view": "Playbooks ansehen",
+    "playbooks.manage": "Playbooks verwalten",
+    "reports.view": "Reports ansehen",
+    "reports.export": "Reports exportieren",
+    "audit.view": "Auditprotokoll lesen",
+    "security_log.view": "Authentifizierungsprotokoll lesen",
+    "users.view": "Benutzer ansehen",
+    "users.manage": "Benutzerverwaltung mit eingeschränkter Rollenvergabe",
+    "users.create": "Benutzer anlegen",
+    "users.update": "Benutzer bearbeiten",
+    "users.delete": "Benutzer deaktivieren und archivieren",
+    "users.reset_password": "Passwörter zurücksetzen",
+    "users.manage_sessions": "Benutzersitzungen verwalten",
+    "roles.view": "Rollen ansehen",
+    "roles.manage": "Rollen verwalten",
+    "permissions.view": "Berechtigungen ansehen",
+    "permissions.manage": "Berechtigungen zuweisen",
+    "policies.view": "Sicherheitsrichtlinien ansehen",
+    "policies.manage": "Sicherheitsrichtlinien ändern",
+    "sessions.view": "Sitzungen ansehen",
+    "sessions.revoke": "Sitzungen widerrufen",
+    "integrations.manage": "Integrationen verwalten",
+    "sources.view": "Datenquellen ansehen",
+    "sources.manage": "Datenquellen verwalten",
+    "system.view": "Systemstatus ansehen",
+    "system.configure": "Systemkonfiguration ändern",
+}
+
+ROLE_LABELS: dict[str, str] = {
+    "admin": "SUPER ADMIN",
+    "soc_admin": "SOC ADMINISTRATOR",
+    "soc_manager": "SOC MANAGER",
+    "analyst_l1": "SECURITY ANALYST L1",
+    "analyst_l2": "SECURITY ANALYST L2",
+    "analyst_l3": "SECURITY ANALYST L3",
+    "auditor": "SOC AUDITOR",
+    "read_only": "READ ONLY",
+}
+
+ROLE_DESCRIPTIONS: dict[str, str] = {
+    "admin": "Vollständige Systemverwaltung, Benutzer, Rollen, Richtlinien und Integrationen.",
+    "soc_admin": "SOC-Konfiguration, Datenquellen, Regeln und Benutzerverwaltung im erlaubten Umfang.",
+    "soc_manager": "SOC-Gesamtübersicht, Incident-Steuerung, Eskalationen, Team und Reports.",
+    "analyst_l1": "Event-Sichtung, Alarmbearbeitung und erste Incident-Triage.",
+    "analyst_l2": "Erweiterte Analyse, Threat Intelligence, Korrelation und Musteruntersuchung.",
+    "analyst_l3": "Komplexe Untersuchungen, eskalierte Vorfälle und freigegebene Response-Maßnahmen.",
+    "auditor": "Lesender Zugriff auf Audit, Reports und Sicherheitsaktivitäten ohne operative Änderungen.",
+    "read_only": "Ausschließlich lesender Zugriff auf ausdrücklich freigegebene Bereiche.",
+}
+
+_READ_VIEW = {
+    "dashboard.view", "analytics.view", "events.view", "alerts.view",
+    "incidents.view", "reports.view",
+}
+
+ROLE_PERMISSIONS: dict[str, set[str]] = {
+    "admin": set(PERMISSIONS),
+    "soc_admin": {
+        "dashboard.view", "analytics.view", "events.view", "events.search",
+        "alerts.view", "incidents.view", "rules.view", "rules.manage",
+        "playbooks.view", "playbooks.manage", "sources.view", "sources.manage",
+        "users.view", "users.manage", "users.create", "users.update", "users.reset_password",
+        "roles.view", "permissions.view", "policies.view", "security_log.view",
+        "reports.view", "system.view", "system.configure", "integrations.manage",
+        "sessions.view", "sessions.revoke",
+    },
+    "soc_manager": {
+        "dashboard.view", "analytics.view", "events.view", "events.search",
+        "alerts.view", "alerts.update", "alerts.assign", "alerts.resolve",
+        "incidents.view", "incidents.create", "incidents.update", "incidents.assign",
+        "incidents.close", "incidents.comment", "incidents.resolve", "incidents.escalate",
+        "threat_intelligence.view", "network.view", "endpoint.view",
+        "vulnerability.view", "soar.view", "soar.approve", "rules.view",
+        "playbooks.view", "reports.view", "reports.export", "users.view",
+        "sessions.view", "system.view",
+    },
+    "analyst_l1": {
+        "dashboard.view", "events.view", "events.search", "events.ack",
+        "alerts.view", "alerts.update", "alerts.assign",
+        "incidents.view", "incidents.create", "incidents.update", "incidents.comment",
+        "reports.view",
+    },
+    "analyst_l2": {
+        "dashboard.view", "analytics.view", "events.view", "events.search",
+        "events.ack", "alerts.view", "alerts.update", "alerts.assign",
+        "alerts.resolve", "incidents.view", "incidents.create", "incidents.update",
+        "incidents.assign", "incidents.comment", "incidents.resolve", "incidents.escalate",
+        "threat_intelligence.view", "threat_intelligence.manage", "network.view",
+        "endpoint.view", "vulnerability.view", "rules.view", "playbooks.view",
+        "reports.view", "reports.export",
+    },
+    "analyst_l3": {
+        "dashboard.view", "analytics.view", "events.view", "events.search",
+        "events.ack", "alerts.view", "alerts.update", "alerts.assign",
+        "alerts.resolve", "incidents.view", "incidents.create", "incidents.update",
+        "incidents.assign", "incidents.close", "incidents.comment", "incidents.resolve",
+        "incidents.escalate", "incidents.delete_evidence", "threat_intelligence.view", "threat_intelligence.manage",
+        "network.view", "endpoint.view", "vulnerability.view", "soar.view",
+        "soar.execute", "soar.approve", "rules.view", "playbooks.view",
+        "reports.view", "reports.export", "audit.view",
+    },
+    "auditor": {
+        "dashboard.view", "analytics.view", "events.view", "events.search",
+        "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
+        "endpoint.view", "vulnerability.view", "soar.view", "rules.view",
+        "playbooks.view", "reports.view", "reports.export", "audit.view",
+        "security_log.view", "users.view", "roles.view", "permissions.view",
+        "policies.view", "sessions.view", "system.view", "sources.view",
+    },
+    "read_only": set(_READ_VIEW),
+}
+
+# Berechtigungen, die nur ein Super Admin vergeben darf.
+CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
+    "users.delete", "roles.manage", "permissions.manage", "system.configure",
+    "integrations.manage", "soar.execute", "sessions.revoke",
+})
+
+# Rollen, für die eine MFA-Pflicht konfiguriert werden kann.
+MFA_ROLE_CHOICES: tuple[str, ...] = tuple(ROLE_LABELS)
+
+_LEGACY_ALIASES: dict[str, str] = {
+    "dashboard.read": "dashboard.view",
+    "events.read": "events.view",
+    "events.write": "events.ack",
+    "events.ingest": "events.ingest",
+    "alerts.read": "alerts.view",
+    "alerts.manage": "alerts.update",
+    "alerts.write": "alerts.update",
+    "incidents.read": "incidents.view",
+    "incidents.write": "incidents.update",
+    "incidents.resolve": "incidents.resolve",
+    "incidents.escalate": "incidents.escalate",
+    "incidents.delete_evidence": "incidents.delete_evidence",
+    "siem.read": "events.view",
+    "siem.write": "events.ack",
+    "explorer.read": "events.view",
+    "intel.read": "threat_intelligence.view",
+    "intel.write": "threat_intelligence.manage",
+    "intel.reputation": "threat_intelligence.view",
+    "network.read": "network.view",
+    "network.write": "network.manage",
+    "endpoints.read": "endpoint.view",
+    "endpoints.write": "endpoint.manage",
+    "vulns.read": "vulnerability.view",
+    "vulns.write": "vulnerability.manage",
+    "vulnerabilities.read": "vulnerability.view",
+    "soar.read": "soar.view",
+    "soar.write": "soar.execute",
+    "rules.read": "rules.view",
+    "playbooks.read": "playbooks.view",
+    "analytics.read": "analytics.view",
+    "reports.read": "reports.view",
+    "audit.read": "audit.view",
+    "users.read": "users.view",
+    "admin.users": "users.manage",
+    "admin.roles": "roles.manage",
+    "admin.sources": "sources.manage",
+    "admin.integrations": "integrations.manage",
+    "admin.config": "system.configure",
+    "admin.status": "system.view",
+    "roles.read": "roles.view",
+    "sources.read": "sources.view",
+    "integrations.read": "system.view",
+}
+
+
+def canonical_permission(name: str) -> str:
+    """Normalisiert alte und neue Berechtigungsnamen."""
+    key = (name or "").strip()
+    if key in _LEGACY_ALIASES:
+        return _LEGACY_ALIASES[key]
+    if key in PERMISSIONS:
+        return key
+    if key.endswith(".read"):
+        candidate = key[:-5] + ".view"
+        if candidate in PERMISSIONS:
+            return candidate
+    if key.endswith(".write"):
+        candidate = key[:-6] + ".update"
+        if candidate in PERMISSIONS:
+            return candidate
+    return key
+
+
+def is_super_role(role: str | None) -> bool:
+    return role in {"admin", "super_admin"}

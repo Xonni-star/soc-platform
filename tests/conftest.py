@@ -22,7 +22,8 @@ from soc.app import app  # noqa: E402
 
 @pytest.fixture(scope="session")
 def client():
-    with TestClient(app) as test_client:
+    # HTTPS-Basis, damit Secure-Cookies wie im Betrieb mitgesendet werden.
+    with TestClient(app, base_url="https://testserver") as test_client:
         yield test_client
 
 

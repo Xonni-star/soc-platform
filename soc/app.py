@@ -43,9 +43,13 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     response.headers.setdefault("Content-Security-Policy",
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;"
-        " connect-src 'self' ws: wss:; font-src 'self'; frame-ancestors 'none'; base-uri 'self'")
+        " connect-src 'self' ws://127.0.0.1:8443 wss://127.0.0.1:8443;"
+        " font-src 'self'; frame-ancestors 'none'; base-uri 'self'")
     return response
 
 
@@ -75,21 +79,46 @@ def health():
 
 
 @app.websocket("/ws/live")
-async def websocket_live(websocket: WebSocket, token: str = ""):
-    try:
-        payload = security.decode_token(token)
-    except Exception:
-        await websocket.close(code=4401)
-        return
+async def websocket_live(websocket: WebSocket):
+    """WebSocket ohne Token in der URL; Auth erfolgt als erste Nachricht."""
     await websocket.accept()
-    queue = bridge.subscribe()
-    await websocket.send_json({"kind": "hello", "user": payload.get("usr"), "recent": bridge.recent()[-10:]})
+
+    async def close_safely(code: int) -> None:
+        try:
+            await websocket.close(code=code)
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+
     try:
+        auth = await asyncio.wait_for(websocket.receive_json(), timeout=5)
+    except WebSocketDisconnect:
+        return
+    except Exception:
+        await close_safely(4401)
+        return
+    try:
+        token = str(auth.get("token", "")) if isinstance(auth, dict) else ""
+        payload = security.decode_token(token)
+        if payload.get("scope") not in {"full", None}:
+            await close_safely(4403)
+            return
+    except Exception:
+        await close_safely(4401)
+        return
+    queue = bridge.subscribe()
+    try:
+        await websocket.send_json({"kind": "hello", "user": payload.get("usr"),
+                                   "recent": bridge.recent()[-10:]})
         while True:
             try:
                 message = await asyncio.wait_for(queue.get(), timeout=20)
                 await websocket.send_json(message)
             except asyncio.TimeoutError:
+                try:
+                    security.decode_token(token)
+                except Exception:
+                    await close_safely(4401)
+                    return
                 await websocket.send_json({"kind": "ping"})
     except WebSocketDisconnect:
         pass

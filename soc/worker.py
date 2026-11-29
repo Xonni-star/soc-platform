@@ -100,6 +100,8 @@ def cleanup():
         con.execute("DELETE FROM events WHERE ts<?", (cutoff,))
         con.execute("DELETE FROM raw_events WHERE ts<?", (cutoff,))
         con.execute("DELETE FROM sessions WHERE expires_at<?", (db.now(),))
+        from . import iam
+        iam.prune_auth_logs(con, int(iam.get_policy(con, "audit_retention_days")))
 
 
 def _syslog_loop():
