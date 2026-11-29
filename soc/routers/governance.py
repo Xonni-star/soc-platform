@@ -479,7 +479,8 @@ def calendar_refresh(request: Request,
 # Export
 # ---------------------------------------------------------------------------
 
-@router.api_route("/reports/export", methods=["GET", "POST"])
+@router.get("/reports/export", operation_id="export_governance_report_get")
+@router.post("/reports/export", operation_id="export_governance_report_post")
 def export_report(format: str = "json", framework_id: str = "", period_days: int = 30,
                   request: Request = None,
                   current: dict = Depends(security.require("reports.export"))):

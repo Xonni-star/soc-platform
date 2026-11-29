@@ -14,10 +14,10 @@ Die Bewertung stützt sich ausschließlich auf erhobene Fakten. Es gibt keine ve
 |---|---|
 | Schema | `SCHEMA_VERSION = 29`, 528 Tabellen ohne SQLite-interne Tabellen; SCHEMA28/29 additiv |
 | API | 889 eindeutige OpenAPI-Pfade; P30 exakt 55 unter `/api/secmetrics`, P31 exakt 55 unter `/api/global-threat-intelligence` |
-| RBAC | 288 Berechtigungen, acht Rollen; 13 `secmetrics.*`, 21 `gtintel.*` |
-| Frontend | 346 eindeutige `data-view`-Einträge, 24 Navigationsgruppen; P30 24 Views, P31 24 Views |
-| Konfiguration | 64 boolesche Flags, 56 `False`, 8 `True`; P30/P31-Flags alle `False` und hart deaktiviert |
-| Tests | `443 passed, 1 skipped, 3 warnings` (P31: 363,35 s; P32-Verifikation: 305,58 s); 395 Testfunktionen ergeben 443 parametrisierte Fälle |
+| RBAC | Nachtrag 2026-11-30: 337 Berechtigungen, acht Rollen; zusätzlich 7 `netintel.*`, 21 `archsec.*`, 21 `supply.*` |
+| Frontend | Nachtrag 2026-11-30: 406 eindeutige `data-view`-Einträge, 54 Navigationsgruppen; P30/P31 je 24 Views, P23 12, P28/P29 je 24 |
+| Konfiguration | Nachtrag 2026-11-30: 82 boolesche Flags, 74 `False`, 8 `True`; P23/P28/P29-Flags hart deaktiviert |
+| Tests | Historisch `443 passed, 1 skipped, 3 warnings`; Final 2026-11-30 `551 passed, 1 warning in 700,47 s`, kein Skip |
 | Browserprüfung | P30/P27/P31: 24/24, 21/21, 24/24 Views; 0 Konsolenfehler, keine 4xx/5xx; isoliert auf Ports 8445/8448 |
 | Lokaler Start | Uvicorn auf `127.0.0.1:8443`; `docker compose config` Exit 0, Host-Port nur Loopback |
 
@@ -29,7 +29,7 @@ Diese Zahlen belegen implementierte Funktionalität und lokale Prüfbarkeit, nic
 2. **Datenstand nicht wiederherstellbar.** Der P30-Zwischenfall migrierte die Produktiv-DB versehentlich additiv von Schema 27 auf 28. Original-Hash `4595de21610c936d1cb74ba9ea099aa1a52b5be52f9854b397064b66d6e69154` ist nicht wiederherstellbar, kein Backup gefunden. Aktuelle DB: SHA-256 `3356c0d59acafe9eb1331e89af7b3433466ac09772b0d3392038f67c2b6a2af4`, 610304 Bytes, Modus `0644`. Keine externen Backups, Wiederherstellung nur lokal.
 3. **Technische Grenzen.** SQLite mit einem zentralen Writer; Queue-Tiefe 20000, Batch 200, Ratenlimit 600/min, drei Versuche vor DLQ. Kein verteilter Betrieb, keine Lastannahme für Produktion.
 4. **Nachtrag zu offenen Phasen.** P23, P28 und P29 sowie eigene Tests für P7–P10 sind inzwischen umgesetzt. Die nichtproduktionsreife Bewertung bleibt aber bestehen: P28/P29 sind Neuspezifikationen ohne verifizierte externe Integrationen, alle neuen Phasen nutzen lokale deterministische Logik und harte Deaktivierungsflags; es gibt keine Produktivdeployments.
-5. **Bekannte Warnungen und Skip.** Zwei `UserWarning`s zu doppelten Operation-IDs in `soc/routers/intelligence.py` und `soc/routers/governance.py` (funktional ohne beobachtete 4xx/5xx, aber offen), eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient` sowie ein optionaler Test-Skip in `tests/test_phase30.py`; insgesamt drei Warnungen in der Suite.
+5. **Verbleibende Warnung.** Die zwei `UserWarning`s zu doppelten Operation-IDs und der optionale Test-Skip wurden 2026-11-30 behoben. Offen bleibt eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`; `httpx2` ist lokal nicht installiert und der `TestClient` wird für WebSocket-Tests benötigt. Final: `551 passed, 1 warning`, kein Skip.
 6. **Keine Fachintegration nachgewiesen.** Keine Verbindung zu `SecurityOps Platform`, keine DB-Links, keine API-Integration. Der GitHub-Remote (Nachtrag 2026-11-29) ist ausschließlich Quellcode-Verwaltung. P30/P31 haben keine Netzwerk-Clients, Connectoren `prepared_unverified`, keine Live-Feeds, keine externe KI und keine automatische Attribution. P25/P26/P27 ohne Produktiv-Restore, externe Kommunikation oder echte Deployments.
 7. **Keine belastbaren Leistungszusagen.** Die kleine Messung (100 GETs je Pfad) ist kein Produktiv-Benchmark; `/api/health` p95 12,22 ms, max 1241,18 ms durch Kaltstart; `/api/system/health` Ø 165,41 ms; `/api/global-threat-intelligence/overview` Ø 114,35 ms. Es werden keine SLAs erfunden.
 8. **Keine Release-Infrastruktur.** Zum Erstellungszeitpunkt fehlte ein Remote; **Nachtrag 2026-11-29:** öffentliches GitHub-Repo `Xonni-star/soc-platform` mit allen 27 Branches, aber ohne Tags, PRs oder Merges; kein Deployment und keine Release-Zusage. P32 ist Dokumentation auf dem P31-Basisbranch; der Dokumentationscommit `33b6161` wurde mitgepusht.

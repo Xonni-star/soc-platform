@@ -99,7 +99,7 @@ MUTATIONS = (
                              "reason": "PHASE30-TEST"}),
     ("post", "/connectors/{connector_uid}/test", {"reason": "PHASE30-TEST"}),
     ("post", "/connectors/{connector_uid}/retry", {"reason": "PHASE30-TEST"}),
-    ("post", "/entities/{table}", {"data": {}, "reason": "PHASE30-TEST"}),
+    ("post", "/entities/p30_sources", {"data": {}, "reason": "PHASE30-TEST"}),
     ("post", "/alerts/{alert_uid}/status", {"status": "acknowledged", "reason": "PHASE30-TEST"}),
     ("post", "/ai-analyses", {"question": "Lokale Kennzahlen?", "reason": "PHASE30-TEST"}),
     ("post", "/reports/generate", {"report_type": "daily_soc", "reason": "PHASE30-TEST"}),
@@ -250,15 +250,33 @@ def test_unknown_report_type_format_and_strict_models(client, admin_headers):
 @pytest.mark.phase30
 def test_read_only_mutations_forbidden(client, admin_headers):
     # read_only besitzt secmetrics.view, jedoch keine Schreibrechte.
+    # Der Demo-Benutzer ist nicht in jeder Installation vorhanden; in der
+    # isolierten Testumgebung wird er bei Bedarf über die echte Admin-API
+    # angelegt und nach dem Test wieder entfernt.
+    created_here = False
     login = client.post("/api/auth/login", json={
         "username": "demo_readonly", "password": "DemoReadonlyPassw0rd!"})
     if login.status_code != 200:
-        pytest.skip("Demo-Readonly-Benutzer ist in dieser Umgebung nicht aktiv")
+        created = client.post("/api/admin/users", headers=admin_headers, json={
+            "username": "demo_readonly", "password": "DemoReadonlyPassw0rd!",
+            "role": "read_only", "roles": ["read_only"], "full_name": "Demo Read Only"})
+        assert created.status_code in (201, 409), created.text
+        created_here = created.status_code == 201
+        login = client.post("/api/auth/login", json={
+            "username": "demo_readonly", "password": "DemoReadonlyPassw0rd!"})
+    assert login.status_code == 200, login.text
     headers = {"Authorization": "Bearer " + login.json()["token"]}
-    assert client.get(BASE + "/overview", headers=headers).status_code == 200
-    for method, suffix, body in MUTATIONS:
-        candidate = getattr(client, method)(BASE + suffix, headers=headers, json=body)
-        assert candidate.status_code in (401, 403), (suffix, candidate.status_code)
+    try:
+        assert client.get(BASE + "/overview", headers=headers).status_code == 200
+        for method, suffix, body in MUTATIONS:
+            candidate = getattr(client, method)(BASE + suffix, headers=headers, json=body)
+            assert candidate.status_code in (401, 403), (suffix, candidate.status_code)
+    finally:
+        if created_here:
+            with db.session(write=True) as con:
+                con.execute("DELETE FROM sessions WHERE user_id=(SELECT id FROM users "
+                            "WHERE username=? COLLATE NOCASE)", ("demo_readonly",))
+                con.execute("DELETE FROM users WHERE username=? COLLATE NOCASE", ("demo_readonly",))
 
 
 @pytest.mark.phase30

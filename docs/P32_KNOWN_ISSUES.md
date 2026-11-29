@@ -1,6 +1,6 @@
 # P32 – Known Issues und offene Punkte
 
-Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`. Alle Einträge stammen aus der erhobenen Faktenbasis (`/tmp/opencode/p32-staging/FACTS.md`), aus dem Repo bzw. aus dem GitHub-Nachtrag im `P32_FINAL_REPORT.md`. Zum Erstellungszeitpunkt wurden keine Merges, PRs oder Produktiv-Deployments durchgeführt. **Nachtrag 2026-11-30:** PR #8 wurde kontrolliert in `main` gemergt (`97b9994`); PRs #4–#7 bleiben bewusst offen. Produktiv-Deployments weiterhin nicht behauptet.
+Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`. Alle Einträge stammen aus der erhobenen Faktenbasis (`/tmp/opencode/p32-staging/FACTS.md`), aus dem Repo bzw. aus dem GitHub-Nachtrag im `P32_FINAL_REPORT.md`. Zum Erstellungszeitpunkt wurden keine Merges, PRs oder Produktiv-Deployments durchgeführt. **Nachtrag 2026-11-30:** alle PRs #1–#8 sind gemergt; #5–#7 als kontrollierte `ours`-Merges, weil ihre Inhalte bereits in #8 enthalten waren. Produktiv-Deployments weiterhin nicht behauptet.
 
 ## 1. Nachtrag: ehemals offene Phasen und Testmarker
 
@@ -24,14 +24,14 @@ Auswirkung: Kein verifizierbarer Restore auf den ursprünglichen Zustand, keine 
 
 ## 3. Remote und Publishing (ursprünglich fehlend, jetzt nachgeholt)
 
-Zum Erstellungszeitpunkt waren `git remote -v` leer und `gh` nicht installiert. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert und als `Xonni-star` angemeldet; `origin = https://github.com/Xonni-star/soc-platform.git`; alle 27 lokalen Branches gepusht. P32 blieb zunächst auf dem Branch `feature/p32-system-integration-production-readiness` mit Basis P31-Commit `541ec9e`; der Dokumentationscommit `33b6161` ist Teil des Pushes. Die Faktenbasis erfasste ursprünglich keine P32-Commit-Hash. **Nachtrag 2026-11-30:** PR #8 (`integration/open-phases-completion` → `main`) ist gemergt; `main` steht auf `97b9994`. PRs #4–#7 bleiben als Provenanz-PRs offen.
+Zum Erstellungszeitpunkt waren `git remote -v` leer und `gh` nicht installiert. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert und als `Xonni-star` angemeldet; `origin = https://github.com/Xonni-star/soc-platform.git`; alle 27 lokalen Branches gepusht. P32 blieb zunächst auf dem Branch `feature/p32-system-integration-production-readiness` mit Basis P31-Commit `541ec9e`; der Dokumentationscommit `33b6161` ist Teil des Pushes. Die Faktenbasis erfasste ursprünglich keine P32-Commit-Hash. **Nachtrag 2026-11-30:** PR #8 (`integration/open-phases-completion` → `main`) ist gemergt (`97b9994`); anschließend wurden auch #4–#7 gemergt. Kein Force-Push.
 
-Auswirkung: Quellcode ist öffentlich auf GitHub verfügbar. Nachtrag 2026-11-30: die offenen Phasen sind über PR #8 in `main` integriert; PRs #4–#7 bleiben bewusst offen. Kein Release-Tag. Das Repo ist keine Fachintegration und kein Backup.
+Auswirkung: Quellcode ist öffentlich auf GitHub verfügbar. Nachtrag 2026-11-30: die offenen Phasen sind über PR #8 in `main` integriert; alle PRs #1–#8 sind gemergt. Kein Release-Tag. Das Repo ist keine Fachintegration und kein Backup.
 
 ## 4. Optionale Test-Skips und Warnungen
 
 - Vollständige Suite (P31-Stand): `443 passed, 1 skipped, 3 warnings in 363.35s`; Verifikation auf dem P32-Branch: `443 passed, 1 skipped, 3 warnings in 305.58s` (Exit-Code 0).
-- Der einzige Skip ist der optionale Demo-Readonly-Benutzer in `tests/test_phase30.py`; P30-Suite: `18 passed, 1 skipped`; P31-Suite: `19 passed`.
+- Der damalige Skip war der optionale Demo-Readonly-Benutzer in `tests/test_phase30.py`; P30-Suite: `18 passed, 1 skipped`; P31-Suite: `19 passed`. Nachtrag 2026-11-30: Skip und doppelte OpenAPI-IDs behoben; Final `551 passed, 1 warning in 700.47s`.
 - Es gibt 395 Testfunktionen (AST-Zählung), die parametrized `443` Fälle ergeben.
 - Drei Warnungen: zwei `UserWarning`s zu doppelten Operation-IDs und eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`. Die P31-Faktenbasis benannte die dritte nicht; die P32-Verifikation attributiert sie aus dem Suite-Log.
 

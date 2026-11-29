@@ -5,6 +5,9 @@
 historische P29-Planung behauptet. Beleglage: Name/Status, P30-Seed-Zeilen und
 `supply_chain_context` (`P29_SPECIFICATION.md:12-27`).
 
+> **Nachtrag 2026-11-30:** Der hier beschriebene Teststand ist der P29-Branchstand.
+> Final nach Integration: alle PRs #1–#8 gemergt, `551 passed, 1 warning in 700.47s`, kein Skip.
+
 | Kategorie | Status |
 |---|---|
 | Backend/Service | **implementiert** (`soc/supply.py`) |

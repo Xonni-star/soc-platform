@@ -5,6 +5,9 @@ isoliertes `SOC_DATA_DIR` aus `tests/conftest.py`. Es gibt keine reinen
 Datei-Existenz- oder 200-only-Tests: jeder Test prüft echte HTTP-Antworten,
 Datenbankzustände, Byte-Inhalte oder Regex-Verträge.
 
+> **Nachtrag 2026-11-30:** Die damaligen drei Warnungen und der Demo-Skip sind
+> im finalen Integrationsstand behoben bzw. reduziert; Final: `551 passed, 1 warning in 700.47s`, kein Skip.
+
 ## 1. Gezielter Lauf
 
 Befehl:

@@ -6,7 +6,7 @@ Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`
 
 Dieser Guide beschreibt ausschließlich den lokalen Start und die lokale Validierung der Anwendung `SecurityOps SOC` (Version `1.1.0`). Es gibt **kein verifiziertes Docker-Image-Build**, **keine Produktiv-Deployments**, **keine externen Integrationen** und **keine Verbindung zu `SecurityOps Platform`**. TLS-Terminierung ist nicht integriert; für einen nicht-lokalen Zugriff wäre ein Reverse Proxy erforderlich. `X-Forwarded-For` wird nicht vertraut, Audit-IPs stammen aus der direkten Verbindung.
 
-Zum Erstellungszeitpunkt wurden keine Merges, PRs oder Versionssprünge durchgeführt und gab es kein Remote und kein `gh`. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert; `origin = https://github.com/Xonni-star/soc-platform.git`; alle 27 Branches wurden gepusht. `data/` und `.env` bleiben via `.gitignore` lokal. **Nachtrag 2026-11-30:** PR #8 wurde kontrolliert gemergt, `main` auf `97b9994`; PRs #4–#7 bleiben bewusst offen. Details: `P32_FINAL_REPORT.md`, Abschnitt 8.
+Zum Erstellungszeitpunkt wurden keine Merges, PRs oder Versionssprünge durchgeführt und gab es kein Remote und kein `gh`. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert; `origin = https://github.com/Xonni-star/soc-platform.git`; alle 27 Branches wurden gepusht. `data/` und `.env` bleiben via `.gitignore` lokal. **Nachtrag 2026-11-30:** alle PRs #1–#8 sind gemergt; #5–#7 als kontrollierte `ours`-Merges, weil ihre Inhalte bereits in #8 enthalten waren. Details: `P32_FINAL_REPORT.md`, Abschnitt 8.
 
 ## 2. Voraussetzungen und virtuelle Umgebung
 
@@ -82,7 +82,7 @@ Weitere Prüfungen erfordern einen Bearer-Token via `POST /api/auth/login`. Deta
 SOC_DATA_DIR=/tmp/opencode/p32-local-test .venv/bin/pytest -q
 ```
 
-Erwarteter Stand: `443 passed, 1 skipped, 3 warnings`. Die P31-Suite benötigte `363.35s`, die erneute Verifikation auf dem P32-Branch `305.58s`. Der Skip ist der optionale Demo-Readonly-Benutzer in `tests/test_phase30.py`. Die Tests verwenden ein temporäres `SOC_DATA_DIR`.
+Historischer P32-Stand: `443 passed, 1 skipped, 3 warnings` (P31 `363.35s`, P32-Verifikation `305.58s`). Final 2026-11-30: `551 passed, 1 warning in 700.47s`, kein Skip; doppelte OpenAPI-IDs behoben, nur die `StarletteDeprecationWarning` bleibt. Die Tests verwenden ein temporäres `SOC_DATA_DIR`.
 
 ## 7. Nicht Bestandteil dieses Guides
 
@@ -90,6 +90,5 @@ Erwarteter Stand: `443 passed, 1 skipped, 3 warnings`. Die P31-Suite benötigte 
 - keine externen Feeds, keine echten Collector-/Wazuh-/Cloud-Ziele, keine Kommunikation mit `SecurityOps Platform`;
 - keine echte Wiederherstellung, keine externen Backups, keine SLAs oder Produktiv-Benchmarks;
 - keine automatischen Versionsänderungen. Nachtrag 2026-11-30: PR #8 wurde
-  kontrolliert gemergt (`97b9994`); PRs #4–#7 bleiben bewusst offen. Der
-  Quellcode-Push aller Branches ist im `P32_FINAL_REPORT.md` (Abschnitt 8)
-  dokumentiert.
+  alle PRs #1–#8 gemergt. Der Quellcode-Push aller Branches und die Merges sind
+  im `P32_FINAL_REPORT.md` (Abschnitt 8) dokumentiert.

@@ -5,7 +5,9 @@
 - Arbeitsbaum: `/home/alexander1981/soc-platform-audit`
 - Branch: `audit/p7-p10-test-completion`
 - Ausgangs-HEAD: `5846b0d`
-- Kein Push, kein Merge, kein PR, kein Force-Push.
+- Kein Push, kein Merge, kein PR, kein Force-Push (P7–P10-Erstellungsstand).
+- **Nachtrag 2026-11-30:** Alle PRs #1–#8 sind gemergt; die zwei doppelten
+  OpenAPI-Warnungen und der Demo-Skip sind behoben. Final: `551 passed, 1 warning in 700.47s`.
 - Es wurden ausschließlich die vier neuen Testdateien, der Audit-Bericht und eine minimale Produktionskorrektur an der Feed-Sync-Auditierung ergänzt.
 
 ## Implementiert und getestet

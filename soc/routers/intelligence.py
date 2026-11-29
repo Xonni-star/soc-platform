@@ -571,7 +571,8 @@ def executive(current: dict = Depends(security.require("executive.view"))):
                               "Sicherheitsgarantie.")}
 
 
-@router.api_route("/reports/export", methods=["GET", "POST"])
+@router.get("/reports/export", operation_id="export_intelligence_report_get")
+@router.post("/reports/export", operation_id="export_intelligence_report_post")
 def export_report(format: str = "json", period_days: int = 30, request: Request = None,
                   current: dict = Depends(security.require("reports.export"))):
     if format not in ("json", "csv", "pdf"):

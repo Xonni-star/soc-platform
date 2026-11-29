@@ -7,7 +7,7 @@ Tip des jeweiligen Branches. Zum Erstellungszeitpunkt gab es kein Remote, kein
 `gh`, keine Merges und keine Pushs. **Nachtrag 2026-11-29:** `gh 2.23.0` installiert,
 `origin = https://github.com/Xonni-star/soc-platform.git`, alle 27 lokalen
 Branches gepusht. **Nachtrag 2026-11-30:** PR #8 kontrolliert gemergt,
-`main` auf `97b9994`; PRs #4–#7 bleiben bewusst offen.
+alle PRs #1–#8 gemergt.
 
 ## Branch- und Commitstatus
 
@@ -89,9 +89,9 @@ ergeben mehr Fälle als Funktionen.
 Summe zum P32-Erstellungsstand: **395 Testfunktionen**, daraus **443 passed,
 1 skipped, 3 warnings** (P31-Stand 363,35 s; P32-Verifikation 305,58 s,
 Exit-Code 0). **Nachtrag Integration:** 497 Testfunktionen in 34 Testdateien;
-die finale Suite wird in `SOC_OPEN_PHASES_COMPLETION_REPORT.md` dokumentiert.
-Der einzige Skip bleibt der optionale Demo-Readonly-Benutzer in
-`tests/test_phase30.py`. Zwei während P30 behobene Flakiness-Ursachen:
+Final 2026-11-30: **551 passed, 1 warning in 700,47 s**, kein Skip; Details in
+`SOC_OPEN_PHASES_COMPLETION_REPORT.md`. Der ehemalige Demo-Readonly-Skip und die
+doppelten OpenAPI-IDs sind behoben. Zwei während P30 behobene Flakiness-Ursachen:
 P27-Schemaassert `>= 27` statt `== 27` und der Ingestion-Test, der das sichtbare
 Event statt nur `process_batch()` prüft. P32 selbst hat keine eigenen Tests;
 die Nachträge betreffen P7–P10, P23, P28 und P29.
@@ -113,5 +113,5 @@ P32 ist kein Implementierungsphase, sondern der Dokumentationsbranch auf Basis
 des finalen P31-Standes. In diesem Dokumentationsschritt wurden ausschließlich
 die vorgesehenen P32-Dokumente erstellt; zum damaligen Stand gab es keine Merges,
 PRs oder Versionssprünge. Nachtrag 2026-11-30: PR #8 wurde kontrolliert gemergt
-(`97b9994`), PRs #4–#7 bleiben bewusst offen. Der Quellcode-Push aller Branches
-und der Merge sind im `P32_FINAL_REPORT.md` (Abschnitt 8) dokumentiert.
+und alle PRs #1–#8 gemergt. Der Quellcode-Push aller Branches und die Merges
+sind im `P32_FINAL_REPORT.md` (Abschnitt 8) dokumentiert.

@@ -1,6 +1,6 @@
 # P32 – Abschlussbericht zum realen Stand
 
-Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`, Basis P31-Commit `541ec9e`. P32 umfasst ausschließlich Dokumentation und Abschlussbericht; zum Erstellungszeitpunkt wurden keine Merges, PRs oder Versionssprünge durchgeführt und existierte kein Git-Remote und kein `gh`. **Nachtrag 2026-11-29:** GitHub CLI installiert, Remote gesetzt, alle 27 Branches gepusht. **Nachtrag 2026-11-30:** PR #8 wurde kontrolliert gemergt, `main` steht auf `97b9994` (siehe Abschnitt 8). Die ursprüngliche P32-Einstufung bleibt unverändert.
+Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`, Basis P31-Commit `541ec9e`. P32 umfasst ausschließlich Dokumentation und Abschlussbericht; zum Erstellungszeitpunkt wurden keine Merges, PRs oder Versionssprünge durchgeführt und existierte kein Git-Remote und kein `gh`. **Nachtrag 2026-11-29:** GitHub CLI installiert, Remote gesetzt, alle 27 Branches gepusht. **Nachtrag 2026-11-30:** PR #8 wurde kontrolliert gemergt; anschließend wurden alle übrigen PRs #4–#7 nachgezogen. Die ursprüngliche P32-Einstufung bleibt unverändert.
 
 ## 1. Scope und Branch-Commits
 
@@ -55,7 +55,7 @@ Testdateien. Alle Zahlen wurden aus isolierter DB-Initialisierung, `app.openapi(
 
 ## 4. Tests und Prüfungen
 
-- Vollständige Suite (P31-Stand): **443 passed, 1 skipped, 3 warnings in 363.35s**; erneute Verifikation auf dem P32-Branch: **443 passed, 1 skipped, 3 warnings in 305.58s** (Exit-Code 0). Der Skip ist der optionale Demo-Readonly-Benutzer in `tests/test_phase30.py`. P30-Suite: 18 passed, 1 skipped; P31-Suite: 19 passed. P32 enthält keine Codeänderungen und keine eigenen Tests.
+- Vollständige Suite (P31-Stand): **443 passed, 1 skipped, 3 warnings in 363.35s**; erneute Verifikation auf dem P32-Branch: **443 passed, 1 skipped, 3 warnings in 305.58s** (Exit-Code 0). Der Skip war der optionale Demo-Readonly-Benutzer in `tests/test_phase30.py`. P30-Suite: 18 passed, 1 skipped; P31-Suite: 19 passed. P32 enthält keine Codeänderungen und keine eigenen Tests. **Nachtrag 2026-11-30:** Final nach Merges und Fehlerfixes **551 passed, 1 warning in 700.47s**, kein Skip; doppelte OpenAPI-IDs behoben, nur die `StarletteDeprecationWarning` bleibt umgebungsbedingt.
 - **Nachtrag:** Die zuvor fehlenden Testdateien existieren jetzt: P7 12, P8 11, P9 13, P10 11, P23 13, P28 23, P29 24 Tests. Zwei bekannte `UserWarning`s zu doppelten Operation-IDs in `soc/routers/intelligence.py` und `soc/routers/governance.py`; funktional ohne beobachtete 4xx/5xx, aber offen.
 - Zwei während P30 behobene Flakiness-Ursachen: P27-Schemaassert `>= 27` statt `== 27`; Ingestion-Test prüft das sichtbare Event statt nur `process_batch()`.
 - Browserprüfung: P30 24/24 Views, 0 Konsolenfehler, 108 `/api/secmetrics`-Anfragen ohne 4xx/5xx (Port 8445); P31 24/24 Views, 0 Konsolenfehler, 59 P31-API-Anfragen ohne 4xx/5xx (Port 8448); P27 21/21 Views, 0 Konsolenfehler, 76 `/api/patch-operations`-Aufrufe ohne 4xx/5xx.
@@ -73,8 +73,8 @@ Demodaten sind immer gekennzeichnet (`is_demo=1`, `DEMO-FEED`, Anzeige `DEMODATE
 
 1. **Nachtrag:** P23/P28/P29 und eigene P7–P10-Tests sind nachgeholt; P28/P29 bleiben Neuspezifikationen ohne externe Verifikation. Die ursprüngliche P32-Bewertung war „nicht produktionsreif“ und bleibt bestehen.
 2. DB-Zwischenfall aus P30: versehentliche additive Migration 27→28; Original-Hash `4595de21610c936d1cb74ba9ea099aa1a52b5be52f9854b397064b66d6e69154` nicht wiederherstellbar, kein Backup gefunden; P31 hat die Datei nicht verändert.
-3. Zum Erstellungszeitpunkt kein Remote und kein `gh`; keine PRs und keine Merges. Nachtrag 2026-11-29: GitHub-Anbindung und Push aller 27 Branches. Nachtrag 2026-11-30: PR #8 gemergt, `main` auf `97b9994`; PRs #4–#7 bleiben bewusst offen (siehe Abschnitt 8).
-4. Ein optionaler Test-Skip und drei Warnungen: zwei doppelte Operation-IDs in `intelligence.py`/`governance.py` und eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`.
+3. Zum Erstellungszeitpunkt kein Remote und kein `gh`; keine PRs und keine Merges. Nachtrag 2026-11-29: GitHub-Anbindung und Push aller 27 Branches. Nachtrag 2026-11-30: alle PRs #1–#8 sind gemergt (siehe Abschnitt 8).
+4. Nachtrag 2026-11-30: der optionale Test-Skip und die zwei doppelten Operation-IDs in `intelligence.py`/`governance.py` sind behoben. Offen bleibt nur die `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`; `httpx2` ist lokal nicht installiert.
 5. `data/soc.sqlite3` Modus `0644`.
 6. Kein Docker-Socket, kein verifizierter Image-Build; Compose nur konfigurationsgeprüft.
 7. SQLite single writer, DLQ nach drei Versuchen; keine Produktionslast geprüft.
@@ -97,7 +97,7 @@ Die Einstufung lautet **nicht produktionsreif / with conditions für lokale Weit
   `feature/p30-soc-metrics-performance-executive-intelligence`,
   `feature/p31-global-threat-intelligence-geopolitical-risk` und
   `feature/p32-system-integration-production-readiness` bleiben getrennt.
-- Zum 2026-11-29: keine Pull Requests, keine Merges, keine Force-Pushes. Nachtrag 2026-11-30: PRs #1–#3 und #8 sind gemergt, PRs #4–#7 bleiben offen, keine Force-Pushes.
+- Zum 2026-11-29: keine Pull Requests, keine Merges, keine Force-Pushes. Nachtrag 2026-11-30: alle PRs #1–#8 sind gemergt, keine Force-Pushes. #5–#7 wurden kontrolliert als `ours`-Merges nachgezogen, weil ihre Inhalte bereits in #8 integriert waren.
 - `data/` und `.env` sind via `.gitignore` ausgeschlossen; keine Secrets,
   Tokens oder `data/soc.sqlite3` wurden übertragen. Der GitHub-Remote ist keine
   Verbindung zu `SecurityOps Platform` und kein Backup.
@@ -106,6 +106,8 @@ Die Einstufung lautet **nicht produktionsreif / with conditions für lokale Weit
 - **Nachtrag 2026-11-30:** PR #8 (`integration/open-phases-completion` → `main`)
   wurde nach erfolgreicher Verifikation kontrolliert gemergt; Merge-Commit
   `97b9994`. `main` enthält damit P7–P10, P23, P28, P29 und die Statuskorrektur.
-  Die Provenanz-PRs #4–#7 bleiben bewusst offen. Kein Force-Push, kein Reset.
-  Vollständige Suite auf dem integrierten Stand: `550 passed, 1 skipped, 3 warnings in 662.09s` (Exit 0). Details:
-  `SOC_OPEN_PHASES_COMPLETION_REPORT.md`.
+  Anschließend wurden #4 (`eba7a5f`), #5 (`ee66954`), #6 (`3fc0d58`) und #7
+  (`0abdf09`) ebenfalls gemergt; #5–#7 als kontrollierte `ours`-Merges, da ihre
+  Inhalte bereits in #8 enthalten waren. Kein Force-Push, kein Reset.
+  Finale Suite nach Fehlerfixes: `551 passed, 1 warning in 700.47s` (Exit 0,
+  kein Skip). Details: `SOC_OPEN_PHASES_COMPLETION_REPORT.md`.

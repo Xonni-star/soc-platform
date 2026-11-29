@@ -56,5 +56,5 @@ Panels ohne Fehler. Die obige Endzahl stammt aus diesem vollständigen Lauf.
 
 `pytest -q`: **443 passed, 1 skipped, 3 warnings in 363.35s (0:06:03)**.
 
-Der einzige Skip ist der optionale Demo-Readonly-Benutzer aus `tests/test_phase30.py`.
-Die Suite lief ausschließlich gegen die isolierte Testdatenbank.
+Der damalige Skip war der optionale Demo-Readonly-Benutzer aus `tests/test_phase30.py`.
+**Nachtrag 2026-11-30:** Skip und doppelte OpenAPI-IDs behoben; Final `551 passed, 1 warning in 700.47s`, kein Skip. Die Suite lief ausschließlich gegen die isolierte Testdatenbank.

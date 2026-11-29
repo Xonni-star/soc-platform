@@ -36,7 +36,8 @@ Die zuvor fehlenden Phasen vollständig prüfen, implementieren, testen, dokumen
 
 - Gezielte Marker P7–P10/P23/P28/P29: `94 passed, 457 deselected, 3 warnings in 110.68s`.
 - Gezielte Marker inklusive P30: `112 passed, 1 skipped, 438 deselected, 3 warnings in 120.27s`.
-- Vollständige Integrationssuite: `550 passed, 1 skipped, 3 warnings in 662.09s` (Exit 0).
+- Vollständige Integrationssuite vor den Fehlerfixes: `550 passed, 1 skipped, 3 warnings in 662.09s` (Exit 0).
+- Finale Suite nach Merges und Fehlerfixes: `551 passed, 1 warning in 700.47s` (Exit 0, kein Skip); 1251/1251 OpenAPI-Operation-IDs eindeutig.
 - `py_compile` aller `soc/*.py`, `soc/routers/*.py`, `tests/*.py`, `esprima.parseScript()` für `static/js/app.js` und `git diff --check`: erfolgreich.
 - Isoliertes `SOC_DATA_DIR`; `SCHEMA_VERSION = 29`; 635 Tabellen; 1036 eindeutige OpenAPI-Pfade.
 
@@ -45,9 +46,9 @@ Die zuvor fehlenden Phasen vollständig prüfen, implementieren, testen, dokumen
 - P28/P29 sind keine Rekonstruktion historischer Inhalte. Nur Namen, `unavailable`-Status, P30-Seed-Zeilen und Metriken waren historisch belegt.
 - Externe Feeds, Live-Discovery, externe KI, Signatur-/Provenance-Prüfung, automatische Sanktionen und Firewall-Änderungen sind hart deaktiviert.
 - Keine interaktive Browserprüfung für P28/P29; JS-Syntax und echte API-Tests sind vorhanden.
-- Bekannte Warnungen und der optionale Demo-Skip bleiben offen und sind nicht maskiert.
+- Die doppelten OpenAPI-Warnungen und der Demo-Skip sind behoben. Verbleibend ist nur die umgebungsbedingte `StarletteDeprecationWarning`; sie ist nicht maskiert.
 - Kein Force-Push, kein Reset, kein blinder Merge. PRs werden nur nach Verifikation erstellt.
 
 ## Status
 
-PR #8 wurde am 2026-11-30 kontrolliert in `main` gemergt; Merge-Commit `97b9994`. PRs #4–#7 dokumentieren die einzelnen Phasen, bleiben bewusst offen und wurden nicht gemergt. Kein Force-Push, kein Reset. Der geprüfte Integrationsstand ist unverändert: `550 passed, 1 skipped, 3 warnings in 662.09s`.
+Alle Pull Requests #1–#8 sind gemergt. PR #8 (`97b9994`) lieferte die geprüfte Gesamtintegration; #4 war bereits gemergt (`eba7a5f`), #5–#7 wurden anschließend kontrolliert als `ours`-Merges nachgezogen (`ee66954`, `3fc0d58`, `0abdf09`), weil ihre Inhalte vollständig in #8 enthalten waren. Kein Force-Push, kein Reset. Final: `551 passed, 1 warning in 700.47s`.

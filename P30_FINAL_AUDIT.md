@@ -95,8 +95,9 @@ lokalen Datenstand; fehlende Werte bleiben `missing`.
 
 ## 7. Teststand
 
-- `pytest -m phase30 -q`: 18 passed, 1 skipped, 406 deselected.
-- `pytest -q`: 424 passed, 1 skipped, 3 warnings in 245.45s.
+- `pytest -m phase30 -q`: 18 passed, 1 skipped, 406 deselected (P30-Erstellungsstand).
+- `pytest -q`: 424 passed, 1 skipped, 3 warnings in 245.45s (P30-Erstellungsstand).
+- Nachtrag 2026-11-30: Demo-Skip behoben; finale Suite `551 passed, 1 warning in 700.47s`, kein Skip.
 - `py_compile` für alle geänderten Python-Dateien: erfolgreich.
 - ESPrima-Parse von `static/js/app.js`: erfolgreich.
 - `git diff --check`: erfolgreich.

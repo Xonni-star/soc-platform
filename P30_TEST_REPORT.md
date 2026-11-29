@@ -26,7 +26,8 @@ git diff --check
 Der einzige Skip betrifft den optionalen Demo-Benutzer `demo_readonly`, der in dieser
 Installation nicht aktiv ist. Die statische RBAC-Prüfung (`read_only` besitzt
 `secmetrics.view`, aber keine Schreibrechte) ist stattdessen Teil der Suite und
-bestanden.
+bestanden. **Nachtrag 2026-11-30:** Der Test legt den Benutzer bei Bedarf über
+`/api/admin/users` an und entfernt ihn danach; die P30-Suite läuft ohne Skip.
 
 Abgedeckte Prüfungen:
 

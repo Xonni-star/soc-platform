@@ -19,9 +19,12 @@ unverändert. Alle Zeiten und Zahlen sind lokale Ergebnisse.
 Beide Läufe ergaben dieselben Resultate: 443 passed, 1 skipped, 3 warnings.
 Die dritte Warnung ist in der P32-Verifikation als
 `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient` attributiert.
-- Der einzige Skip ist der optionale Demo-Readonly-Benutzer in
-  `tests/test_phase30.py`.
-- **P30-Suite:** 18 passed, 1 skipped. **P31-Suite:** 19 passed.
+- Der damalige Skip war der optionale Demo-Readonly-Benutzer in
+  `tests/test_phase30.py`; 2026-11-30 durch echten API-Test ersetzt.
+- **P30-Suite (historisch):** 18 passed, 1 skipped. **P31-Suite:** 19 passed.
+- **Final 2026-11-30:** `551 passed, 1 warning in 700.47s`, kein Skip; die
+  doppelten OpenAPI-IDs sind behoben, 1251/1251 IDs eindeutig. Verbleibend ist
+  nur die `StarletteDeprecationWarning`.
 - Die AST-Zählung ergibt **395 Testfunktionen** in 27 Testdateien; durch
   Parametrisierung ergeben sich 443 Testfälle. Die höheren Fallzahlen der
   P30/P31-Suiten gegenüber den jeweiligen 16 Testfunktionen erklären sich
@@ -89,7 +92,7 @@ belegen keine Verfügbarkeitsziele und keine Lastfähigkeit.
 
 Die Suite war zum P32-Stand vollständig grün bis auf einen optionalen Skip und
 drei dokumentierte Warnungen. **Nachtrag:** Die fehlenden Testsuiten für
-P7–P10/P23/P28/P29 sind nachgeholt; die finale Integrationssuite wird in
-`SOC_OPEN_PHASES_COMPLETION_REPORT.md` dokumentiert. Auf dem P32-Branch bestätigte
-der erneute Lauf 443 passed, 1 skipped, 3 warnings. P32 selbst enthält keine
-eigenen Testfunktionen und keine Codeänderungen.
+P7–P10/P23/P28/P29 sind nachgeholt. Final 2026-11-30: `551 passed, 1 warning in
+700.47s`, kein Skip; Details in `SOC_OPEN_PHASES_COMPLETION_REPORT.md`. Auf dem
+P32-Branch bestätigte der erneute Lauf 443 passed, 1 skipped, 3 warnings. P32
+selbst enthält keine eigenen Testfunktionen und keine Codeänderungen.

@@ -89,8 +89,8 @@ Die Antwort quittiert nur `queued`; die Verarbeitung erfolgt asynchron im Worker
 | Ereignis in DLQ (`status='dead'`) | Drei Fehlversuche (`SOC_MAX_ATTEMPTS=3`) | Benachrichtigung und `error`-Feld auswerten; kein automatischer Replay |
 | Quelle `error` oder `not_configured` | Syslog-Bindefehler oder fehlende Konfiguration | `/api/live/sources`, `/api/live/health`, `connection_logs`; keine Live-Daten vortäuschen |
 | Demodaten in Auswertungen | `is_demo=1`, Quelle `DEMO-FEED` | Filter `demo=live`, `POST /api/admin/demo/clear`, `SOC_DEMO_ALLOWED=0` |
-| `UserWarning` zu doppelten Operation-IDs beim Start/Import | `soc/routers/intelligence.py`, `soc/routers/governance.py` | Funktional ohne beobachtete 4xx/5xx; Aufräumen offen (siehe `P32_KNOWN_ISSUES.md`) |
-| Ein Test wird übersprungen | Optionaler Demo-Readonly-Benutzer in `tests/test_phase30.py` | Bekannt, kein automatischer Fix |
+| `StarletteDeprecationWarning` beim Import des `TestClient` | `httpx` ohne `httpx2`; WebSocket-Tests benötigen den `TestClient` | Umgebungsbedingt offen, nicht maskiert; keine Netzwerknachinstallation |
+| Ehemalige Warnungen/Skips | Doppelte Operation-IDs und Demo-Readonly-Skip | 2026-11-30 behoben; Final `551 passed, 1 warning` |
 | DB-Datei für alle lesbar | `data/soc.sqlite3` Modus `0644` | `chmod 600 data/soc.sqlite3` (lokal, manuell) |
 | Compose-Start nicht verifiziert | Kein Docker-Socket; nur `docker compose config` mit Exit 0 geprüft | Kein Image-Build und kein Produktivbetrieb daraus ableiten |
 | P23/P28/P29-Neue Module | Inzwischen implementiert; P28/P29 sind dokumentierte Neuspezifikationen ohne externe Verifikation | Nur lokale Funktionen und hart deaktivierte Flags als vorhanden ausgeben; siehe `P32_MODULE_STATUS.md` und `SOC_OPEN_PHASES_COMPLETION_REPORT.md` |
@@ -99,6 +99,6 @@ Die Antwort quittiert nur `queued`; die Verarbeitung erfolgt asynchron im Worker
 
 ## 8. Update und Grenzen
 
-Update lokal: Dienst stoppen, Code aktualisieren, Tests ausführen, Dienst erneut starten; die Datenbank wird beim Start migriert (additiv, Schema 29). Es gibt keine automatischen Merges. Nachtrag 2026-11-30: PR #8 wurde kontrolliert gemergt, `main` steht auf `97b9994`; PRs #4–#7 bleiben bewusst offen. Quellcode kann über `origin = https://github.com/Xonni-star/soc-platform.git` bezogen werden (Nachtrag 2026-11-29, siehe `P32_FINAL_REPORT.md`); `data/` bleibt lokal.
+Update lokal: Dienst stoppen, Code aktualisieren, Tests ausführen, Dienst erneut starten; die Datenbank wird beim Start migriert (additiv, Schema 29). Es gibt keine automatischen Merges. Nachtrag 2026-11-30: alle PRs #1–#8 sind gemergt; #5–#7 als kontrollierte `ours`-Merges, weil ihre Inhalte bereits in #8 enthalten waren. Quellcode kann über `origin = https://github.com/Xonni-star/soc-platform.git` bezogen werden (Nachtrag 2026-11-29, siehe `P32_FINAL_REPORT.md`); `data/` bleibt lokal.
 
 Bekannte Grenzen: regelbasierte, lokale Erkennung statt vollständigem Enterprise-SIEM; SIGMA nur als validierte Teilmenge; SQLite mit einem zentralen Writer; keine integrierte TLS-Terminierung; keine verifizierten externen Integrationen; keine externen Backups; keine produktive Wiederherstellung; keine externen Benachrichtigungen oder Deployments aus P25/P26/P27. Performance-Werte aus kleinen lokalen Messungen sind keine Produktiv-Benchmarks und keine SLAs.

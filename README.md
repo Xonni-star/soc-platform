@@ -11,8 +11,8 @@ Ein eigenständiges Security Operations Center mit SIEM-/SOAR-Grundfunktionen, I
 - **Default-Branch:** `main`; die 27 ursprünglichen Branches wurden am 2026-11-29
   gepusht. Am 2026-11-30 kamen die fünf Branches für P7–P10, P23, P28, P29 und
   die Integration hinzu.
-- PRs #1–#3 und #8 sind gemergt. PRs #4–#7 dokumentieren die einzelnen Phasen
-  und bleiben bewusst offen. Keine Tags, keine Force-Pushes.
+- Alle Pull Requests #1–#8 sind gemergt. #4–#7 dokumentieren die einzelnen
+  Phasen, #8 die Gesamtintegration. Keine Tags, keine Force-Pushes.
 - `data/` und `.env` sind via `.gitignore` ausgeschlossen; Secrets, Tokens und
   `data/soc.sqlite3` wurden nicht veröffentlicht.
 - Der GitHub-Remote dient ausschließlich der Quellcode-Verwaltung; er ist keine
@@ -222,7 +222,7 @@ PY
 .venv/bin/pytest -q
 ```
 
-Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Letzter Stand (Verifikation auf dem P32-Branch, 2026-11-29): **443 passed, 1 skipped, 3 warnings in 305,58 s** (Exit-Code 0); 395 Testfunktionen ergeben durch Parametrisierung 443 Fälle. Der einzige Skip ist der optionale Demo-Readonly-Benutzer in `tests/test_phase30.py`. Die drei Warnungen sind zwei doppelte OpenAPI-Operation-IDs (`intelligence.py`, `governance.py`) und eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`. Details: `docs/P32_TEST_REPORT.md`. Ältere Browserprüfungen und Lastwerte stehen in `docs/PHASE2-BROWSER-TESTS.md`, `docs/SIEM-PHASE4-AUDIT.md` und `docs/PHASE5-LIVE-MONITORING.md`; die P27/P30/P31-Browserprüfungen in den jeweiligen `P*_TEST_REPORT.md`.
+Die Tests verwenden ein temporäres `SOC_DATA_DIR` und greifen nicht auf `data/` zu. Finalverifikation 2026-11-30 nach Merge aller PRs und Fehlerfixes: **551 passed, 1 warning in 700,47 s** (Exit-Code 0), kein Skip. Die zuvor doppelten OpenAPI-Operation-IDs in `intelligence.py`/`governance.py` sind behoben (1251/1251 eindeutig). Verbleibend ist nur die umgebungsbedingte `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`; `httpx2` ist lokal nicht installiert und der `TestClient` wird wegen der WebSocket-Tests weiterhin benötigt. Details: `SOC_OPEN_PHASES_COMPLETION_REPORT.md` und `docs/P32_TEST_REPORT.md`. Ältere Browserprüfungen und Lastwerte stehen in `docs/PHASE2-BROWSER-TESTS.md`, `docs/SIEM-PHASE4-AUDIT.md` und `docs/PHASE5-LIVE-MONITORING.md`; die P27/P30/P31-Browserprüfungen in den jeweiligen `P*_TEST_REPORT.md`.
 
 ## 8. Docker / Compose
 

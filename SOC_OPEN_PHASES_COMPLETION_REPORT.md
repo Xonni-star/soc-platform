@@ -108,8 +108,9 @@ Gesamt: **60 neue Views**; 406 eindeutige `data-view`-Einträge und 54 Navigatio
 | Integration, Marker P7–P10/P23/P28/P29 | `94 passed, 457 deselected, 3 warnings in 110.68s` |
 | Integration, Marker inkl. P30 | `112 passed, 1 skipped, 438 deselected, 3 warnings in 120.27s` |
 | Integration, vollständige Suite | `550 passed, 1 skipped, 3 warnings in 662.09s` (Exit 0) |
+| Final nach Merge und Fehlerfixes | `551 passed, 1 warning in 700.47s` (Exit 0, kein Skip) |
 
-Alle Läufe nutzten ein isoliertes `SOC_DATA_DIR`. Der einzige Skip ist der bereits bekannte Demo-Readonly-Fall in `tests/test_phase30.py`. Die drei Warnungen sind unverändert: eine `StarletteDeprecationWarning` und zwei doppelte OpenAPI-Operation-IDs in `intelligence.py`/`governance.py`.
+Alle Läufe nutzten ein isoliertes `SOC_DATA_DIR`. Der frühere Demo-Readonly-Skip wurde durch einen echten Test ersetzt: `tests/test_phase30.py` legt den Benutzer bei Bedarf über die Admin-API an und entfernt ihn danach wieder. Die zwei doppelten OpenAPI-Operation-IDs in `intelligence.py`/`governance.py` sind behoben; die OpenAPI-Spezifikation hat 1251 Operationen mit 1251 eindeutigen IDs. Verbleibend ist nur die umgebungsbedingte `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`; `httpx2` ist lokal nicht installiert.
 
 ## 8. Sicherheitsbefunde
 
@@ -129,6 +130,9 @@ Alle Läufe nutzten ein isoliertes `SOC_DATA_DIR`. Der einzige Skip ist der bere
 4. P23: fehlender Navigationseintrag für `netintel-firewall-rules` ergänzt, sodass alle 12 implementierten Views erreichbar sind.
 5. Integration: Cherry-Pick-Konflikte in `app.py`, `config.py`, `db.py` und `iam_catalog.py` manuell so aufgelöst, dass P23/P28/P29-Rollen, -Flags und -Tabellen alle erhalten sind.
 6. Statuskorrektur: veraltete `unavailable`/`nicht implementiert`-Aussagen in `soc/secmetrics.py`, `tests/test_phase30.py`, `soc/db.py`, `README.md`, `docs/P32_*.md` und `P27/P30/P31_FINAL_AUDIT.md` auf den Realstand gebracht.
+7. Doppelte OpenAPI-Operation-IDs: `GET`/`POST /reports/export` in `intelligence.py` und `governance.py` erhielten jeweils eigene `operation_id`-Werte; die Suite meldet diese Warnungen nicht mehr.
+8. P30-Readonly-Test: der optionale Skip wurde durch Benutzeranlage über `/api/admin/users` plus anschließender Bereinigung ersetzt; der Platzhalterpfad `/entities/{table}` wurde durch die gültige Entität `p30_sources` ersetzt, damit die Berechtigungsprüfung und nicht die Pfadvalidierung greift.
+9. Release-Doku: alle PR-Merges und die finale Suite wurden in README, P32-Doku, PR-Beschreibung und diesem Abschlussbericht nachgetragen.
 
 ## 10. Noch offene Einschränkungen
 
@@ -136,16 +140,16 @@ Alle Läufe nutzten ein isoliertes `SOC_DATA_DIR`. Der einzige Skip ist der bere
 - Keine externen Feeds, keine echte SBOM-/Provenance-/Signaturprüfung, keine echten Firewalls, keine Live-Scans, keine externen KI-Provider und keine automatischen Sanktionen.
 - Keine interaktive Browserprüfung für die neuen P28/P29-Views; P28-Testbericht weist das ausdrücklich aus. P23/P29 wurden über echte API-Tests und JS-Statik geprüft.
 - P9 bleibt zusätzlich implizit über P4/P5 abgedeckt; die eigenen P9-Tests sind ergänzt.
-- Zwei bekannte OpenAPI-Warnungen und eine `StarletteDeprecationWarning` sind nicht maskiert.
+- Die `StarletteDeprecationWarning` bleibt umgebungsbedingt offen; `httpx2` ist nicht installiert und darf ohne Netzwerkzugriff nicht nachinstalliert werden. Die doppelten OpenAPI-Warnungen sind behoben, nicht maskiert.
 - Kein verifizierter Docker-Image-Build, kein Produktiv-Deployment, kein TLS-Reverse-Proxy, kein externes Backup, kein Produktiv-Benchmark und keine SLAs.
 - Die Produktivdatenbank und ihr Modus `0644` wurden nicht verändert.
 
 ## 11. Git- und Release-Status
 
-- GitHub-Stand: `https://github.com/Xonni-star/soc-platform`, Default-Branch `main`. Vor der Integration entsprach `origin/main` dem P32-Stand `5846b0d` (PR #1-Merge `6020e01` mit identischem Tree); nach dem Merge von PR #8 steht `main` auf `97b9994`. PRs #1–#3 und #8 sind gemergt.
+- GitHub-Stand: `https://github.com/Xonni-star/soc-platform`, Default-Branch `main`. Vor der Integration entsprach `origin/main` dem P32-Stand `5846b0d` (PR #1-Merge `6020e01` mit identischem Tree). Aktuell sind **alle Pull Requests #1–#8 gemergt**: #4 `eba7a5f`, #5 `ee66954`, #6 `3fc0d58`, #7 `0abdf09`, #8 `97b9994`.
 - Neue Branches: `audit/p7-p10-test-completion`, `feature/p23-network-intelligence`, `feature/p28-original-phase-implementation`, `feature/p29-original-phase-implementation`, `integration/open-phases-completion`.
 - Kein Force-Push, kein Reset, kein destruktiver Merge.
-- Push- und PR-Status: alle fünf neuen Branches wurden ohne Force-Push gepusht. PRs #4 (`audit/p7-p10-test-completion`), #5 (`feature/p28-original-phase-implementation`), #6 (`feature/p23-network-intelligence`) und #7 (`feature/p29-original-phase-implementation`) sind Provenanz-/Review-PRs und bleiben bewusst offen. PR #8 (`integration/open-phases-completion` → `main`) wurde am 2026-11-30 als einziger Merge-Kandidat kontrolliert gemergt; Merge-Commit `97b9994`. `main` entspricht damit exakt dem geprüften Integrationsstand. Kein Force-Push, kein Reset, kein destruktiver Merge.
+- Push- und PR-Status: alle fünf neuen Branches wurden ohne Force-Push gepusht. PR #8 führte die geprüfte Gesamtintegration aus. PR #4 war bereits gemergt; #5–#7 wurden anschließend kontrolliert mit der `ours`-Strategie nachgezogen, weil ihre Inhalte als Cherry-Picks vollständig in #8 enthalten waren — vorher wurde je PR geprüft, dass alle PR-eigenen Dateien in `main` inhaltlich identisch existieren. Dadurch ging kein Phaseninhalt verloren. Kein Force-Push, kein Reset, kein blinder Merge.
 
 ## 12. Gesamtbewertung
 

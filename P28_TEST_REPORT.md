@@ -1,5 +1,9 @@
 # P28-Testbericht – Security Architecture Center
 
+> **Nachtrag 2026-11-30:** Die hier dokumentierten Warnungen und der Skip
+> betreffen den P28-Erstellungsstand. Nach der Gesamtintegration wurden die
+> doppelten OpenAPI-IDs und der Demo-Skip behoben; Final: `551 passed, 1 warning in 700.47s`.
+
 ## 1. Umfang und Isolation
 
 Getestet wurde der Branch
