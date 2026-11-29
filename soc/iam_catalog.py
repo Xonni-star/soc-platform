@@ -220,6 +220,27 @@ PERMISSIONS: dict[str, str] = {
     "bc.ai.analyze": "lokale Krisen-KI-Empfehlung anfordern",
     "bc.export": "Business-Continuity-Berichte erstellen",
     "bc.settings.manage": "Business-Continuity-Grenzwerte verwalten",
+    "awareness.view": "Security Awareness & Human Risk ansehen",
+    "awareness.department.manage": "Abteilungen verwalten",
+    "awareness.employee.manage": "Mitarbeiterprofile verwalten",
+    "awareness.training.manage": "Trainings verwalten",
+    "awareness.course.manage": "Kurse verwalten",
+    "awareness.quiz.manage": "Quizze und Wissensprüfungen verwalten",
+    "awareness.phishing.manage": "Phishing-Simulationen vorbereiten",
+    "awareness.phishing.approve": "Phishing-Simulationen freigeben",
+    "awareness.report.manage": "Awareness-Meldungen verwalten",
+    "awareness.campaign.manage": "Awareness-Kampagnen verwalten",
+    "awareness.risk.manage": "Human-Risk-Einträge verwalten",
+    "awareness.path.manage": "Lernpfade verwalten",
+    "awareness.certificate.manage": "Zertifikate und Qualifikationen verwalten",
+    "awareness.content.manage": "Awareness-Inhalte verwalten",
+    "awareness.calendar.manage": "Awareness-Kalender verwalten",
+    "awareness.notification.manage": "Awareness-Benachrichtigungen verwalten",
+    "awareness.governance.manage": "Awareness-Governance verwalten",
+    "awareness.ai.analyze": "Lokale Awareness-KI-Analyse anfordern",
+    "awareness.export": "Awareness-Berichte exportieren",
+    "awareness.settings.manage": "Awareness-Einstellungen verwalten",
+    "awareness.approve": "Kritische Awareness-Aktionen freigeben",
 }
 
 ROLE_LABELS: dict[str, str] = {
@@ -326,6 +347,18 @@ _BC_RESPONDER = _BC_ANALYST | {"bc.plan.manage", "bc.backup.manage", "bc.restore
                                "bc.team.manage", "bc.task.manage", "bc.communication.manage",
                                "bc.infrastructure.manage", "bc.decision.manage"}
 _BC_ADMIN = _BC_RESPONDER | {"bc.restore.approve", "bc.approve", "bc.settings.manage"}
+_AW_VIEW = {"awareness.view"}
+_AW_ANALYST = _AW_VIEW | {"awareness.training.manage", "awareness.course.manage"}
+_AW_RESPONDER = _AW_ANALYST | {
+    "awareness.department.manage", "awareness.employee.manage", "awareness.quiz.manage",
+    "awareness.phishing.manage", "awareness.report.manage", "awareness.campaign.manage",
+    "awareness.risk.manage", "awareness.path.manage", "awareness.certificate.manage",
+    "awareness.content.manage", "awareness.calendar.manage", "awareness.notification.manage",
+    "awareness.governance.manage", "awareness.ai.analyze", "awareness.export",
+}
+_AW_ADMIN = _AW_RESPONDER | {
+    "awareness.phishing.approve", "awareness.approve", "awareness.settings.manage",
+}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
@@ -340,7 +373,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "sla.configure", "notifications.view", "notifications.configure",
         "saved_filters.manage", "incident_categories.manage", "incident_rules.manage",
-    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN |
+    } | _INTEL_MANAGE | _COMPLIANCE_MANAGE | _AI_ADMIN | _COMMAND_MANAGE | _QUALITY_ADMIN | _RANGE_ADMIN | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN | _AW_ADMIN |
       {"command_center.manage"},
     "soc_manager": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
@@ -355,7 +388,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk_case.create", "risk_case.update", "recommendation.manage",
                        "risk_acceptance.approve"} | _COMPLIANCE_MANAGE | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN,
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_ADMIN | _CLOUD_ADMIN | _DATA_ADMIN | _BC_ADMIN | _AW_ADMIN,
     "analyst_l1": {
         "dashboard.view", "events.view", "events.search", "events.ack",
         "alerts.view", "alerts.update", "alerts.assign",
@@ -374,7 +407,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "alerts.prioritize", "incidents.tasks", "incidents.merge", "sla.view",
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update"} | _COMPLIANCE_VIEW | _AI_WRITE |
-      _COMMAND_VIEW | _QUALITY_REVIEW | _RANGE_SIMULATE | _FORENSICS_ANALYST | _ASSETS_MANAGE | _IDENTITY_REVIEW | _EMAIL_ANALYST | _WEB_ANALYST | _CLOUD_ANALYST | _DATA_ANALYST | _BC_ANALYST | {"tasks.assign"},
+      _COMMAND_VIEW | _QUALITY_REVIEW | _RANGE_SIMULATE | _FORENSICS_ANALYST | _ASSETS_MANAGE | _IDENTITY_REVIEW | _EMAIL_ANALYST | _WEB_ANALYST | _CLOUD_ANALYST | _DATA_ANALYST | _BC_ANALYST | _AW_ANALYST | {"tasks.assign"},
     "analyst_l3": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "events.ack", "alerts.view", "alerts.update", "alerts.assign",
@@ -388,7 +421,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "notifications.view", "saved_filters.manage",
     } | _INTEL_VIEW | {"risk.manage", "risk_case.create", "risk_case.update",
                        "recommendation.manage", "executive.view"} | _COMPLIANCE_VIEW | _AI_WRITE | _COMMAND_COORDINATE |
-      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_RESPONDER | _CLOUD_RESPONDER | _DATA_RESPONDER | _BC_RESPONDER,
+      _QUALITY_MANAGE | _RANGE_MANAGE | _FORENSICS_ADMIN | _ASSETS_ADMIN | _IDENTITY_ADMIN | _EMAIL_ADMIN | _WEB_RESPONDER | _CLOUD_RESPONDER | _DATA_RESPONDER | _BC_RESPONDER | _AW_RESPONDER,
     "auditor": {
         "dashboard.view", "analytics.view", "events.view", "events.search",
         "alerts.view", "incidents.view", "threat_intelligence.view", "network.view",
@@ -398,11 +431,11 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "policies.view", "sessions.view", "system.view", "sources.view",
         "sla.view", "notifications.view",
     } | _INTEL_VIEW | _COMPLIANCE_VIEW | {"audit.manage", "evidence.manage"} | _AI_VIEW | _COMMAND_VIEW |
-      _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _DATA_VIEW | _BC_VIEW | {"quality.report.manage",
+      _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW | {"quality.report.manage",
                                                                     "forensics.report.manage", "assets.view", "assets.export",
                                                                     "identity.view", "email.view", "email.export", "web.view", "web.export",
                                                                     "cloud.view", "cloud.export"},
-    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW | _DATA_VIEW | _BC_VIEW,
+    "read_only": set(_READ_VIEW) | {"intelligence.view"} | _COMMAND_VIEW | _QUALITY_VIEW | _RANGE_VIEW | _FORENSICS_VIEW | _ASSETS_VIEW | _IDENTITY_VIEW | _EMAIL_VIEW | _WEB_VIEW | _CLOUD_VIEW | _DATA_VIEW | _BC_VIEW | _AW_VIEW,
 }
 
 # Berechtigungen, die nur ein Super Admin vergeben darf.
@@ -436,6 +469,14 @@ CRITICAL_PERMISSIONS: frozenset[str] = frozenset({
     "bc.task.manage", "bc.communication.manage", "bc.infrastructure.manage",
     "bc.exercise.manage", "bc.supplier.manage", "bc.decision.manage",
     "bc.approve", "bc.settings.manage",
+    "awareness.department.manage", "awareness.employee.manage",
+    "awareness.training.manage", "awareness.course.manage", "awareness.quiz.manage",
+    "awareness.phishing.manage", "awareness.phishing.approve",
+    "awareness.report.manage", "awareness.campaign.manage", "awareness.risk.manage",
+    "awareness.path.manage", "awareness.certificate.manage",
+    "awareness.content.manage", "awareness.calendar.manage",
+    "awareness.notification.manage", "awareness.governance.manage",
+    "awareness.settings.manage", "awareness.approve",
 })
 
 # Rollen, für die eine MFA-Pflicht konfiguriert werden kann.

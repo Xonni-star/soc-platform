@@ -15,7 +15,7 @@ from .routers import (admin, ai, alerts, analytics, assets, auth, command, email
                       governance, incidents, incident_ops, intelligence, intel, live, network,
                       quality, rules, range as range_router,
                       search, siem, soar, vulnerabilities, web, cloud, data_security,
-                      business_continuity)
+                      business_continuity, awareness)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("soc.app")
@@ -95,6 +95,7 @@ app.include_router(web.router)
 app.include_router(cloud.router)
 app.include_router(data_security.router)
 app.include_router(business_continuity.router)
+app.include_router(awareness.router)
 app.include_router(analytics.router)
 app.include_router(search.router)
 app.include_router(siem.admin_router)
@@ -119,7 +120,8 @@ def _ws_visible(payload: dict, message: dict) -> bool:
                   "intel": "intel.read", "hunt": "hunting.view",
                    "command": "command_center.view", "quality": "quality.view",
                     "range": "range.view", "forensics": "forensics.view", "assets": "assets.view", "identity": "identity.view", "email": "email.view", "web": "web.view",
-                    "cloud": "cloud.view", "data": "data.view", "bc": "bc.view"}.get(kind, "events.view")
+                    "cloud": "cloud.view", "data": "data.view", "bc": "bc.view",
+                    "aw": "awareness.view"}.get(kind, "events.view")
     return security.has_permission(payload, permission)
 
 

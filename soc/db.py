@@ -12,7 +12,7 @@ from . import config
 
 _local = threading.local()
 
-SCHEMA_VERSION = 25
+SCHEMA_VERSION = 26
 
 
 SCHEMA = r"""
@@ -4575,6 +4575,338 @@ CREATE TABLE IF NOT EXISTS p25_data_links (
 """
 
 
+SCHEMA26 = r"""
+CREATE TABLE IF NOT EXISTS p26_sources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_uid TEXT NOT NULL UNIQUE, source TEXT NOT NULL DEFAULT '',
+  source_ref TEXT NOT NULL DEFAULT '', document_hash TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '{}', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_settings (
+  key TEXT NOT NULL UNIQUE, value TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL, updated_by TEXT NOT NULL DEFAULT 'system'
+);
+CREATE TABLE IF NOT EXISTS p26_audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, event_uid TEXT NOT NULL UNIQUE,
+  actor TEXT NOT NULL DEFAULT 'system', actor_id INTEGER,
+  action TEXT NOT NULL DEFAULT '', object_uid TEXT NOT NULL DEFAULT '',
+  old_values TEXT NOT NULL DEFAULT '{}', new_values TEXT NOT NULL DEFAULT '{}',
+  detail TEXT NOT NULL DEFAULT '{}', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p26_audit_action ON p26_audit_events(action, id DESC);
+CREATE TABLE IF NOT EXISTS p26_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, approval_uid TEXT NOT NULL UNIQUE,
+  action_uid TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL DEFAULT '', actor_id INTEGER,
+  decision TEXT NOT NULL DEFAULT 'approved', reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  UNIQUE(action_uid, actor)
+);
+CREATE TABLE IF NOT EXISTS p26_departments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, department_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active',
+  risk_profile TEXT NOT NULL DEFAULT 'normal', tags TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_employees (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, employee_uid TEXT NOT NULL UNIQUE,
+  employee_ref TEXT NOT NULL DEFAULT '', department_uid TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active',
+  risk_profile TEXT NOT NULL DEFAULT 'normal', contact_ref TEXT NOT NULL DEFAULT '[REDACTED]',
+  manager_ref TEXT NOT NULL DEFAULT '[REDACTED]', tags TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p26_employees_dept ON p26_employees(department_uid);
+CREATE TABLE IF NOT EXISTS p26_trainings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, training_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'general', audience TEXT NOT NULL DEFAULT 'alle',
+  status TEXT NOT NULL DEFAULT 'draft', owner TEXT NOT NULL DEFAULT '',
+  mandatory INTEGER NOT NULL DEFAULT 0, due_days INTEGER NOT NULL DEFAULT 0,
+  tags TEXT NOT NULL DEFAULT '[]', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_courses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, course_uid TEXT NOT NULL UNIQUE,
+  training_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft',
+  owner TEXT NOT NULL DEFAULT '', estimated_minutes INTEGER NOT NULL DEFAULT 0,
+  tags TEXT NOT NULL DEFAULT '[]', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_modules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, module_uid TEXT NOT NULL UNIQUE,
+  course_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '', sequence INTEGER NOT NULL DEFAULT 0,
+  duration_minutes INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'draft',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_learning_paths (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, path_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  audience TEXT NOT NULL DEFAULT 'alle', status TEXT NOT NULL DEFAULT 'draft',
+  owner TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_path_steps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, step_uid TEXT NOT NULL UNIQUE,
+  path_uid TEXT NOT NULL DEFAULT '', sequence INTEGER NOT NULL DEFAULT 0,
+  step_type TEXT NOT NULL DEFAULT 'course', ref_uid TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '', required INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_enrollments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, enrollment_uid TEXT NOT NULL UNIQUE,
+  employee_uid TEXT NOT NULL DEFAULT '', training_uid TEXT NOT NULL DEFAULT '',
+  course_uid TEXT NOT NULL DEFAULT '', path_uid TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'enrolled', enrolled_at TEXT NOT NULL DEFAULT '',
+  due_at TEXT NOT NULL DEFAULT '', completed_at TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_progress (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, progress_uid TEXT NOT NULL UNIQUE,
+  enrollment_uid TEXT NOT NULL DEFAULT '', employee_uid TEXT NOT NULL DEFAULT '',
+  module_uid TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'not_started',
+  progress_percent INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0,
+  last_activity_at TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_quizzes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, quiz_uid TEXT NOT NULL UNIQUE,
+  course_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '', passing_score INTEGER NOT NULL DEFAULT 70,
+  status TEXT NOT NULL DEFAULT 'draft', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, question_uid TEXT NOT NULL UNIQUE,
+  quiz_uid TEXT NOT NULL DEFAULT '', question TEXT NOT NULL DEFAULT '',
+  options TEXT NOT NULL DEFAULT '[]', correct_answer TEXT NOT NULL DEFAULT '',
+  explanation TEXT NOT NULL DEFAULT '', points INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_quiz_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, attempt_uid TEXT NOT NULL UNIQUE,
+  quiz_uid TEXT NOT NULL DEFAULT '', employee_uid TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'started', score INTEGER NOT NULL DEFAULT 0,
+  passed INTEGER NOT NULL DEFAULT 0, started_at TEXT NOT NULL DEFAULT '',
+  completed_at TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_answers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, answer_uid TEXT NOT NULL UNIQUE,
+  attempt_uid TEXT NOT NULL DEFAULT '', question_uid TEXT NOT NULL DEFAULT '',
+  answer TEXT NOT NULL DEFAULT '', correct INTEGER NOT NULL DEFAULT 0,
+  points INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_certificates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, certificate_uid TEXT NOT NULL UNIQUE,
+  employee_uid TEXT NOT NULL DEFAULT '', training_uid TEXT NOT NULL DEFAULT '',
+  course_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  issued_at TEXT NOT NULL DEFAULT '', expires_at TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'issued', evidence_ref TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_qualifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, qualification_uid TEXT NOT NULL UNIQUE,
+  employee_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  level TEXT NOT NULL DEFAULT 'basic', status TEXT NOT NULL DEFAULT 'active',
+  valid_until TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_content_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, content_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', content_type TEXT NOT NULL DEFAULT 'article',
+  body TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft',
+  owner TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_content_revisions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, revision_uid TEXT NOT NULL UNIQUE,
+  content_uid TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
+  body TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_campaigns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, campaign_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  campaign_type TEXT NOT NULL DEFAULT 'awareness', status TEXT NOT NULL DEFAULT 'draft',
+  owner TEXT NOT NULL DEFAULT '', start_at TEXT NOT NULL DEFAULT '',
+  end_at TEXT NOT NULL DEFAULT '', approval_status TEXT NOT NULL DEFAULT 'pending',
+  tags TEXT NOT NULL DEFAULT '[]', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_campaign_audiences (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, audience_uid TEXT NOT NULL UNIQUE,
+  campaign_uid TEXT NOT NULL DEFAULT '', department_uid TEXT NOT NULL DEFAULT '',
+  employee_uid TEXT NOT NULL DEFAULT '', employee_ref TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'selected', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_phishing_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, template_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT 'phishing',
+  difficulty TEXT NOT NULL DEFAULT 'medium', subject TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '', indicators TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'draft', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_phishing_simulations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, simulation_uid TEXT NOT NULL UNIQUE,
+  campaign_uid TEXT NOT NULL DEFAULT '', template_uid TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'prepared',
+  dry_run INTEGER NOT NULL DEFAULT 1, external INTEGER NOT NULL DEFAULT 0,
+  approval_status TEXT NOT NULL DEFAULT 'pending', scheduled_at TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_phishing_recipients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, recipient_uid TEXT NOT NULL UNIQUE,
+  simulation_uid TEXT NOT NULL DEFAULT '', employee_uid TEXT NOT NULL DEFAULT '',
+  employee_ref TEXT NOT NULL DEFAULT '', contact_ref TEXT NOT NULL DEFAULT '[REDACTED]',
+  status TEXT NOT NULL DEFAULT 'draft', approved INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_phishing_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, event_uid TEXT NOT NULL UNIQUE,
+  simulation_uid TEXT NOT NULL DEFAULT '', recipient_uid TEXT NOT NULL DEFAULT '',
+  event_type TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '{}',
+  occurred_at TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_phishing_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, report_uid TEXT NOT NULL UNIQUE,
+  simulation_uid TEXT NOT NULL DEFAULT '', employee_uid TEXT NOT NULL DEFAULT '',
+  employee_ref TEXT NOT NULL DEFAULT '', report_type TEXT NOT NULL DEFAULT 'phishing',
+  status TEXT NOT NULL DEFAULT 'open', summary TEXT NOT NULL DEFAULT '',
+  rationale TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_social_engineering_scenarios (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, scenario_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', scenario_type TEXT NOT NULL DEFAULT 'phishing',
+  description TEXT NOT NULL DEFAULT '', indicators TEXT NOT NULL DEFAULT '[]',
+  mitigation TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_human_risks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, risk_uid TEXT NOT NULL UNIQUE,
+  employee_uid TEXT NOT NULL DEFAULT '', employee_ref TEXT NOT NULL DEFAULT '',
+  department_uid TEXT NOT NULL DEFAULT '', score INTEGER NOT NULL DEFAULT 0,
+  risk_level TEXT NOT NULL DEFAULT 'low', factors TEXT NOT NULL DEFAULT '[]',
+  explanation TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
+  review_status TEXT NOT NULL DEFAULT 'pending', reviewed_by TEXT NOT NULL DEFAULT '',
+  review_rationale TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p26_human_risks_level ON p26_human_risks(risk_level, id DESC);
+CREATE TABLE IF NOT EXISTS p26_risk_factors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, factor_uid TEXT NOT NULL UNIQUE,
+  risk_uid TEXT NOT NULL DEFAULT '', factor_type TEXT NOT NULL DEFAULT '',
+  weight INTEGER NOT NULL DEFAULT 0, detail TEXT NOT NULL DEFAULT '{}',
+  evidence_ref TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_risk_interventions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, intervention_uid TEXT NOT NULL UNIQUE,
+  risk_uid TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'planned', owner TEXT NOT NULL DEFAULT '',
+  due_at TEXT NOT NULL DEFAULT '', completed_at TEXT NOT NULL DEFAULT '',
+  rationale TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_calendar (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, calendar_uid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active', owner TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_calendar_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, entry_uid TEXT NOT NULL UNIQUE,
+  calendar_uid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  entry_type TEXT NOT NULL DEFAULT 'training', start_at TEXT NOT NULL DEFAULT '',
+  end_at TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'planned',
+  ref_uid TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, notification_uid TEXT NOT NULL UNIQUE,
+  template_id TEXT NOT NULL DEFAULT '', channel TEXT NOT NULL DEFAULT 'internal',
+  subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
+  audience TEXT NOT NULL DEFAULT 'internal', recipients TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'prepared', delivery_status TEXT NOT NULL DEFAULT 'nicht versendet',
+  acknowledgement TEXT NOT NULL DEFAULT 'nicht bestätigt', external INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_notification_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, template_uid TEXT NOT NULL UNIQUE,
+  template_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL DEFAULT 'internal', subject TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT 'internal',
+  external_allowed INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_governance_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, record_uid TEXT NOT NULL UNIQUE,
+  record_type TEXT NOT NULL DEFAULT 'policy', title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft',
+  owner TEXT NOT NULL DEFAULT '', evidence_ref TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'system', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_consents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, consent_uid TEXT NOT NULL UNIQUE,
+  employee_uid TEXT NOT NULL DEFAULT '', employee_ref TEXT NOT NULL DEFAULT '',
+  consent_type TEXT NOT NULL DEFAULT 'awareness', status TEXT NOT NULL DEFAULT 'pending',
+  granted_at TEXT NOT NULL DEFAULT '', revoked_at TEXT NOT NULL DEFAULT '',
+  rationale TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_ai_analyses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, analysis_uid TEXT NOT NULL UNIQUE,
+  question TEXT NOT NULL DEFAULT '', answer TEXT NOT NULL DEFAULT '',
+  citations TEXT NOT NULL DEFAULT '[]', uncertainties TEXT NOT NULL DEFAULT '[]',
+  mode TEXT NOT NULL DEFAULT 'local_deterministic',
+  provider_status TEXT NOT NULL DEFAULT 'no_external_provider',
+  injection_flags TEXT NOT NULL DEFAULT '[]', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, report_uid TEXT NOT NULL UNIQUE,
+  report_type TEXT NOT NULL DEFAULT '', format TEXT NOT NULL DEFAULT '',
+  period_from TEXT NOT NULL DEFAULT '', period_to TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT '', sources TEXT NOT NULL DEFAULT '[]',
+  data_stand TEXT NOT NULL DEFAULT '', rows INTEGER NOT NULL DEFAULT 0,
+  bytes INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_p26_reports_type ON p26_reports(report_type, id DESC);
+CREATE TABLE IF NOT EXISTS p26_event_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, link_uid TEXT NOT NULL UNIQUE,
+  source_type TEXT NOT NULL DEFAULT '', source_ref TEXT NOT NULL DEFAULT '',
+  event_uid TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_connectors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, connector_uid TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL DEFAULT '', provider TEXT NOT NULL DEFAULT '',
+  account_ref TEXT NOT NULL DEFAULT '', auth_mode TEXT NOT NULL DEFAULT '',
+  credential_ref TEXT NOT NULL DEFAULT '', credential_fingerprint TEXT NOT NULL DEFAULT '',
+  endpoint TEXT NOT NULL DEFAULT '[REDACTED]', status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  enabled INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0,
+  health TEXT NOT NULL DEFAULT 'nicht abgefragt', quota_status TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  rate_limit_status TEXT NOT NULL DEFAULT 'nicht abgefragt',
+  permission_status TEXT NOT NULL DEFAULT 'unbekannt', created_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS p26_connector_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, test_uid TEXT NOT NULL UNIQUE,
+  connector_uid TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT 'prepared_unverified',
+  detail TEXT NOT NULL DEFAULT '{}', actor TEXT NOT NULL DEFAULT 'system',
+  reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+"""
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -4594,6 +4926,7 @@ def init_db():
         con.executescript(SCHEMA23)
         con.executescript(SCHEMA24)
         con.executescript(SCHEMA25)
+        con.executescript(SCHEMA26)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -4718,6 +5051,7 @@ def init_db():
         _seed_cloud(con)
         _seed_data_security(con)
         _seed_business_continuity(con)
+        _seed_security_awareness(con)
 
 
 def _seed_business_continuity(con):
@@ -4768,6 +5102,75 @@ def _seed_business_continuity(con):
          "Regelbasierte Auswertung lokaler Krisen- und Wiederherstellungsereignisse aus P25",
          1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE25"}}',
          "high", "alert", "T1486", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
+
+
+def _seed_security_awareness(con):
+    """P26-Defaults: keine externen Provider, keine produktiven Aktionen."""
+    from . import config
+    ts = now()
+    settings = (
+        ("awareness.spec.max_bytes", str(config.AWARENESS_MAX_DOC_BYTES)),
+        ("awareness.employees.max", str(config.AWARENESS_MAX_EMPLOYEES)),
+        ("awareness.campaigns.max", str(config.AWARENESS_MAX_CAMPAIGNS)),
+        ("awareness.report.max_rows", str(config.AWARENESS_MAX_REPORT_ROWS)),
+        ("awareness.inline.max_chars", str(config.AWARENESS_MAX_INLINE_CHARS)),
+        ("awareness.risk.warn_ratio", str(config.AWARENESS_RISK_WARN_RATIO)),
+        ("awareness.approvals.required", str(config.AWARENESS_REQUIRED_APPROVALS)),
+        ("awareness.external_comms_enabled", "0"),
+        ("awareness.phishing_send_enabled", "0"),
+        ("awareness.real_credential_collection_enabled", "0"),
+        ("awareness.external_ai_enabled", "0"),
+        ("awareness.hr_feed_enabled", "0"),
+        ("awareness.auto_enroll_enabled", "0"),
+    )
+    con.executemany("INSERT OR IGNORE INTO p26_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?)",
+                    [(k, v, ts, "system") for k, v in settings])
+    for idx, (title, description) in enumerate((
+        ("Phishing-Anfälligkeit", "Lokale Risikokategorie für Phishing- und Meldereaktionen."),
+        ("Passwort-/MFA-Hygiene", "Lokale Risikokategorie für sichere Authentifizierungsgewohnheiten."),
+        ("Datenumgang", "Lokale Risikokategorie für Datenminimierung und sicheren Umgang."),
+        ("Social-Engineering-Achtsamkeit", "Lokale Risikokategorie für manipulative Kontaktversuche."),
+        ("Richtlinienbewusstsein", "Lokale Risikokategorie für Policy- und Governance-Verständnis."),
+    ), start=1):
+        uid = f"PHASE26-RCAT-{idx:02d}"
+        con.execute(
+            "INSERT OR IGNORE INTO p26_risk_factors(factor_uid,risk_uid,factor_type,weight,detail,evidence_ref,created_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (uid, "PHASE26-RISK-CATEGORY", title, 0,
+             json.dumps({"category": title, "description": description, "seed": True}, ensure_ascii=False, sort_keys=True),
+             "seed", ts))
+    for template_id, title, subject, body in (
+        ("training_reminder", "Trainingserinnerung", "Awareness-Training steht an",
+         "Bitte prüfen Sie Ihr offenes Awareness-Training im lokalen SOC."),
+        ("phishing_result", "Phishing-Ergebnis", "Phishing-Dry-Run Ergebnis",
+         "Ein lokaler Phishing-Dry-Run wurde ausgewertet. Es wurden keine echten Nachrichten versendet."),
+        ("quiz_invite", "Quiz-Einladung", "Wissensprüfung verfügbar",
+         "Eine lokale Wissensprüfung ist verfügbar. Bitte bearbeiten Sie sie im SOC."),
+        ("certificate_issued", "Zertifikat ausgestellt", "Awareness-Zertifikat ausgestellt",
+         "Ein lokales Awareness-Zertifikat wurde dokumentiert."),
+        ("campaign_start", "Kampagnenstart", "Awareness-Kampagne geplant",
+         "Eine Awareness-Kampagne wurde lokal geplant und wartet auf Freigaben."),
+        ("campaign_end", "Kampagnenabschluss", "Awareness-Kampagne abgeschlossen",
+         "Eine Awareness-Kampagne wurde lokal abgeschlossen."),
+        ("policy_update", "Policy-Update", "Awareness-Richtlinie aktualisiert",
+         "Eine lokale Awareness-Richtlinie wurde aktualisiert."),
+        ("risk_intervention", "Risiko-Intervention", "Awareness-Maßnahme empfohlen",
+         "Eine lokale, erklärbare Awareness-Maßnahme wurde dokumentiert. Keine automatische Bestrafung."),
+    ):
+        con.execute(
+            "INSERT OR IGNORE INTO p26_notification_templates(template_uid,template_id,title,channel,subject,body,"
+            "audience,external_allowed,active,created_by,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,1,?,?,?)",
+            ("PHASE26-TPL-" + template_id.upper(), template_id, title, "internal", subject, body,
+             "internal", 0, "system", ts, ts))
+    con.execute(
+        "INSERT OR IGNORE INTO detection_rules(id,name,description,enabled,conditions,severity,action,mitre,"
+        "created_by,created_at,category,threshold,window_seconds,group_by,version,status) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("p26-human-risk-high", "P26 Human Risk hoch",
+         "Regelbasierte Auswertung lokaler Human-Risk-Ereignisse aus P26; enthält PHASE26 Marker.",
+         1, '{"event_type":["generic"],"severity":["high","critical"],"contains":{"source":"PHASE26"}}',
+         "high", "alert", "T1566", "system", ts, "general", 0, 600, "src_ip", 1, "active"))
 
 
 def _seed_data_security(con):

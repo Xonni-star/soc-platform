@@ -1110,6 +1110,75 @@
   GROUPS['bc-reports'] = 'SOC BUSINESS CONTINUITY';
   GROUPS['bc-settings'] = 'SOC BUSINESS CONTINUITY';
 
+  // ---------- P26 – NAVIGATION: SECURITY AWARENESS & HUMAN RISK ----------
+  // Alle Ansichten benötigen nur awareness.view; Schreibaktionen werden
+  // zusätzlich über die jeweilige awareness.*-Berechtigung geprüft.
+  VIEW_ACCESS['awareness-command-center'] = 'awareness.view';
+  VIEW_ACCESS['awareness-employee'] = 'awareness.view';
+  VIEW_ACCESS['awareness-training-center'] = 'awareness.view';
+  VIEW_ACCESS['awareness-learning-platform'] = 'awareness.view';
+  VIEW_ACCESS['awareness-course-management'] = 'awareness.view';
+  VIEW_ACCESS['awareness-quiz-assessment'] = 'awareness.view';
+  VIEW_ACCESS['awareness-phishing-simulation'] = 'awareness.view';
+  VIEW_ACCESS['awareness-phishing-reporting'] = 'awareness.view';
+  VIEW_ACCESS['awareness-social-engineering'] = 'awareness.view';
+  VIEW_ACCESS['awareness-campaign-management'] = 'awareness.view';
+  VIEW_ACCESS['awareness-human-risk'] = 'awareness.view';
+  VIEW_ACCESS['awareness-learning-paths'] = 'awareness.view';
+  VIEW_ACCESS['awareness-certificates'] = 'awareness.view';
+  VIEW_ACCESS['awareness-content-library'] = 'awareness.view';
+  VIEW_ACCESS['awareness-calendar'] = 'awareness.view';
+  VIEW_ACCESS['awareness-department-analytics'] = 'awareness.view';
+  VIEW_ACCESS['awareness-ai-assistant'] = 'awareness.view';
+  VIEW_ACCESS['awareness-compliance-governance'] = 'awareness.view';
+  VIEW_ACCESS['awareness-notifications'] = 'awareness.view';
+  VIEW_ACCESS['awareness-reports'] = 'awareness.view';
+  VIEW_ACCESS['awareness-settings'] = 'awareness.view';
+
+  TITLES['awareness-command-center'] = 'Awareness Command Center';
+  TITLES['awareness-employee'] = 'Mitarbeiterübersicht';
+  TITLES['awareness-training-center'] = 'Trainingszentrum';
+  TITLES['awareness-learning-platform'] = 'Lernplattform';
+  TITLES['awareness-course-management'] = 'Kursverwaltung';
+  TITLES['awareness-quiz-assessment'] = 'Quiz & Wissensprüfung';
+  TITLES['awareness-phishing-simulation'] = 'Phishing-Simulationszentrum';
+  TITLES['awareness-phishing-reporting'] = 'Phishing-Meldungen';
+  TITLES['awareness-social-engineering'] = 'Social-Engineering-Awareness';
+  TITLES['awareness-campaign-management'] = 'Kampagnenverwaltung';
+  TITLES['awareness-human-risk'] = 'Human Risk Management';
+  TITLES['awareness-learning-paths'] = 'Personalisierte Lernpfade';
+  TITLES['awareness-certificates'] = 'Zertifikate & Qualifikationen';
+  TITLES['awareness-content-library'] = 'Content Library';
+  TITLES['awareness-calendar'] = 'Awareness-Kalender';
+  TITLES['awareness-department-analytics'] = 'Abteilungsanalyse';
+  TITLES['awareness-ai-assistant'] = 'KI-Awareness-Assistent';
+  TITLES['awareness-compliance-governance'] = 'Compliance & Governance';
+  TITLES['awareness-notifications'] = 'Benachrichtigungen & Erinnerungen';
+  TITLES['awareness-reports'] = 'Berichte & Analyse';
+  TITLES['awareness-settings'] = 'Einstellungen';
+
+  GROUPS['awareness-command-center'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-employee'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-training-center'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-learning-platform'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-course-management'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-quiz-assessment'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-phishing-simulation'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-phishing-reporting'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-social-engineering'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-campaign-management'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-human-risk'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-learning-paths'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-certificates'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-content-library'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-calendar'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-department-analytics'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-ai-assistant'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-compliance-governance'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-notifications'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-reports'] = 'SOC SECURITY AWARENESS';
+  GROUPS['awareness-settings'] = 'SOC SECURITY AWARENESS';
+
   function navigate(view, filters) {
     if (filters) S.filters = Object.assign({}, filters);
     if (location.hash === '#' + view) route();
@@ -13109,6 +13178,1663 @@
       toast('BC-Änderung gespeichert und auditiert', 'ok');
       await route();
     } catch (err) { if (!err.bcReported) toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
+  });
+
+  // ---------- P26 – SECURITY AWARENESS & HUMAN RISK ----------
+
+  const AW_API = '/api/awareness';
+  const AW_VIEW_IDS = [
+    'awareness-command-center', 'awareness-employee', 'awareness-training-center',
+    'awareness-learning-platform', 'awareness-course-management',
+    'awareness-quiz-assessment', 'awareness-phishing-simulation',
+    'awareness-phishing-reporting', 'awareness-social-engineering',
+    'awareness-campaign-management', 'awareness-human-risk',
+    'awareness-learning-paths', 'awareness-certificates', 'awareness-content-library',
+    'awareness-calendar', 'awareness-department-analytics', 'awareness-ai-assistant',
+    'awareness-compliance-governance', 'awareness-notifications', 'awareness-reports',
+    'awareness-settings'
+  ];
+  const AW_REPORT_TYPES = [
+    'awareness_status', 'training_compliance', 'phishing_simulation',
+    'phishing_reporting', 'human_risk', 'department_analytics', 'learning_progress',
+    'certification_status', 'campaign_effectiveness', 'governance_compliance',
+    'lessons_learned'
+  ];
+  const AW_RISK_LEVELS = ['low', 'medium', 'high', 'critical'];
+  const AW_REVIEW_DECISIONS = ['accepted', 'confirmed', 'rejected', 'needs_followup'];
+  const AW_TRIAGE_STATUSES = ['new', 'in_review', 'closed_informational', 'escalated'];
+  const AW_CONNECTOR_KINDS = ['hr', 'lms', 'mail', 'phishing', 'identity', 'ai'];
+
+  // awApi() ergänzt api() um die P26-spezifische Fehlerausgabe. Strikte
+  // Pydantic-Modelle erlauben keine unbekannten Felder: Entity-Anlagen nutzen
+  // {data, reason}, Settings {updates, reason}, Spezialfunktionen ihre eigenen Modelle.
+  async function awApi(path, options) {
+    const value = String(path || '');
+    const full = value.indexOf('/api/') === 0 ? value :
+      AW_API + (value.charAt(0) === '/' ? value : '/' + value);
+    try {
+      return await api(full, options);
+    } catch (e) {
+      e.awReported = true;
+      toast('Awareness: ' + (e.message || 'API-Fehler'), 'err');
+      throw e;
+    }
+  }
+  async function awEntityApi(path, payload) {
+    const data = Object.assign({}, payload || {});
+    const reason = data.reason;
+    delete data.reason;
+    return awApi(path, { method: 'POST', body: JSON.stringify({ data: data, reason: reason }) });
+  }
+  async function awUpdateApi(path, payload) {
+    const updates = Object.assign({}, payload || {});
+    const reason = updates.reason;
+    delete updates.reason;
+    return awApi(path, { method: 'POST', body: JSON.stringify({ updates: updates, reason: reason }) });
+  }
+  async function awDownload(path, body, filename) {
+    try {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' },
+          S.token ? { Authorization: 'Bearer ' + S.token } : {}),
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = filename || 'awareness-report.' + (body.format || 'json');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 2000);
+    } catch (e) { toast('Awareness-Bericht: ' + e.message, 'err'); }
+  }
+
+  function awObject(data) { return data && typeof data === 'object' ? data : {}; }
+  function awItems(data) {
+    if (Array.isArray(data)) return data;
+    const d = awObject(data);
+    return Array.isArray(d.items) ? d.items : [];
+  }
+  function awText(value) {
+    if (value == null || value === '') return '–';
+    if (Array.isArray(value)) return value.length ? value.map(awText).join(', ') : '–';
+    if (typeof value === 'object') return JSON.stringify(value).slice(0, 180);
+    return String(value);
+  }
+  function awInt(value, fallback) {
+    const n = Number(value);
+    return isFinite(n) ? n : (fallback || 0);
+  }
+  function awList(value) {
+    return String(value || '').split(/[\n,;]+/).map(x => x.trim()).filter(Boolean).slice(0, 60);
+  }
+  function awOptions(data, uid, fields, emptyLabel) {
+    const options = emptyLabel ? [['', emptyLabel]] : [];
+    return options.concat(awItems(data).map(r => {
+      const label = (fields || []).map(f => r[f]).filter(v => v != null && v !== '')
+        .map(awText).join(' / ').slice(0, 90);
+      return [r[uid], label || awText(r[uid])];
+    })).filter(o => o[0] != null && o[0] !== '');
+  }
+  function awHead(title, sub, actions) {
+    return '<div class="view-head"><div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) +
+      '</div></div><div class="spacer"></div><div class="row-actions">' +
+      (actions || []).join('') + '</div></div>';
+  }
+  function awKpis(items) {
+    return '<div class="grid kpi">' + items.map(k => card(k[0], k[1] == null ? 'unbekannt' : k[1],
+      k[2] || '', k[3] || '')).join('') + '</div>';
+  }
+  function awOverviewCards(data) {
+    const o = awObject(data);
+    const entries = Object.keys(o).filter(k => k !== 'note' && o[k] != null &&
+      typeof o[k] !== 'object').slice(0, 12);
+    return awKpis(entries.map(k => [k.replace(/_/g, ' '), awText(o[k]).slice(0, 60), '', '']));
+  }
+  function awPill(value) {
+    const key = String(value == null || value === '' ? 'unbekannt' : value);
+    let cls = 'pill';
+    if (key === 'low' || key === 'aw-low') cls += ' aw-low';
+    else if (key === 'medium' || key === 'aw-medium') cls += ' aw-medium';
+    else if (key === 'high' || key === 'critical' || key === 'aw-high' || key === 'aw-critical') cls += ' aw-high';
+    else if (['pending', 'pending_approval', 'planned', 'open', 'prepared', 'unbekannt',
+      'prepared_unverified', 'in_progress', 'warning', 'blocked', 'in_review',
+      'nicht versendet', 'nicht abgefragt', 'new'].indexOf(key) >= 0) cls += ' warn';
+    else if (['done', 'closed', 'ok', 'verified', 'approved_manual', 'acknowledged',
+      'active', 'verified_local', 'completed', 'approved', 'accepted', 'granted',
+      'mitigated', 'confirmed'].indexOf(key) >= 0) cls += ' good';
+    return '<span class="' + cls + '">' + esc(key) + '</span>';
+  }
+  function awBool(value) {
+    return value ? '<span class="pill good">ja</span>' : '<span class="pill warn">nein</span>';
+  }
+  function awTable(columns, items, emptyText) {
+    return table(columns, items || [], { empty: emptyText || 'Keine Einträge' });
+  }
+  function awPanel(title, body) {
+    return '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
+  }
+  function awNote(data, key) {
+    const value = awObject(data)[key];
+    return value ? '<div class="cmd-note">' + esc(value) + '</div>' : '';
+  }
+  function awBoundary(text) {
+    return '<div class="notice critical aw-boundary">' + esc(text) + '</div>';
+  }
+  function awBtn(act, id, title, extra) {
+    return '<button class="btn ghost small" type="button" data-aw="' + esc(act) + '"' +
+      (id ? ' data-id="' + esc(id) + '"' : '') + (extra || '') + '>' + esc(title) + '</button>';
+  }
+  function awDetailBtn(uid, table) {
+    return awBtn('detail', uid, awText(uid).slice(0, 26),
+      (table ? ' data-table="' + esc(table) + '"' : ''));
+  }
+  function awRefresh() {
+    return awBtn('refresh', '', 'Aktualisieren');
+  }
+  function awReason() {
+    return { id: 'reason', label: 'Begründung', type: 'textarea', required: true };
+  }
+  function awColumns(data, preferred, table) {
+    const rows = awItems(data);
+    const keys = [];
+    (preferred || []).forEach(k => {
+      if (rows.some(r => Object.prototype.hasOwnProperty.call(r || {}, k))) keys.push(k);
+    });
+    rows.slice(0, 8).forEach(r => Object.keys(r || {}).forEach(k => {
+      if (keys.length < 7 && keys.indexOf(k) < 0 &&
+          ['created_at', 'updated_at', 'created_by'].indexOf(k) < 0) keys.push(k);
+    }));
+    if (!keys.length) keys.push('uid');
+    return keys.map((k, idx) => ({
+      t: k.replace(/_/g, ' '),
+      r: r => idx === 0 && table && awText(r[k]) !== '–' ?
+        awDetailBtn(awText(r[k]), table) : esc(awText(r[k]).slice(0, 80))
+    }));
+  }
+  function awListPanel(title, data, preferred, emptyText, table) {
+    return awPanel(title, awTable(awColumns(data, preferred, table), awItems(data),
+      emptyText || 'Keine Einträge') + awNote(data, 'note'));
+  }
+  function awForm(title, fields, submitFn, sub) {
+    S.awSubmit = submitFn;
+    const body = fields.map(f => {
+      const value = f.value == null ? '' : String(f.value);
+      let input;
+      if (f.type === 'select') {
+        input = '<select data-aw-field="' + esc(f.id) + '"' + (f.required ? ' required' : '') + '>' +
+          (f.options || []).map(o => '<option value="' + esc(o[0]) + '"' +
+            (value === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
+          '</select>';
+      } else if (f.type === 'textarea' || f.type === 'json') {
+        input = '<textarea data-aw-field="' + esc(f.id) + '" rows="' + (f.rows || 4) + '"' +
+          (f.required ? ' required' : '') + '>' + esc(value) + '</textarea>';
+      } else {
+        input = '<input type="' + esc(f.type === 'number' ? 'number' : 'text') +
+          '" data-aw-field="' + esc(f.id) + '" value="' + esc(value) + '"' +
+          (f.required ? ' required' : '') + '>';
+      }
+      return '<label class="field"><span>' + esc(f.label) + (f.required ? ' *' : '') + '</span>' +
+        input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2>' +
+      (sub ? '<p class="muted">' + esc(sub) + '</p>' : '') + '</div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="aw-form" class="qa-form">' + body +
+      '<div class="notice">Alle Änderungen werden begründet und auditiert; Menschen entscheiden, keine Automatik.</div>' +
+      '<div class="row-actions"><button class="btn ghost small" type="button" ' +
+      'data-act="close-modal">Abbrechen</button><button class="btn primary small" ' +
+      'type="submit">Speichern und auditieren</button></div></form>');
+  }
+  async function awRender(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(p => awApi(p)));
+        const node = $('#aw-content');
+        if (node) node.innerHTML = renderer.apply(null, values);
+      } catch (e) {
+        const node = $('#aw-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = awHead(title, sub, [awRefresh()].concat(actions || [])) +
+      '<div id="aw-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  async function awSelect(path, uid, fields, emptyLabel) {
+    return awOptions(await awApi(path), uid, fields, emptyLabel);
+  }
+
+  VIEWS['awareness-command-center'] = async function () {
+    const actions = [];
+    if (can('awareness.employee.manage')) actions.push(awBtn('source-import', '', 'Lokales Dokument importieren'));
+    return awRender('Awareness Command Center',
+      'Lokaler Überblick über Awareness, Lernfortschritt, Phishing-Dry-Runs und Human Risk – keine verdeckte Mitarbeiterüberwachung.',
+      actions, [AW_API + '/overview', AW_API + '/audit?limit=100', AW_API + '/sources?limit=100',
+        AW_API + '/correlations?limit=100', AW_API + '/approvals?limit=100'],
+      (overview, audit, sources, correlations, approvals) =>
+        awOverviewCards(overview) +
+        '<div class="grid two">' +
+        awListPanel('Audit', audit, ['action', 'actor', 'object_uid', 'reason'], 'Keine Audit-Ereignisse') +
+        awListPanel('Freigaben', approvals, ['kind', 'status', 'requested_by', 'created_at'], 'Keine Freigaben') + '</div>' +
+        '<div class="grid two">' +
+        awListPanel('Lokale Quellen', sources, ['source', 'source_ref', 'status'], 'Keine Quellen') +
+        awPanel('Optionale SOC-Korrelationen', '<div class="grid three">' +
+          ['events', 'incidents', 'risks', 'controls', 'assets', 'identity'].map(k =>
+            '<div class="check"><b>' + esc(k) + '</b><span>' +
+            esc(awItems(awObject(correlations)[k]).length) + ' Treffer</span></div>').join('') + '</div>' +
+          awNote(correlations, 'note')) + '</div>' +
+        awBoundary('Pseudonyme employee_ref und Datenminimierung; keine echten Zugangsdaten, keine Nachrichten und keine automatische Bestrafung.') +
+        awNote(overview, 'note'));
+  };
+
+  VIEWS['awareness-employee'] = async function () {
+    const actions = [];
+    if (can('awareness.employee.manage')) {
+      actions.push(awBtn('employee-create', '', 'Mitarbeiterreferenz anlegen'));
+      actions.push(awBtn('department-create', '', 'Abteilung anlegen'));
+      actions.push(awBtn('source-import', '', 'Lokales Dokument importieren'));
+    }
+    return awRender('Mitarbeiterübersicht',
+      'Pseudonyme Mitarbeiterreferenzen aus lokalen Daten; keine Klarnamen, Kontaktdaten oder verdeckte Überwachung.',
+      actions, [AW_API + '/employees?limit=300', AW_API + '/departments?limit=300',
+        AW_API + '/consents?limit=300', AW_API + '/sources?limit=100'],
+      (employees, departments, consents, sources) =>
+        awKpis([['Mitarbeiterreferenzen', awItems(employees).length],
+          ['Abteilungen', awItems(departments).length],
+          ['Einwilligungen', awItems(consents).length],
+          ['Lokale Quellen', awItems(sources).length]]) +
+        awListPanel('Mitarbeiterreferenzen (pseudonym)', employees,
+          ['employee_ref', 'department', 'role', 'status'], 'Keine Mitarbeiterreferenzen', 'p26_employees') +
+        '<div class="grid two">' +
+        awListPanel('Abteilungen', departments, ['name', 'department', 'owner', 'status'],
+          'Keine Abteilungen', 'p26_departments') +
+        awListPanel('Einwilligungen', consents, ['employee_ref', 'purpose', 'status', 'granted_at'],
+          'Keine Einwilligungen', 'p26_consents') + '</div>' +
+        awBoundary('Nur pseudonyme employee_ref und minimierte Daten; kein HR-Feed, keine Standort- oder Kommunikationsüberwachung.'));
+  };
+
+  VIEWS['awareness-training-center'] = async function () {
+    const actions = [];
+    if (can('awareness.training.manage')) {
+      actions.push(awBtn('training-create', '', 'Training anlegen'));
+      actions.push(awBtn('enrollment-create', '', 'Teilnahme dokumentieren'));
+      actions.push(awBtn('progress-create', '', 'Fortschritt erfassen'));
+    }
+    return awRender('Trainingszentrum',
+      'Lokale Trainings, Teilnahmen und Fortschritt; Einschreibung erfolgt ausschließlich manuell und begründet.',
+      actions, [AW_API + '/trainings?limit=300', AW_API + '/enrollments?limit=300',
+        AW_API + '/progress?limit=300', AW_API + '/overview'],
+      (trainings, enrollments, progress, overview) =>
+        awOverviewCards(overview) +
+        '<div class="grid two">' +
+        awListPanel('Trainings', trainings, ['title', 'category', 'status', 'owner'],
+          'Keine Trainings', 'p26_trainings') +
+        awListPanel('Teilnahmen', enrollments, ['employee_ref', 'training_uid', 'status', 'enrolled_at'],
+          'Keine Teilnahmen', 'p26_enrollments') + '</div>' +
+        awListPanel('Fortschritt', progress, ['employee_ref', 'course_uid', 'progress_percent', 'status'],
+          'Kein Fortschritt', 'p26_progress') +
+        awBoundary('Keine automatische Einschreibung: AWARENESS_AUTO_ENROLL_ENABLED ist deaktiviert. Fortschritt ist lokale Dokumentation, keine Mitarbeiterbewertung.'));
+  };
+
+  VIEWS['awareness-learning-platform'] = async function () {
+    const actions = [];
+    if (can('awareness.course.manage')) {
+      actions.push(awBtn('course-create', '', 'Kurs anlegen'));
+      actions.push(awBtn('module-create', '', 'Modul anlegen'));
+    }
+    return awRender('Lernplattform',
+      'Kurse, Module und Trainings aus der lokalen SOC-Datenbank; keine externen Lernanbieter.',
+      actions, [AW_API + '/courses?limit=300', AW_API + '/modules?limit=300',
+        AW_API + '/trainings?limit=300', AW_API + '/progress?limit=300'],
+      (courses, modules, trainings, progress) =>
+        awKpis([['Kurse', awItems(courses).length], ['Module', awItems(modules).length],
+          ['Trainings', awItems(trainings).length], ['Fortschritteinträge', awItems(progress).length]]) +
+        '<div class="grid two">' +
+        awListPanel('Kurse', courses, ['title', 'category', 'status', 'owner'],
+          'Keine Kurse', 'p26_courses') +
+        awListPanel('Module', modules, ['course_uid', 'title', 'sequence', 'status'],
+          'Keine Module', 'p26_modules') + '</div>' +
+        awListPanel('Verknüpfte Trainings', trainings, ['title', 'category', 'status'],
+          'Keine Trainings', 'p26_trainings') +
+        awBoundary('Lerninhalte sind lokal und klar dokumentiert; keine externen Provider und kein automatisches Enrollment.'));
+  };
+
+  VIEWS['awareness-course-management'] = async function () {
+    const actions = [];
+    if (can('awareness.course.manage')) {
+      actions.push(awBtn('course-create', '', 'Kurs anlegen'));
+      actions.push(awBtn('module-create', '', 'Modul hinzufügen'));
+    }
+    return awRender('Kursverwaltung',
+      'Kurs- und Modulverwaltung mit lokalen Inhalten und manuell erfasstem Fortschritt.',
+      actions, [AW_API + '/courses?limit=300', AW_API + '/modules?limit=300',
+        AW_API + '/progress?limit=300'],
+      (courses, modules, progress) =>
+        awKpis([['Kurse', awItems(courses).length], ['Module', awItems(modules).length],
+          ['Fortschritteinträge', awItems(progress).length]]) +
+        awListPanel('Kurskatalog', courses, ['title', 'course_id', 'category', 'status'],
+          'Keine Kurse', 'p26_courses') +
+        awListPanel('Module', modules, ['course_uid', 'title', 'duration_minutes', 'status'],
+          'Keine Module', 'p26_modules') +
+        awListPanel('Fortschritt', progress, ['employee_ref', 'module_uid', 'progress_percent', 'status'],
+          'Kein Fortschritt', 'p26_progress') +
+        awBoundary('Kursdaten sind pseudonym verknüpft; keine Bewertung einzelner Personen und keine automatischen Maßnahmen.'));
+  };
+
+  VIEWS['awareness-quiz-assessment'] = async function () {
+    const actions = [];
+    if (can('awareness.quiz.manage')) {
+      actions.push(awBtn('quiz-create', '', 'Quiz anlegen'));
+      actions.push(awBtn('question-create', '', 'Frage anlegen'));
+      actions.push(awBtn('attempt-create', '', 'Versuch dokumentieren'));
+      actions.push(awBtn('answer-create', '', 'Antwort erfassen'));
+    }
+    return awRender('Quiz & Wissensprüfung',
+      'Wissensprüfungen mit lokal dokumentierten Fragen, Versuchen und Antworten – ohne echte Zugangsdaten.',
+      actions, [AW_API + '/quizzes?limit=300', AW_API + '/questions?limit=300',
+        AW_API + '/quiz-attempts?limit=300', AW_API + '/answers?limit=300'],
+      (quizzes, questions, attempts, answers) =>
+        awKpis([['Quizze', awItems(quizzes).length], ['Fragen', awItems(questions).length],
+          ['Versuche', awItems(attempts).length], ['Antworten', awItems(answers).length]]) +
+        '<div class="grid two">' +
+        awListPanel('Quizze', quizzes, ['title', 'course_uid', 'pass_score', 'status'],
+          'Keine Quizze', 'p26_quizzes') +
+        awListPanel('Fragen', questions, ['quiz_uid', 'question', 'question_type', 'points'],
+          'Keine Fragen', 'p26_questions') + '</div>' +
+        '<div class="grid two">' +
+        awListPanel('Versuche', attempts, ['employee_ref', 'quiz_uid', 'score', 'status'],
+          'Keine Versuche', 'p26_quiz_attempts') +
+        awListPanel('Antworten', answers, ['attempt_uid', 'question_uid', 'correct', 'answered_at'],
+          'Keine Antworten', 'p26_answers') + '</div>' +
+        awBoundary('Es werden keine echten Zugangsdaten erhoben und keine Antworten an externe Systeme übermittelt.'));
+  };
+
+  VIEWS['awareness-phishing-simulation'] = async function () {
+    const actions = [];
+    if (can('awareness.phishing.manage')) {
+      actions.push(awBtn('template-create', '', 'Harmlose Vorlage anlegen'));
+      actions.push(awBtn('simulation-create', '', 'Dry-Run vorbereiten'));
+      actions.push(awBtn('recipient-create', '', 'Genehmigten Empfänger erfassen'));
+      actions.push(awBtn('event-create', '', 'Simulationsereignis dokumentieren'));
+    }
+    if (can('awareness.phishing.approve')) actions.push(awBtn('simulation-approve', '', 'Simulation freigeben'));
+    return awRender('Phishing-Simulationszentrum',
+      'Vorbereitete, freigabepflichtige Dry-Runs mit ausschließlich genehmigten Empfängern; es wird nichts versendet.',
+      actions, [AW_API + '/phishing-simulations?limit=300', AW_API + '/phishing-templates?limit=300',
+        AW_API + '/phishing-recipients?limit=300', AW_API + '/phishing-events?limit=300',
+        AW_API + '/approvals?limit=100'],
+      (simulations, templates, recipients, events, approvals) =>
+        awKpis([['Simulationen', awItems(simulations).length], ['Vorlagen', awItems(templates).length],
+          ['Empfänger', awItems(recipients).length], ['Ereignisse', awItems(events).length]]) +
+        awListPanel('Simulationen (Dry-Run)', simulations,
+          ['title', 'template_uid', 'dry_run', 'status', 'approval_status'],
+          'Keine Simulationen', 'p26_phishing_simulations') +
+        '<div class="grid two">' +
+        awListPanel('Harmlose Vorlagen', templates, ['title', 'subject', 'category', 'status'],
+          'Keine Vorlagen', 'p26_phishing_templates') +
+        awListPanel('Genehmigte Empfänger', recipients,
+          ['simulation_uid', 'employee_ref', 'status', 'address_ref'],
+          'Keine Empfänger', 'p26_phishing_recipients') + '</div>' +
+        awListPanel('Lokale Simulationsereignisse', events,
+          ['simulation_uid', 'recipient_uid', 'event_type', 'occurred_at'],
+          'Keine Ereignisse', 'p26_phishing_events') +
+        awListPanel('Freigaben', approvals, ['kind', 'status', 'requested_by', 'created_at'], 'Keine Freigaben') +
+        awBoundary('Nur genehmigte Empfänger; keine echten Login-Links, keine echte Credential-Erfassung, keine Nachrichten und keine externen Dienste. Zwei unabhängige Freigaber, der Antragsteller ist ausgeschlossen.'));
+  };
+
+  VIEWS['awareness-phishing-reporting'] = async function () {
+    const actions = [];
+    if (can('awareness.phishing.manage')) {
+      actions.push(awBtn('phishing-report-create', '', 'Meldung erfassen'));
+      actions.push(awBtn('phishing-report-triage', '', 'Meldung triagieren'));
+    }
+    return awRender('Phishing-Meldungen',
+      'Lokale Phishing-Meldungen und triagierte Befunde; daraus werden keine Maßnahmen gegen Personen abgeleitet.',
+      actions, [AW_API + '/phishing-reports?limit=300', AW_API + '/phishing-events?limit=300',
+        AW_API + '/correlations?limit=100'],
+      (reports, events, correlations) =>
+        awKpis([['Meldungen', awItems(reports).length], ['Ereignisse', awItems(events).length],
+          ['Korrelationen', awItems(correlations).length]]) +
+        awListPanel('Meldungen', reports,
+          ['subject', 'employee_ref', 'category', 'status', 'received_at'],
+          'Keine Meldungen', 'p26_phishing_reports') +
+        '<div class="grid two">' +
+        awListPanel('Simulationsereignisse', events,
+          ['simulation_uid', 'event_type', 'occurred_at'], 'Keine Ereignisse', 'p26_phishing_events') +
+        awPanel('Optionale SOC-Korrelationen', '<div class="grid three">' +
+          ['events', 'alerts', 'incidents', 'iocs'].map(k =>
+            '<div class="check"><b>' + esc(k) + '</b><span>' +
+            esc(awItems(awObject(correlations)[k]).length) + ' Treffer</span></div>').join('') + '</div>' +
+          awNote(correlations, 'note')) + '</div>' +
+        awBoundary('Triage ist dokumentierte Einordnung durch Menschen; keine automatische Bestrafung und keine Übermittlung an externe Stellen.'));
+  };
+
+  VIEWS['awareness-social-engineering'] = async function () {
+    const actions = [];
+    if (can('awareness.phishing.manage')) actions.push(awBtn('scenario-create', '', 'Szenario anlegen'));
+    return awRender('Social-Engineering-Awareness',
+      'Lokale Szenarien und Meldungen zu Social Engineering; transparent und ohne verdeckte Tests an echten Personen.',
+      actions, [AW_API + '/social-engineering-scenarios?limit=300',
+        AW_API + '/phishing-reports?limit=300', AW_API + '/phishing-simulations?limit=300'],
+      (scenarios, reports, simulations) =>
+        awKpis([['Szenarien', awItems(scenarios).length], ['Meldungen', awItems(reports).length],
+          ['Simulationen', awItems(simulations).length]]) +
+        awListPanel('Szenarien', scenarios, ['title', 'scenario_type', 'status', 'owner'],
+          'Keine Szenarien', 'p26_social_engineering_scenarios') +
+        '<div class="grid two">' +
+        awListPanel('Meldungen', reports, ['subject', 'category', 'status'],
+          'Keine Meldungen', 'p26_phishing_reports') +
+        awListPanel('Zugehörige Dry-Runs', simulations, ['title', 'status', 'approval_status'],
+          'Keine Simulationen', 'p26_phishing_simulations') + '</div>' +
+        awBoundary('Keine verdeckte Überwachung, keine echten Zugangsdaten und keine Nachrichten an reale Empfänger.'));
+  };
+
+  VIEWS['awareness-campaign-management'] = async function () {
+    const actions = [];
+    if (can('awareness.campaign.manage')) {
+      actions.push(awBtn('campaign-create', '', 'Kampagne anlegen'));
+      actions.push(awBtn('audience-create', '', 'Zielgruppe erfassen'));
+    }
+    if (can('awareness.approve')) actions.push(awBtn('campaign-approve', '', 'Kampagne freigeben'));
+    return awRender('Kampagnenverwaltung',
+      'Kampagnen und Zielgruppen als lokale Planung mit Vier-Augen-Freigabe – ohne Versand und ohne produktive Wirkung.',
+      actions, [AW_API + '/campaigns?limit=300', AW_API + '/campaign-audiences?limit=300',
+        AW_API + '/approvals?limit=100', AW_API + '/phishing-simulations?limit=300'],
+      (campaigns, audiences, approvals, simulations) =>
+        awKpis([['Kampagnen', awItems(campaigns).length], ['Zielgruppen', awItems(audiences).length],
+          ['Freigaben', awItems(approvals).length], ['Simulationen', awItems(simulations).length]]) +
+        awListPanel('Kampagnen', campaigns,
+          ['title', 'campaign_id', 'status', 'approval_status', 'start_at'],
+          'Keine Kampagnen', 'p26_campaigns') +
+        '<div class="grid two">' +
+        awListPanel('Zielgruppen', audiences, ['campaign_uid', 'employee_ref', 'department', 'status'],
+          'Keine Zielgruppen', 'p26_campaign_audiences') +
+        awListPanel('Freigaben', approvals, ['kind', 'status', 'requested_by', 'created_at'],
+          'Keine Freigaben') + '</div>' +
+        awBoundary('Freigabe durch zwei verschiedene Personen; Antragsteller ausgeschlossen. Keine externen Nachrichten, keine echten Empfänger und keine automatische Einschreibung.'));
+  };
+
+  VIEWS['awareness-human-risk'] = async function () {
+    const actions = [];
+    if (can('awareness.risk.manage')) {
+      actions.push(awBtn('risk-create', '', 'Human-Risk-Risiko erfassen'));
+      actions.push(awBtn('factor-create', '', 'Erklärbaren Faktor erfassen'));
+      actions.push(awBtn('intervention-create', '', 'Maßnahme vorschlagen'));
+    }
+    if (can('awareness.approve')) actions.push(awBtn('risk-review', '', 'Risikobewertung freigeben'));
+    return awRender('Human Risk Management',
+      'Erklärbare Human-Risk-Scores mit Faktoren, Quellen und menschlicher Freigabe – keine automatische Bestrafung.',
+      actions, [AW_API + '/human-risks?limit=300', AW_API + '/risk-factors?limit=300',
+        AW_API + '/risk-interventions?limit=300', AW_API + '/overview'],
+      (risks, factors, interventions, overview) =>
+        awOverviewCards(overview) +
+        awListPanel('Human-Risk-Scores', risks,
+          ['employee_ref', 'category', 'score', 'level', 'status', 'explainable_factors'],
+          'Keine Risiken', 'p26_human_risks') +
+        '<div class="grid two">' +
+        awListPanel('Erklärbare Faktoren', factors, ['risk_uid', 'factor', 'weight', 'rationale', 'source'],
+          'Keine Faktoren', 'p26_risk_factors') +
+        awListPanel('Vorgeschlagene Maßnahmen', interventions,
+          ['risk_uid', 'action', 'owner', 'status', 'due_at'],
+          'Keine Maßnahmen', 'p26_risk_interventions') + '</div>' +
+        awBoundary('Jeder Score muss durch explainable_factors und Quelle nachvollziehbar sein. Scores sind Hinweise für Menschen, nie Grundlage für automatische Sanktionen oder verdeckte Bewertung.'));
+  };
+
+  VIEWS['awareness-learning-paths'] = async function () {
+    const actions = [];
+    if (can('awareness.path.manage')) {
+      actions.push(awBtn('path-create', '', 'Lernpfad anlegen'));
+      actions.push(awBtn('step-create', '', 'Schritt hinzufügen'));
+    }
+    return awRender('Personalisierte Lernpfade',
+      'Lernpfade und Schritte werden manuell aus lokalen Modulen zusammengestellt; keine automatische Einschreibung.',
+      actions, [AW_API + '/learning-paths?limit=300', AW_API + '/path-steps?limit=300',
+        AW_API + '/modules?limit=300', AW_API + '/progress?limit=300'],
+      (paths, steps, modules, progress) =>
+        awKpis([['Lernpfade', awItems(paths).length], ['Schritte', awItems(steps).length],
+          ['Module', awItems(modules).length], ['Fortschritt', awItems(progress).length]]) +
+        awListPanel('Lernpfade', paths, ['title', 'audience', 'owner', 'status'],
+          'Keine Lernpfade', 'p26_learning_paths') +
+        '<div class="grid two">' +
+        awListPanel('Schritte', steps, ['path_uid', 'module_uid', 'sequence', 'required'],
+          'Keine Schritte', 'p26_path_steps') +
+        awListPanel('Fortschritt', progress, ['employee_ref', 'path_uid', 'progress_percent', 'status'],
+          'Kein Fortschritt', 'p26_progress') + '</div>' +
+        awBoundary('Personalisierung bedeutet lokal dokumentierte empfohlene Inhalte; kein automatisches Enrollment und keine Bewertung von Personen.'));
+  };
+
+  VIEWS['awareness-certificates'] = async function () {
+    const actions = [];
+    if (can('awareness.certificate.manage')) {
+      actions.push(awBtn('certificate-create', '', 'Zertifikat erfassen'));
+      actions.push(awBtn('qualification-create', '', 'Qualifikation erfassen'));
+    }
+    return awRender('Zertifikate & Qualifikationen',
+      'Manuell erfasste Nachweise aus lokalen Kursen; keine automatische Verleihung und keine externen Prüfstellen.',
+      actions, [AW_API + '/certificates?limit=300', AW_API + '/qualifications?limit=300',
+        AW_API + '/courses?limit=300'],
+      (certificates, qualifications, courses) =>
+        awKpis([['Zertifikate', awItems(certificates).length],
+          ['Qualifikationen', awItems(qualifications).length],
+          ['Kurse', awItems(courses).length]]) +
+        '<div class="grid two">' +
+        awListPanel('Zertifikate', certificates,
+          ['certificate_id', 'employee_ref', 'course_uid', 'issued_at', 'expires_at', 'status'],
+          'Keine Zertifikate', 'p26_certificates') +
+        awListPanel('Qualifikationen', qualifications,
+          ['employee_ref', 'name', 'issuer', 'issued_at', 'expires_at', 'status'],
+          'Keine Qualifikationen', 'p26_qualifications') + '</div>' +
+        awBoundary('Nur pseudonyme Referenzen und lokal dokumentierte Nachweise; keine automatische Weitergabe an Dritte.'));
+  };
+
+  VIEWS['awareness-content-library'] = async function () {
+    const actions = [];
+    if (can('awareness.content.manage')) {
+      actions.push(awBtn('content-create', '', 'Content-Item anlegen'));
+      actions.push(awBtn('revision-create', '', 'Revision erfassen'));
+    }
+    if (can('awareness.employee.manage')) actions.push(awBtn('source-import', '', 'Lokales Dokument importieren'));
+    return awRender('Content Library',
+      'Lokale Lerninhalte und Revisionen; Imports sind nicht vertrauenswürdige lokale JSON-Dokumente ohne Fetch.',
+      actions, [AW_API + '/content-items?limit=300', AW_API + '/content-revisions?limit=300',
+        AW_API + '/sources?limit=100'],
+      (items, revisions, sources) =>
+        awKpis([['Inhalte', awItems(items).length], ['Revisionen', awItems(revisions).length],
+          ['Quellen', awItems(sources).length]]) +
+        awListPanel('Content Items', items, ['title', 'category', 'content_type', 'status', 'owner'],
+          'Keine Inhalte', 'p26_content_items') +
+        '<div class="grid two">' +
+        awListPanel('Revisionen', revisions, ['content_uid', 'version', 'title', 'status'],
+          'Keine Revisionen', 'p26_content_revisions') +
+        awListPanel('Lokale Quellen', sources, ['source', 'source_ref', 'status'],
+          'Keine Quellen') + '</div>' +
+        awBoundary('Keine externen Inhalte, kein Fetch und keine personenbezogenen Inhalte; Importe bleiben lokal und werden redigiert.'));
+  };
+
+  VIEWS['awareness-calendar'] = async function () {
+    const actions = [];
+    if (can('awareness.calendar.manage')) {
+      actions.push(awBtn('calendar-create', '', 'Kalender anlegen'));
+      actions.push(awBtn('entry-create', '', 'Termin anlegen'));
+    }
+    return awRender('Awareness-Kalender',
+      'Lokale Awareness-Termine und Kalender ohne externe Einladungen oder Benachrichtigungsversand.',
+      actions, [AW_API + '/calendar?limit=300', AW_API + '/calendar-entries?limit=300',
+        AW_API + '/notifications?limit=300'],
+      (calendars, entries, notifications) =>
+        awKpis([['Kalender', awItems(calendars).length], ['Termine', awItems(entries).length],
+          ['Benachrichtigungsentwürfe', awItems(notifications).length]]) +
+        awListPanel('Kalender', calendars, ['name', 'year', 'owner', 'status'],
+          'Keine Kalender', 'p26_calendar') +
+        awListPanel('Termine', entries, ['calendar_uid', 'title', 'date', 'category', 'status'],
+          'Keine Termine', 'p26_calendar_entries') +
+        awBoundary('Kalendereinträge sind Planung; es werden keine Einladungen verschickt und keine externen Systeme kontaktiert.'));
+  };
+
+  VIEWS['awareness-department-analytics'] = async function () {
+    const actions = [];
+    if (can('awareness.employee.manage')) actions.push(awBtn('department-create', '', 'Abteilung anlegen'));
+    return awRender('Abteilungsanalyse',
+      'Aggregierte lokale Kennzahlen pro Abteilung; keine Profile oder Überwachung einzelner Personen.',
+      actions, [AW_API + '/departments?limit=300', AW_API + '/employees?limit=300',
+        AW_API + '/human-risks?limit=300', AW_API + '/progress?limit=300',
+        AW_API + '/correlations?limit=100'],
+      (departments, employees, risks, progress, correlations) =>
+        awKpis([['Abteilungen', awItems(departments).length],
+          ['Mitarbeiterreferenzen', awItems(employees).length],
+          ['Human-Risk-Einträge', awItems(risks).length],
+          ['Fortschritteinträge', awItems(progress).length]]) +
+        awListPanel('Abteilungen', departments, ['name', 'owner', 'status'],
+          'Keine Abteilungen', 'p26_departments') +
+        '<div class="grid two">' +
+        awListPanel('Risiken nach Referenz', risks, ['employee_ref', 'category', 'score', 'level'],
+          'Keine Risiken', 'p26_human_risks') +
+        awListPanel('Lernfortschritt', progress, ['employee_ref', 'course_uid', 'progress_percent', 'status'],
+          'Kein Fortschritt', 'p26_progress') + '</div>' +
+        awBoundary('Aggregation auf Abteilungsebene; keine verdeckte Mitarbeiterüberwachung, kein Ranking und keine automatische Bestrafung.') +
+        awNote(correlations, 'note'));
+  };
+
+  VIEWS['awareness-ai-assistant'] = async function () {
+    const actions = [];
+    if (can('awareness.ai.analyze')) actions.push(awBtn('ai-ask', '', 'Lokale Analyse anfragen'));
+    return awRender('KI-Awareness-Assistent',
+      'Lokal-deterministische Hinweise aus dokumentierten P26-Daten; keine externen KI-Provider und keine automatischen Entscheidungen.',
+      actions, [AW_API + '/ai-analyses?limit=200', AW_API + '/overview',
+        AW_API + '/correlations?limit=100', AW_API + '/human-risks?limit=200'],
+      (analyses, overview, correlations, risks) =>
+        awOverviewCards(overview) +
+        awListPanel('Lokale Analysen', analyses,
+          ['question', 'answer', 'sources', 'uncertainty', 'created_at'],
+          'Keine lokalen Analysen', 'p26_ai_analyses') +
+        '<div class="grid two">' +
+        awListPanel('Human-Risk-Kontext', risks, ['employee_ref', 'category', 'score', 'level'],
+          'Keine Risiken', 'p26_human_risks') +
+        awPanel('Optionale SOC-Korrelationen', '<div class="grid three">' +
+          ['events', 'incidents', 'risks', 'controls'].map(k =>
+            '<div class="check"><b>' + esc(k) + '</b><span>' +
+            esc(awItems(awObject(correlations)[k]).length) + ' Treffer</span></div>').join('') + '</div>' +
+          awNote(correlations, 'note')) + '</div>' +
+        awBoundary('Nur lokale deterministische KI über P13: keine externen Provider, keine echten Zugangsdaten im Prompt, keine automatische Freigabe. Prompt-Injection wird protokolliert.'));
+  };
+
+  VIEWS['awareness-compliance-governance'] = async function () {
+    const actions = [];
+    if (can('awareness.governance.manage')) {
+      actions.push(awBtn('governance-create', '', 'Governance-Nachweis erfassen'));
+      actions.push(awBtn('consent-create', '', 'Einwilligung dokumentieren'));
+    }
+    return awRender('Compliance & Governance',
+      'Lokale Nachweise, Einwilligungen und Freigaben mit dokumentierter Begründung und Audit.',
+      actions, [AW_API + '/governance-records?limit=300', AW_API + '/consents?limit=300',
+        AW_API + '/approvals?limit=200', AW_API + '/audit?limit=100'],
+      (records, consents, approvals, audit) =>
+        awKpis([['Nachweise', awItems(records).length], ['Einwilligungen', awItems(consents).length],
+          ['Freigaben', awItems(approvals).length], ['Audit-Ereignisse', awItems(audit).length]]) +
+        '<div class="grid two">' +
+        awListPanel('Governance-Nachweise', records,
+          ['title', 'control_id', 'category', 'status', 'owner'],
+          'Keine Nachweise', 'p26_governance_records') +
+        awListPanel('Einwilligungen', consents,
+          ['employee_ref', 'purpose', 'status', 'granted_at', 'withdrawn_at'],
+          'Keine Einwilligungen', 'p26_consents') + '</div>' +
+        awListPanel('Freigaben', approvals, ['kind', 'status', 'requested_by', 'created_at'], 'Keine Freigaben') +
+        awListPanel('Audit', audit, ['action', 'actor', 'object_uid', 'reason'], 'Keine Audit-Ereignisse') +
+        awBoundary('Einwilligungen und Nachweise sind freiwillig und lokal dokumentiert; keine automatische Bestrafung bei Ablehnung.'));
+  };
+
+  VIEWS['awareness-notifications'] = async function () {
+    const actions = [];
+    if (can('awareness.notification.manage')) {
+      actions.push(awBtn('notification-create', '', 'Benachrichtigungsentwurf anlegen'));
+      actions.push(awBtn('notification-template-create', '', 'Vorlage anlegen'));
+      actions.push(awBtn('notification-acknowledge', '', 'Kenntnahme dokumentieren'));
+    }
+    return awRender('Benachrichtigungen & Erinnerungen',
+      'Benachrichtigungen bleiben Entwürfe mit Status „nicht versendet“; Kenntnahme wird nur lokal dokumentiert.',
+      actions, [AW_API + '/notifications?limit=300', AW_API + '/notification-templates?limit=300',
+        AW_API + '/calendar-entries?limit=300'],
+      (notifications, templates, entries) =>
+        awKpis([['Entwürfe', awItems(notifications).length], ['Vorlagen', awItems(templates).length],
+          ['Kalendertermine', awItems(entries).length]]) +
+        awListPanel('Benachrichtigungsentwürfe', notifications,
+          ['employee_ref', 'template_uid', 'channel', 'status', 'delivery_status'],
+          'Keine Benachrichtigungen', 'p26_notifications') +
+        '<div class="grid two">' +
+        awListPanel('Vorlagen', templates, ['title', 'template_id', 'channel', 'audience', 'active'],
+          'Keine Vorlagen', 'p26_notification_templates') +
+        awListPanel('Kalendertermine', entries, ['title', 'date', 'category', 'status'],
+          'Keine Termine', 'p26_calendar_entries') + '</div>' +
+        awBoundary('Es werden keine Nachrichten versendet; delivery_status bleibt „nicht versendet“. Keine externen Kanäle, keine Kontaktdaten im Klartext.'));
+  };
+
+  VIEWS['awareness-reports'] = async function () {
+    const actions = [];
+    if (can('awareness.export')) actions.push(awBtn('report-generate', '', 'Bericht erstellen'));
+    return awRender('Berichte & Analyse',
+      'Elf lokale Berichtstypen in JSON, CSV oder PDF; Ausgaben enthalten keine Klartext-Kontaktdaten.',
+      actions, [AW_API + '/reports/catalog', AW_API + '/reports?limit=200', AW_API + '/overview'],
+      (catalog, reports, overview) =>
+        awOverviewCards(overview) +
+        awPanel('Verfügbare Berichtstypen', '<div class="grid three">' +
+          AW_REPORT_TYPES.map(t => '<div class="check"><b>' + esc(t) + '</b><span>' +
+            esc(awItems(awObject(catalog)[t] || []).length || 'lokal verfügbar') + '</span></div>').join('') +
+          '</div>' + awNote(catalog, 'note')) +
+        awListPanel('Erstellte Berichte', reports,
+          ['report_type', 'format', 'period_from', 'period_to', 'created_at'],
+          'Keine Berichte', 'p26_reports') +
+        awBoundary('Berichte spiegeln den lokalen Datenstand; keine versteckten Personenprofile, keine Klartext-Kontaktdaten und kein Export an externe Empfänger.'));
+  };
+
+  VIEWS['awareness-settings'] = async function () {
+    const actions = [];
+    if (can('awareness.settings.manage')) {
+      actions.push(awBtn('settings-save', '', 'Einstellungen speichern'));
+      actions.push(awBtn('connector-create', '', 'Connector vorbereiten'));
+    }
+    if (can('awareness.employee.manage')) actions.push(awBtn('source-import', '', 'Lokales Dokument importieren'));
+    return awRender('Einstellungen',
+      'Hart deaktivierte Grenzen, lokale Importquellen und Connectoren, die ausschließlich vorbereitet werden.',
+      actions, [AW_API + '/settings', AW_API + '/connectors?limit=300',
+        AW_API + '/connector-tests?limit=200', AW_API + '/sources?limit=100',
+        AW_API + '/audit?limit=100'],
+      (settings, connectors, tests, sources, audit) => {
+        const cfg = awObject(settings);
+        const rows = Object.keys(cfg).filter(k => cfg[k] != null && typeof cfg[k] !== 'object')
+          .map(k => '<tr><td>' + esc(k) + '</td><td>' + awPill(awText(cfg[k])) + '</td>' +
+            '<td>' + (can('awareness.settings.manage') && typeof cfg[k] === 'number' ?
+              '<input type="number" data-aw-setting="' + esc(k) + '" value="' + esc(cfg[k]) + '">' :
+              '<span class="muted">schreibgeschützt</span>') + '</td></tr>').join('');
+        const connectorActions = can('awareness.settings.manage') && awItems(connectors).length ?
+          '<div class="row-actions">' + awItems(connectors).map(c => {
+            const uid = awText(c.connector_uid || c.uid);
+            return '<span class="check"><b>' + esc(uid) + '</b>' +
+              awBtn('connector-test', uid, 'Test dokumentieren') +
+              awBtn('connector-retry', uid, 'Status erneut prüfen') + '</span>';
+          }).join('') + '</div>' : '';
+        return awPanel('Lokale Konfiguration', rows ?
+          '<div class="table-wrap"><table><thead><tr><th>Schlüssel</th><th>Wert</th><th>Änderung</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table></div>' : empty('Keine Einstellungen verfügbar')) +
+          awNote(settings, 'note') +
+          '<div class="grid two">' +
+          awListPanel('Connectoren (vorbereitet)', connectors,
+            ['kind', 'provider', 'account_ref', 'status', 'verified'],
+            'Keine Connectoren', 'p26_connectors') + connectorActions +
+          awListPanel('Connector-Tests', tests, ['connector_uid', 'result', 'detail', 'created_at'],
+            'Keine Connector-Tests', 'p26_connector_tests') + '</div>' +
+          '<div class="grid two">' +
+          awListPanel('Lokale Quellen', sources, ['source', 'source_ref', 'status'], 'Keine Quellen') +
+          awListPanel('Audit', audit, ['action', 'actor', 'object_uid', 'reason'], 'Keine Audit-Ereignisse') + '</div>' +
+          awBoundary('Externe Kommunikation, Phishing-Versand, echte Credential-Erfassung, externe KI, HR-Feed und Auto-Enrollment sind hart deaktiviert. Connectoren bleiben prepared_unverified: Test und Retry dokumentieren nur den Status, ohne Verbindungsversuch.');
+      });
+  };
+
+  const AW_ACTION_PERMS = {
+    'refresh': 'awareness.view', 'detail': 'awareness.view',
+    'source-import': 'awareness.employee.manage',
+    'employee-create': 'awareness.employee.manage',
+    'department-create': 'awareness.employee.manage',
+    'consent-create': 'awareness.governance.manage',
+    'training-create': 'awareness.training.manage',
+    'enrollment-create': 'awareness.training.manage',
+    'progress-create': 'awareness.training.manage',
+    'course-create': 'awareness.course.manage',
+    'module-create': 'awareness.course.manage',
+    'quiz-create': 'awareness.quiz.manage',
+    'question-create': 'awareness.quiz.manage',
+    'attempt-create': 'awareness.quiz.manage',
+    'answer-create': 'awareness.quiz.manage',
+    'template-create': 'awareness.phishing.manage',
+    'simulation-create': 'awareness.phishing.manage',
+    'simulation-approve': 'awareness.phishing.approve',
+    'recipient-create': 'awareness.phishing.manage',
+    'event-create': 'awareness.phishing.manage',
+    'phishing-report-create': 'awareness.phishing.manage',
+    'phishing-report-triage': 'awareness.phishing.manage',
+    'scenario-create': 'awareness.phishing.manage',
+    'campaign-create': 'awareness.campaign.manage',
+    'audience-create': 'awareness.campaign.manage',
+    'campaign-approve': 'awareness.approve',
+    'risk-create': 'awareness.risk.manage',
+    'factor-create': 'awareness.risk.manage',
+    'intervention-create': 'awareness.risk.manage',
+    'risk-review': 'awareness.approve',
+    'path-create': 'awareness.path.manage',
+    'step-create': 'awareness.path.manage',
+    'certificate-create': 'awareness.certificate.manage',
+    'qualification-create': 'awareness.certificate.manage',
+    'content-create': 'awareness.content.manage',
+    'revision-create': 'awareness.content.manage',
+    'calendar-create': 'awareness.calendar.manage',
+    'entry-create': 'awareness.calendar.manage',
+    'ai-ask': 'awareness.ai.analyze',
+    'governance-create': 'awareness.governance.manage',
+    'notification-create': 'awareness.notification.manage',
+    'notification-template-create': 'awareness.notification.manage',
+    'notification-acknowledge': 'awareness.notification.manage',
+    'report-generate': 'awareness.export',
+    'settings-save': 'awareness.settings.manage',
+    'connector-create': 'awareness.settings.manage',
+    'connector-test': 'awareness.settings.manage',
+    'connector-retry': 'awareness.settings.manage'
+  };
+
+  async function handleAwClick(target) {
+    const act = target.dataset.aw || '';
+    const id = target.dataset.id || '';
+    const required = AW_ACTION_PERMS[act];
+    if (required && !can(required)) {
+      toast('Keine Berechtigung für diese Aktion', 'err');
+      return;
+    }
+    try {
+      if (act === 'refresh') {
+        if (S.viewRefresh) await S.viewRefresh();
+        return;
+      }
+      if (act === 'detail') {
+        const table = target.dataset.table || '';
+        if (!table) throw new Error('Keine Entitätsart für die Detailansicht');
+        const data = awObject(await awApi(AW_API + '/entities/' + encodeURIComponent(table) +
+          '?q=' + encodeURIComponent(id) + '&limit=5'));
+        const row = awItems(data)[0] || {};
+        openModal(modalHead(awText(id), 'Lokale Detailansicht (redigiert)') +
+          '<div class="qa-detail"><div class="json-view">' +
+          esc(JSON.stringify(row, null, 2).slice(0, 14000)) + '</div></div>');
+        return;
+      }
+      if (act === 'source-import') {
+        awForm('Lokales Dokument importieren', [
+          { id: 'source', label: 'Quelle', value: 'manual' },
+          { id: 'source_ref', label: 'Quellreferenz', value: '/local/awareness.json' },
+          { id: 'document', label: 'JSON-Dokument (nicht vertrauenswürdig)', type: 'json', rows: 7,
+            value: '{"employees":[{"employee_ref":"EMP-0001","role":"analyst"}],"departments":[]}' },
+          awReason()
+        ], async p => {
+          let document;
+          try { document = JSON.parse(p.document); }
+          catch (e) { throw new Error('Ungültiges JSON-Dokument'); }
+          return awApi(AW_API + '/sources/import', { method: 'POST', body: JSON.stringify({
+            source: p.source, source_ref: p.source_ref, document: document, reason: p.reason }) });
+        }, 'Nur lokale Metadaten; kein Fetch, kein HR-Feed und keine echten Kontaktdaten.');
+        return;
+      }
+      if (act === 'employee-create') {
+        const departments = await awSelect(AW_API + '/departments?limit=300', 'department_uid',
+          ['name', 'department_uid'], 'keine Abteilung');
+        awForm('Pseudonyme Mitarbeiterreferenz anlegen', [
+          { id: 'employee_ref', label: 'Pseudonyme Referenz', required: true, value: 'EMP-0001' },
+          { id: 'department_uid', label: 'Abteilung', type: 'select', options: departments },
+          { id: 'role', label: 'Rolle' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['active', 'active'], ['inactive', 'inactive']] },
+          { id: 'risk_profile', label: 'Risikoprofil', type: 'select', options: [
+            ['normal', 'normal'], ['increased', 'increased']] },
+          { id: 'contact_ref', label: 'Kontaktreferenz (wird maskiert)' },
+          awReason()
+        ], async p => awEntityApi(AW_API + '/employees', {
+          employee_ref: p.employee_ref, department_uid: p.department_uid, role: p.role,
+          status: p.status, risk_profile: p.risk_profile, contact_ref: p.contact_ref,
+          reason: p.reason }), 'Keine Klarnamen, E-Mail-Adressen oder Telefonnummern erfassen.');
+        return;
+      }
+      if (act === 'department-create') {
+        awForm('Abteilung anlegen', [
+          { id: 'name', label: 'Name', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'owner', label: 'Verantwortlich' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['active', 'active'], ['inactive', 'inactive']] },
+          { id: 'risk_profile', label: 'Risikoprofil', type: 'select', options: [
+            ['normal', 'normal'], ['increased', 'increased']] }, awReason()
+        ], async p => awEntityApi(AW_API + '/departments', {
+          name: p.name, description: p.description, owner: p.owner, status: p.status,
+          risk_profile: p.risk_profile, reason: p.reason }));
+        return;
+      }
+      if (act === 'consent-create') {
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        awForm('Einwilligung dokumentieren', [
+          { id: 'employee_uid', label: 'Mitarbeiterreferenz', type: 'select', options: employees },
+          { id: 'employee_ref', label: 'Pseudonyme Referenz' },
+          { id: 'consent_type', label: 'Art', value: 'awareness' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['pending', 'pending'], ['granted', 'granted'], ['revoked', 'revoked']] },
+          { id: 'granted_at', label: 'Erteilt am (ISO)' },
+          { id: 'rationale', label: 'Hinweis', type: 'textarea' }, awReason()
+        ], async p => awEntityApi(AW_API + '/consents', {
+          employee_uid: p.employee_uid, employee_ref: p.employee_ref,
+          consent_type: p.consent_type, status: p.status, granted_at: p.granted_at,
+          rationale: p.rationale, reason: p.reason }), 'Freiwillig und lokal; keine automatische Bestrafung bei Ablehnung.');
+        return;
+      }
+      if (act === 'training-create') {
+        awForm('Training anlegen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'category', label: 'Kategorie', value: 'general' },
+          { id: 'audience', label: 'Zielgruppe', value: 'alle' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['active', 'active'], ['archived', 'archived']] },
+          { id: 'owner', label: 'Verantwortlich' },
+          { id: 'mandatory', label: 'Pflicht (0/1)', type: 'number', value: 0 },
+          { id: 'due_days', label: 'Frist in Tagen', type: 'number', value: 0 }, awReason()
+        ], async p => awEntityApi(AW_API + '/trainings', {
+          title: p.title, description: p.description, category: p.category, audience: p.audience,
+          status: p.status, owner: p.owner, mandatory: awInt(p.mandatory, 0),
+          due_days: awInt(p.due_days, 0), reason: p.reason }));
+        return;
+      }
+      if (act === 'enrollment-create') {
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        const trainings = await awSelect(AW_API + '/trainings?limit=300', 'training_uid',
+          ['title', 'training_uid'], 'kein Training');
+        const courses = await awSelect(AW_API + '/courses?limit=300', 'course_uid',
+          ['title', 'course_uid'], 'kein Kurs');
+        awForm('Teilnahme manuell dokumentieren', [
+          { id: 'employee_uid', label: 'Mitarbeiterreferenz', type: 'select', options: employees },
+          { id: 'training_uid', label: 'Training', type: 'select', options: trainings },
+          { id: 'course_uid', label: 'Kurs', type: 'select', options: courses },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['enrolled', 'enrolled'], ['completed', 'completed'], ['cancelled', 'cancelled']] },
+          { id: 'enrolled_at', label: 'Eingeschrieben am (ISO)' },
+          { id: 'due_at', label: 'Fällig am (ISO)' }, awReason()
+        ], async p => awEntityApi(AW_API + '/enrollments', {
+          employee_uid: p.employee_uid, training_uid: p.training_uid, course_uid: p.course_uid,
+          status: p.status, enrolled_at: p.enrolled_at, due_at: p.due_at, reason: p.reason }),
+        'Keine automatische Einschreibung; nur dokumentierte, begründete Teilnahmen.');
+        return;
+      }
+      if (act === 'progress-create') {
+        const enrollments = await awSelect(AW_API + '/enrollments?limit=300', 'enrollment_uid',
+          ['employee_uid', 'enrollment_uid'], 'keine Teilnahme');
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        const modules = await awSelect(AW_API + '/modules?limit=300', 'module_uid',
+          ['title', 'module_uid'], 'kein Modul');
+        awForm('Lernfortschritt erfassen', [
+          { id: 'enrollment_uid', label: 'Teilnahme', type: 'select', options: enrollments },
+          { id: 'employee_uid', label: 'Mitarbeiterreferenz', type: 'select', options: employees },
+          { id: 'module_uid', label: 'Modul', type: 'select', options: modules },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['not_started', 'not_started'], ['in_progress', 'in_progress'],
+            ['completed', 'completed']] },
+          { id: 'progress_percent', label: 'Fortschritt (%)', type: 'number', value: 0 },
+          { id: 'score', label: 'Punkte', type: 'number', value: 0 },
+          { id: 'last_activity_at', label: 'Letzte Aktivität (ISO)' }, awReason()
+        ], async p => awEntityApi(AW_API + '/progress', {
+          enrollment_uid: p.enrollment_uid, employee_uid: p.employee_uid, module_uid: p.module_uid,
+          status: p.status, progress_percent: awInt(p.progress_percent, 0),
+          score: awInt(p.score, 0), last_activity_at: p.last_activity_at, reason: p.reason }));
+        return;
+      }
+      if (act === 'course-create') {
+        const trainings = await awSelect(AW_API + '/trainings?limit=300', 'training_uid',
+          ['title', 'training_uid'], 'kein Training');
+        awForm('Kurs anlegen', [
+          { id: 'training_uid', label: 'Training', type: 'select', options: trainings },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['active', 'active'], ['archived', 'archived']] },
+          { id: 'owner', label: 'Verantwortlich' },
+          { id: 'estimated_minutes', label: 'Dauer (Minuten)', type: 'number', value: 0 }, awReason()
+        ], async p => awEntityApi(AW_API + '/courses', {
+          training_uid: p.training_uid, title: p.title, description: p.description,
+          status: p.status, owner: p.owner, estimated_minutes: awInt(p.estimated_minutes, 0),
+          reason: p.reason }));
+        return;
+      }
+      if (act === 'module-create') {
+        const courses = await awSelect(AW_API + '/courses?limit=300', 'course_uid',
+          ['title', 'course_uid'], 'kein Kurs');
+        awForm('Modul anlegen', [
+          { id: 'course_uid', label: 'Kurs', type: 'select', options: courses },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'content', label: 'Harmloser Inhalt', type: 'textarea' },
+          { id: 'sequence', label: 'Reihenfolge', type: 'number', value: 1 },
+          { id: 'duration_minutes', label: 'Dauer (Minuten)', type: 'number', value: 0 },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['active', 'active']] }, awReason()
+        ], async p => awEntityApi(AW_API + '/modules', {
+          course_uid: p.course_uid, title: p.title, content: p.content,
+          sequence: awInt(p.sequence, 1), duration_minutes: awInt(p.duration_minutes, 0),
+          status: p.status, reason: p.reason }));
+        return;
+      }
+      if (act === 'quiz-create') {
+        const courses = await awSelect(AW_API + '/courses?limit=300', 'course_uid',
+          ['title', 'course_uid'], 'kein Kurs');
+        awForm('Quiz anlegen', [
+          { id: 'course_uid', label: 'Kurs', type: 'select', options: courses },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'passing_score', label: 'Bestehensgrenze (%)', type: 'number', value: 70 },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['active', 'active']] }, awReason()
+        ], async p => awEntityApi(AW_API + '/quizzes', {
+          course_uid: p.course_uid, title: p.title, description: p.description,
+          passing_score: awInt(p.passing_score, 70), status: p.status, reason: p.reason }));
+        return;
+      }
+      if (act === 'question-create') {
+        const quizzes = await awSelect(AW_API + '/quizzes?limit=300', 'quiz_uid',
+          ['title', 'quiz_uid'], 'kein Quiz');
+        awForm('Frage anlegen', [
+          { id: 'quiz_uid', label: 'Quiz', type: 'select', options: quizzes },
+          { id: 'question', label: 'Frage', type: 'textarea', required: true },
+          { id: 'options', label: 'Antwortoptionen (JSON-Liste)', type: 'json', value: '["A","B"]' },
+          { id: 'correct_answer', label: 'Richtige Antwort' },
+          { id: 'explanation', label: 'Erklärung', type: 'textarea' },
+          { id: 'points', label: 'Punkte', type: 'number', value: 1 }, awReason()
+        ], async p => {
+          let options;
+          try { options = JSON.parse(p.options || '[]'); }
+          catch (e) { throw new Error('Ungültige Antwortoptionen'); }
+          return awEntityApi(AW_API + '/questions', {
+            quiz_uid: p.quiz_uid, question: p.question, options: options,
+            correct_answer: p.correct_answer, explanation: p.explanation,
+            points: awInt(p.points, 1), reason: p.reason });
+        });
+        return;
+      }
+      if (act === 'attempt-create') {
+        const quizzes = await awSelect(AW_API + '/quizzes?limit=300', 'quiz_uid',
+          ['title', 'quiz_uid'], 'kein Quiz');
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        awForm('Quizversuch dokumentieren', [
+          { id: 'quiz_uid', label: 'Quiz', type: 'select', options: quizzes },
+          { id: 'employee_uid', label: 'Mitarbeiterreferenz', type: 'select', options: employees },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['started', 'started'], ['completed', 'completed'], ['cancelled', 'cancelled']] },
+          { id: 'score', label: 'Punkte', type: 'number', value: 0 },
+          { id: 'passed', label: 'Bestanden (0/1)', type: 'number', value: 0 },
+          { id: 'started_at', label: 'Begonnen am (ISO)' },
+          { id: 'completed_at', label: 'Beendet am (ISO)' }, awReason()
+        ], async p => awEntityApi(AW_API + '/quiz-attempts', {
+          quiz_uid: p.quiz_uid, employee_uid: p.employee_uid, status: p.status,
+          score: awInt(p.score, 0), passed: awInt(p.passed, 0),
+          started_at: p.started_at, completed_at: p.completed_at, reason: p.reason }));
+        return;
+      }
+      if (act === 'answer-create') {
+        const attempts = await awSelect(AW_API + '/quiz-attempts?limit=300', 'attempt_uid',
+          ['quiz_uid', 'attempt_uid'], 'kein Versuch');
+        const questions = await awSelect(AW_API + '/questions?limit=300', 'question_uid',
+          ['question', 'question_uid'], 'keine Frage');
+        awForm('Antwort erfassen', [
+          { id: 'attempt_uid', label: 'Versuch', type: 'select', options: attempts },
+          { id: 'question_uid', label: 'Frage', type: 'select', options: questions },
+          { id: 'answer', label: 'Antwort', required: true },
+          { id: 'correct', label: 'Richtig (0/1)', type: 'number', value: 0 },
+          { id: 'points', label: 'Punkte', type: 'number', value: 0 }, awReason()
+        ], async p => awEntityApi(AW_API + '/answers', {
+          attempt_uid: p.attempt_uid, question_uid: p.question_uid, answer: p.answer,
+          correct: awInt(p.correct, 0), points: awInt(p.points, 0), reason: p.reason }));
+        return;
+      }
+      if (act === 'template-create') {
+        awForm('Harmlose Phishing-Vorlage anlegen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'category', label: 'Kategorie', value: 'phishing' },
+          { id: 'difficulty', label: 'Schwierigkeit', type: 'select', options: [
+            ['easy', 'easy'], ['medium', 'medium'], ['hard', 'hard']] },
+          { id: 'subject', label: 'Harmloser Betreff' },
+          { id: 'body', label: 'Harmloser Text', type: 'textarea' },
+          { id: 'indicators', label: 'Hinweise (JSON-Liste)', type: 'json', value: '[]' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['approved', 'approved']] }, awReason()
+        ], async p => {
+          let indicators;
+          try { indicators = JSON.parse(p.indicators || '[]'); }
+          catch (e) { throw new Error('Ungültige Hinweisliste'); }
+          return awEntityApi(AW_API + '/phishing-templates', {
+            title: p.title, category: p.category, difficulty: p.difficulty, subject: p.subject,
+            body: p.body, indicators: indicators, status: p.status, reason: p.reason });
+        }, 'Keine echten Login-Links, keine Zugangsdaten und keine Nachrichtenversand-Konfiguration.');
+        return;
+      }
+      if (act === 'simulation-create') {
+        const campaigns = await awSelect(AW_API + '/campaigns?limit=300', 'campaign_uid',
+          ['title', 'campaign_uid'], 'keine Kampagne');
+        const templates = await awSelect(AW_API + '/phishing-templates?limit=300', 'template_uid',
+          ['title', 'template_uid'], 'keine Vorlage');
+        awForm('Phishing-Dry-Run vorbereiten', [
+          { id: 'campaign_uid', label: 'Kampagne', type: 'select', options: campaigns },
+          { id: 'template_uid', label: 'Harmlose Vorlage', type: 'select', options: templates },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'status', label: 'Status', type: 'select', options: [['prepared', 'prepared']] },
+          { id: 'scheduled_at', label: 'Geplant am (ISO)' },
+          { id: 'owner', label: 'Verantwortlich' }, awReason()
+        ], async p => awApi(AW_API + '/phishing-simulations', { method: 'POST',
+          body: JSON.stringify({ data: {
+            campaign_uid: p.campaign_uid, template_uid: p.template_uid, title: p.title,
+            status: 'prepared', dry_run: 1, external: 0, approval_status: 'pending',
+            scheduled_at: p.scheduled_at, owner: p.owner }, reason: p.reason }) }),
+        'Die Simulation bleibt dry_run=1 und external=0; Empfänger benötigen status=approved und zwei unabhängige Freigaben.');
+        return;
+      }
+      if (act === 'simulation-approve') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await awSelect(AW_API + '/phishing-simulations?limit=300', 'simulation_uid',
+            ['title', 'simulation_uid'], '');
+          if (!options.length) throw new Error('Keine Simulation für eine Freigabe vorhanden');
+          fields.push({ id: 'uid', label: 'Simulation', type: 'select', options: options });
+        }
+        awForm('Simulationsfreigabe dokumentieren', fields.concat([awReason()]), async p =>
+          awApi(AW_API + '/phishing-simulations/' + encodeURIComponent(uid || p.uid) + '/approve',
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Vier-Augen-Prinzip: zwei verschiedene Freigaber, Antragsteller ausgeschlossen. Es wird weiterhin nichts versendet.');
+        return;
+      }
+      if (act === 'recipient-create') {
+        const simulations = await awSelect(AW_API + '/phishing-simulations?limit=300', 'simulation_uid',
+          ['title', 'simulation_uid'], 'keine Simulation');
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        awForm('Genehmigten Empfänger dokumentieren', [
+          { id: 'simulation_uid', label: 'Simulation', type: 'select', options: simulations },
+          { id: 'employee_uid', label: 'Mitarbeiterreferenz', type: 'select', options: employees },
+          { id: 'employee_ref', label: 'Pseudonyme Referenz' },
+          { id: 'contact_ref', label: 'Kontaktreferenz (wird maskiert)' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['approved', 'approved'], ['draft', 'draft']], value: 'approved' },
+          { id: 'approved', label: 'Genehmigt (0/1)', type: 'number', value: 1 }, awReason()
+        ], async p => awEntityApi(AW_API + '/phishing-recipients', {
+          simulation_uid: p.simulation_uid, employee_uid: p.employee_uid,
+          employee_ref: p.employee_ref, contact_ref: p.contact_ref, status: p.status,
+          approved: awInt(p.approved, 0), reason: p.reason }),
+        'Nur genehmigte Empfänger; keine echten Adressen und kein Versand.');
+        return;
+      }
+      if (act === 'event-create') {
+        const simulations = await awSelect(AW_API + '/phishing-simulations?limit=300', 'simulation_uid',
+          ['title', 'simulation_uid'], 'keine Simulation');
+        const recipients = await awSelect(AW_API + '/phishing-recipients?limit=300', 'recipient_uid',
+          ['employee_ref', 'recipient_uid'], 'kein Empfänger');
+        awForm('Simulationsereignis dokumentieren', [
+          { id: 'simulation_uid', label: 'Simulation', type: 'select', options: simulations },
+          { id: 'recipient_uid', label: 'Empfänger', type: 'select', options: recipients },
+          { id: 'event_type', label: 'Ereignisart', required: true, value: 'prepared' },
+          { id: 'detail', label: 'Details (JSON)', type: 'json', value: '{}' },
+          { id: 'occurred_at', label: 'Aufgetreten am (ISO)' }, awReason()
+        ], async p => {
+          let detail;
+          try { detail = JSON.parse(p.detail || '{}'); }
+          catch (e) { throw new Error('Ungültige Details'); }
+          return awEntityApi(AW_API + '/phishing-events', {
+            simulation_uid: p.simulation_uid, recipient_uid: p.recipient_uid,
+            event_type: p.event_type, detail: detail, occurred_at: p.occurred_at,
+            reason: p.reason });
+        }, 'Lokale Dokumentation eines Dry-Runs; kein Versand und keine Überwachung echter Personen.');
+        return;
+      }
+      if (act === 'phishing-report-create') {
+        const simulations = await awSelect(AW_API + '/phishing-simulations?limit=300', 'simulation_uid',
+          ['title', 'simulation_uid'], 'keine Simulation');
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        awForm('Phishing-Meldung erfassen', [
+          { id: 'simulation_uid', label: 'Simulation (optional)', type: 'select', options: simulations },
+          { id: 'employee_uid', label: 'Meldende Referenz (optional)', type: 'select', options: employees },
+          { id: 'employee_ref', label: 'Pseudonyme Referenz' },
+          { id: 'report_type', label: 'Art', value: 'phishing' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['open', 'open'], ['in_review', 'in_review'], ['closed', 'closed']] },
+          { id: 'summary', label: 'Zusammenfassung', type: 'textarea' },
+          { id: 'rationale', label: 'Begründung der Einordnung', type: 'textarea' }, awReason()
+        ], async p => awEntityApi(AW_API + '/phishing-reports', {
+          simulation_uid: p.simulation_uid, employee_uid: p.employee_uid,
+          employee_ref: p.employee_ref, report_type: p.report_type, status: p.status,
+          summary: p.summary, rationale: p.rationale, reason: p.reason }));
+        return;
+      }
+      if (act === 'phishing-report-triage') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await awSelect(AW_API + '/phishing-reports?limit=300', 'report_uid',
+            ['summary', 'report_uid'], '');
+          if (!options.length) throw new Error('Keine Phishing-Meldung vorhanden');
+          fields.push({ id: 'uid', label: 'Meldung', type: 'select', options: options });
+        }
+        awForm('Meldung triagieren', fields.concat([
+          { id: 'status', label: 'Status', type: 'select',
+            options: AW_TRIAGE_STATUSES.map(x => [x, x]) },
+          { id: 'rationale', label: 'Begründung der Triage', type: 'textarea', required: true },
+          awReason()
+        ]), async p => awApi(AW_API + '/phishing-reports/' + encodeURIComponent(uid || p.uid) +
+          '/triage', { method: 'POST', body: JSON.stringify({
+            status: p.status, rationale: p.rationale, reason: p.reason }) }),
+        'Triage ordnet lokale Meldungen ein; sie führt nie zu automatischen Maßnahmen gegen Personen.');
+        return;
+      }
+      if (act === 'scenario-create') {
+        awForm('Social-Engineering-Szenario anlegen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'scenario_type', label: 'Art', value: 'phishing' },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'indicators', label: 'Erkennungsmerkmale (JSON-Liste)', type: 'json', value: '[]' },
+          { id: 'mitigation', label: 'Empfohlene Reaktion', type: 'textarea' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['active', 'active']] }, awReason()
+        ], async p => {
+          let indicators;
+          try { indicators = JSON.parse(p.indicators || '[]'); }
+          catch (e) { throw new Error('Ungültige Merkmalsliste'); }
+          return awEntityApi(AW_API + '/social-engineering-scenarios', {
+            title: p.title, scenario_type: p.scenario_type, description: p.description,
+            indicators: indicators, mitigation: p.mitigation, status: p.status,
+            reason: p.reason });
+        }, 'Szenarien sind transparent dokumentierte Lehrmittel ohne verdeckte Tests an echten Personen.');
+        return;
+      }
+      if (act === 'campaign-create') {
+        awForm('Kampagne anlegen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'campaign_type', label: 'Art', value: 'awareness' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['planned', 'planned'], ['active', 'active']] },
+          { id: 'owner', label: 'Verantwortlich' },
+          { id: 'start_at', label: 'Beginn (ISO)' }, { id: 'end_at', label: 'Ende (ISO)' },
+          awReason()
+        ], async p => awEntityApi(AW_API + '/campaigns', {
+          title: p.title, description: p.description, campaign_type: p.campaign_type,
+          status: p.status, owner: p.owner, start_at: p.start_at, end_at: p.end_at,
+          approval_status: 'pending', reason: p.reason }),
+        'Kampagnen sind lokale Planung; Freigabe und keine externen Nachrichten.');
+        return;
+      }
+      if (act === 'audience-create') {
+        const campaigns = await awSelect(AW_API + '/campaigns?limit=300', 'campaign_uid',
+          ['title', 'campaign_uid'], 'keine Kampagne');
+        const departments = await awSelect(AW_API + '/departments?limit=300', 'department_uid',
+          ['name', 'department_uid'], 'keine Abteilung');
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        awForm('Zielgruppe erfassen', [
+          { id: 'campaign_uid', label: 'Kampagne', type: 'select', options: campaigns },
+          { id: 'department_uid', label: 'Abteilung', type: 'select', options: departments },
+          { id: 'employee_uid', label: 'Mitarbeiterreferenz', type: 'select', options: employees },
+          { id: 'employee_ref', label: 'Pseudonyme Referenz' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['selected', 'selected'], ['approved', 'approved'], ['excluded', 'excluded']] },
+          awReason()
+        ], async p => awEntityApi(AW_API + '/campaign-audiences', {
+          campaign_uid: p.campaign_uid, department_uid: p.department_uid,
+          employee_uid: p.employee_uid, employee_ref: p.employee_ref,
+          status: p.status, reason: p.reason }),
+        'Nur pseudonyme, ausdrücklich freigegebene Zielgruppen; kein Versand.');
+        return;
+      }
+      if (act === 'campaign-approve') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await awSelect(AW_API + '/campaigns?limit=300', 'campaign_uid',
+            ['title', 'campaign_uid'], '');
+          if (!options.length) throw new Error('Keine Kampagne für eine Freigabe vorhanden');
+          fields.push({ id: 'uid', label: 'Kampagne', type: 'select', options: options });
+        }
+        awForm('Kampagnenfreigabe dokumentieren', fields.concat([awReason()]), async p =>
+          awApi(AW_API + '/campaigns/' + encodeURIComponent(uid || p.uid) + '/approve',
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Vier-Augen-Prinzip: zwei verschiedene Freigaber, Antragsteller ausgeschlossen.');
+        return;
+      }
+      if (act === 'risk-create') {
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        const departments = await awSelect(AW_API + '/departments?limit=300', 'department_uid',
+          ['name', 'department_uid'], 'keine Abteilung');
+        awForm('Human-Risk-Eintrag erfassen', [
+          { id: 'employee_uid', label: 'Mitarbeiterreferenz', type: 'select', options: employees },
+          { id: 'employee_ref', label: 'Pseudonyme Referenz' },
+          { id: 'department_uid', label: 'Abteilung', type: 'select', options: departments },
+          { id: 'score', label: 'Score (erklärbar)', type: 'number', value: 0 },
+          { id: 'risk_level', label: 'Stufe', type: 'select',
+            options: AW_RISK_LEVELS.map(x => [x, x]) },
+          { id: 'factors', label: 'Faktoren (JSON-Liste)', type: 'json', value: '[]' },
+          { id: 'explanation', label: 'Nachvollziehbare Erklärung', type: 'textarea', required: true },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['open', 'open'], ['in_review', 'in_review'], ['closed', 'closed']] }, awReason()
+        ], async p => {
+          let factors;
+          try { factors = JSON.parse(p.factors || '[]'); }
+          catch (e) { throw new Error('Ungültige Faktorenliste'); }
+          return awEntityApi(AW_API + '/human-risks', {
+            employee_uid: p.employee_uid, employee_ref: p.employee_ref,
+            department_uid: p.department_uid, score: awInt(p.score, 0),
+            risk_level: p.risk_level, factors: factors, explanation: p.explanation,
+            status: p.status, review_status: 'pending', reason: p.reason });
+        }, 'Scores sind erklärbar und dienen ausschließlich menschlicher Entscheidung; keine automatische Bestrafung.');
+        return;
+      }
+      if (act === 'factor-create') {
+        const risks = await awSelect(AW_API + '/human-risks?limit=300', 'risk_uid',
+          ['employee_ref', 'risk_uid'], 'kein Risiko');
+        awForm('Erklärbaren Faktor erfassen', [
+          { id: 'risk_uid', label: 'Human Risk', type: 'select', options: risks },
+          { id: 'factor_type', label: 'Faktorart', required: true },
+          { id: 'weight', label: 'Gewicht', type: 'number', value: 0 },
+          { id: 'detail', label: 'Detail (JSON)', type: 'json', value: '{}' },
+          { id: 'evidence_ref', label: 'Quellreferenz' }, awReason()
+        ], async p => {
+          let detail;
+          try { detail = JSON.parse(p.detail || '{}'); }
+          catch (e) { throw new Error('Ungültiges Faktor-Detail'); }
+          return awEntityApi(AW_API + '/risk-factors', {
+            risk_uid: p.risk_uid, factor_type: p.factor_type, weight: awInt(p.weight, 0),
+            detail: detail, evidence_ref: p.evidence_ref, reason: p.reason });
+        });
+        return;
+      }
+      if (act === 'intervention-create') {
+        const risks = await awSelect(AW_API + '/human-risks?limit=300', 'risk_uid',
+          ['employee_ref', 'risk_uid'], 'kein Risiko');
+        awForm('Maßnahme vorschlagen', [
+          { id: 'risk_uid', label: 'Human Risk', type: 'select', options: risks },
+          { id: 'action', label: 'Vorschlag', required: true },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['planned', 'planned'], ['in_progress', 'in_progress'], ['done', 'done']] },
+          { id: 'owner', label: 'Verantwortlich' }, { id: 'due_at', label: 'Fällig am (ISO)' },
+          { id: 'rationale', label: 'Begründung', type: 'textarea' }, awReason()
+        ], async p => awEntityApi(AW_API + '/risk-interventions', {
+          risk_uid: p.risk_uid, action: p.action, status: p.status, owner: p.owner,
+          due_at: p.due_at, rationale: p.rationale, reason: p.reason }),
+        'Maßnahmen sind Vorschläge für Menschen und werden nie automatisch umgesetzt.');
+        return;
+      }
+      if (act === 'risk-review') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await awSelect(AW_API + '/human-risks?limit=300', 'risk_uid',
+            ['employee_ref', 'risk_uid'], '');
+          if (!options.length) throw new Error('Keine Risikobewertung vorhanden');
+          fields.push({ id: 'uid', label: 'Human Risk', type: 'select', options: options });
+        }
+        awForm('Human-Risk-Bewertung freigeben', fields.concat([
+          { id: 'decision', label: 'Entscheidung', type: 'select',
+            options: AW_REVIEW_DECISIONS.map(x => [x, x]) },
+          { id: 'rationale', label: 'Begründung der Entscheidung', type: 'textarea', required: true },
+          awReason()
+        ]), async p => awApi(AW_API + '/human-risks/' + encodeURIComponent(uid || p.uid) +
+          '/review', { method: 'POST', body: JSON.stringify({
+            decision: p.decision, rationale: p.rationale, reason: p.reason }) }),
+        'Freigabe durch berechtigte Menschen; kein automatischer Score-Eingriff und keine Sanktion.');
+        return;
+      }
+      if (act === 'path-create') {
+        awForm('Lernpfad anlegen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'audience', label: 'Zielgruppe', value: 'alle' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['active', 'active']] },
+          { id: 'owner', label: 'Verantwortlich' }, awReason()
+        ], async p => awEntityApi(AW_API + '/learning-paths', {
+          title: p.title, description: p.description, audience: p.audience,
+          status: p.status, owner: p.owner, reason: p.reason }));
+        return;
+      }
+      if (act === 'step-create') {
+        const paths = await awSelect(AW_API + '/learning-paths?limit=300', 'path_uid',
+          ['title', 'path_uid'], 'kein Lernpfad');
+        awForm('Lernpfad-Schritt hinzufügen', [
+          { id: 'path_uid', label: 'Lernpfad', type: 'select', options: paths },
+          { id: 'sequence', label: 'Reihenfolge', type: 'number', value: 1 },
+          { id: 'step_type', label: 'Art', type: 'select', options: [
+            ['course', 'course'], ['module', 'module'], ['quiz', 'quiz']] },
+          { id: 'ref_uid', label: 'Referenz-UID' },
+          { id: 'title', label: 'Titel' },
+          { id: 'required', label: 'Erforderlich (0/1)', type: 'number', value: 1 }, awReason()
+        ], async p => awEntityApi(AW_API + '/path-steps', {
+          path_uid: p.path_uid, sequence: awInt(p.sequence, 1), step_type: p.step_type,
+          ref_uid: p.ref_uid, title: p.title, required: awInt(p.required, 0), reason: p.reason }));
+        return;
+      }
+      if (act === 'certificate-create') {
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        const trainings = await awSelect(AW_API + '/trainings?limit=300', 'training_uid',
+          ['title', 'training_uid'], 'kein Training');
+        const courses = await awSelect(AW_API + '/courses?limit=300', 'course_uid',
+          ['title', 'course_uid'], 'kein Kurs');
+        awForm('Zertifikat dokumentieren', [
+          { id: 'employee_uid', label: 'Mitarbeiterreferenz', type: 'select', options: employees },
+          { id: 'training_uid', label: 'Training', type: 'select', options: trainings },
+          { id: 'course_uid', label: 'Kurs', type: 'select', options: courses },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'issued_at', label: 'Ausgestellt am (ISO)' },
+          { id: 'expires_at', label: 'Gültig bis (ISO)' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['issued', 'issued'], ['expired', 'expired'], ['revoked', 'revoked']] },
+          { id: 'evidence_ref', label: 'Lokale Nachweisreferenz' }, awReason()
+        ], async p => awEntityApi(AW_API + '/certificates', {
+          employee_uid: p.employee_uid, training_uid: p.training_uid, course_uid: p.course_uid,
+          title: p.title, issued_at: p.issued_at, expires_at: p.expires_at,
+          status: p.status, evidence_ref: p.evidence_ref, reason: p.reason }));
+        return;
+      }
+      if (act === 'qualification-create') {
+        const employees = await awSelect(AW_API + '/employees?limit=300', 'employee_uid',
+          ['employee_ref', 'role'], 'keine Referenz');
+        awForm('Qualifikation dokumentieren', [
+          { id: 'employee_uid', label: 'Mitarbeiterreferenz', type: 'select', options: employees },
+          { id: 'title', label: 'Bezeichnung', required: true },
+          { id: 'level', label: 'Niveau', type: 'select', options: [
+            ['basic', 'basic'], ['advanced', 'advanced'], ['expert', 'expert']] },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['active', 'active'], ['expired', 'expired']] },
+          { id: 'valid_until', label: 'Gültig bis (ISO)' }, awReason()
+        ], async p => awEntityApi(AW_API + '/qualifications', {
+          employee_uid: p.employee_uid, title: p.title, level: p.level, status: p.status,
+          valid_until: p.valid_until, reason: p.reason }));
+        return;
+      }
+      if (act === 'content-create') {
+        awForm('Content-Item anlegen', [
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'content_type', label: 'Art', type: 'select', options: [
+            ['article', 'article'], ['video', 'video'], ['checklist', 'checklist']] },
+          { id: 'body', label: 'Inhalt', type: 'textarea' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['active', 'active']] },
+          { id: 'owner', label: 'Verantwortlich' },
+          { id: 'tags', label: 'Tags (JSON-Liste)', type: 'json', value: '[]' }, awReason()
+        ], async p => {
+          let tags;
+          try { tags = JSON.parse(p.tags || '[]'); }
+          catch (e) { throw new Error('Ungültige Tag-Liste'); }
+          return awEntityApi(AW_API + '/content-items', {
+            title: p.title, content_type: p.content_type, body: p.body, status: p.status,
+            owner: p.owner, tags: tags, reason: p.reason });
+        });
+        return;
+      }
+      if (act === 'revision-create') {
+        const contents = await awSelect(AW_API + '/content-items?limit=300', 'content_uid',
+          ['title', 'content_uid'], 'kein Inhalt');
+        awForm('Content-Revision erfassen', [
+          { id: 'content_uid', label: 'Content-Item', type: 'select', options: contents },
+          { id: 'version', label: 'Version', type: 'number', value: 1 },
+          { id: 'body', label: 'Revisionsinhalt', type: 'textarea' },
+          { id: 'summary', label: 'Zusammenfassung', type: 'textarea' }, awReason()
+        ], async p => awEntityApi(AW_API + '/content-revisions', {
+          content_uid: p.content_uid, version: awInt(p.version, 1), body: p.body,
+          summary: p.summary, reason: p.reason }));
+        return;
+      }
+      if (act === 'calendar-create') {
+        awForm('Kalender anlegen', [
+          { id: 'name', label: 'Name', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['active', 'active'], ['archived', 'archived']] },
+          { id: 'owner', label: 'Verantwortlich' }, awReason()
+        ], async p => awEntityApi(AW_API + '/calendar', {
+          name: p.name, description: p.description, status: p.status, owner: p.owner,
+          reason: p.reason }));
+        return;
+      }
+      if (act === 'entry-create') {
+        const calendars = await awSelect(AW_API + '/calendar?limit=300', 'calendar_uid',
+          ['name', 'calendar_uid'], 'kein Kalender');
+        awForm('Kalendereintrag anlegen', [
+          { id: 'calendar_uid', label: 'Kalender', type: 'select', options: calendars },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'entry_type', label: 'Art', type: 'select', options: [
+            ['training', 'training'], ['campaign', 'campaign'], ['review', 'review']] },
+          { id: 'start_at', label: 'Beginn (ISO)' }, { id: 'end_at', label: 'Ende (ISO)' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['planned', 'planned'], ['done', 'done'], ['cancelled', 'cancelled']] },
+          { id: 'ref_uid', label: 'Referenz-UID' }, { id: 'owner', label: 'Verantwortlich' }, awReason()
+        ], async p => awEntityApi(AW_API + '/calendar-entries', {
+          calendar_uid: p.calendar_uid, title: p.title, entry_type: p.entry_type,
+          start_at: p.start_at, end_at: p.end_at, status: p.status, ref_uid: p.ref_uid,
+          owner: p.owner, reason: p.reason }), 'Keine externen Einladungen und kein Nachrichtenversand.');
+        return;
+      }
+      if (act === 'governance-create') {
+        awForm('Governance-Nachweis erfassen', [
+          { id: 'record_type', label: 'Art', type: 'select', options: [
+            ['policy', 'policy'], ['control', 'control'], ['evidence', 'evidence']] },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'description', label: 'Beschreibung', type: 'textarea' },
+          { id: 'status', label: 'Status', type: 'select', options: [
+            ['draft', 'draft'], ['active', 'active'], ['archived', 'archived']] },
+          { id: 'owner', label: 'Verantwortlich' },
+          { id: 'evidence_ref', label: 'Lokale Nachweisreferenz' }, awReason()
+        ], async p => awEntityApi(AW_API + '/governance-records', {
+          record_type: p.record_type, title: p.title, description: p.description,
+          status: p.status, owner: p.owner, evidence_ref: p.evidence_ref, reason: p.reason }));
+        return;
+      }
+      if (act === 'notification-create') {
+        awForm('Benachrichtigungsentwurf anlegen', [
+          { id: 'template_id', label: 'Vorlagen-ID' },
+          { id: 'channel', label: 'Kanal', value: 'internal' },
+          { id: 'subject', label: 'Betreff' },
+          { id: 'body', label: 'Entwurfstext', type: 'textarea' },
+          { id: 'audience', label: 'Zielgruppe', value: 'internal' },
+          { id: 'recipients', label: 'Pseudonyme Referenzen (JSON-Liste)', type: 'json', value: '[]' },
+          { id: 'status', label: 'Status', type: 'select', options: [['prepared', 'prepared']] },
+          awReason()
+        ], async p => {
+          let recipients;
+          try { recipients = JSON.parse(p.recipients || '[]'); }
+          catch (e) { throw new Error('Ungültige Empfängerliste'); }
+          return awEntityApi(AW_API + '/notifications', {
+            template_id: p.template_id, channel: p.channel, subject: p.subject, body: p.body,
+            audience: p.audience, recipients: recipients, status: 'prepared',
+            delivery_status: 'nicht versendet', acknowledgement: 'nicht bestätigt',
+            external: 0, reason: p.reason });
+        }, 'Es wird nichts versendet; Kontaktdaten bleiben maskiert.');
+        return;
+      }
+      if (act === 'notification-template-create') {
+        awForm('Benachrichtigungsvorlage anlegen', [
+          { id: 'template_id', label: 'Vorlagen-ID', required: true },
+          { id: 'title', label: 'Titel', required: true },
+          { id: 'channel', label: 'Kanal', value: 'internal' },
+          { id: 'subject', label: 'Betreff' }, { id: 'body', label: 'Text', type: 'textarea' },
+          { id: 'audience', label: 'Zielgruppe', value: 'internal' },
+          { id: 'external_allowed', label: 'Extern erlaubt (0/1)', type: 'number', value: 0 },
+          { id: 'active', label: 'Aktiv (0/1)', type: 'number', value: 1 }, awReason()
+        ], async p => awEntityApi(AW_API + '/notification-templates', {
+          template_id: p.template_id, title: p.title, channel: p.channel, subject: p.subject,
+          body: p.body, audience: p.audience, external_allowed: awInt(p.external_allowed, 0),
+          active: awInt(p.active, 0), reason: p.reason }),
+        'Externe Kanäle bleiben deaktiviert; Vorlagen sind ausschließlich Entwürfe.');
+        return;
+      }
+      if (act === 'notification-acknowledge') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await awSelect(AW_API + '/notifications?limit=300', 'notification_uid',
+            ['subject', 'notification_uid'], '');
+          if (!options.length) throw new Error('Keine Benachrichtigung vorhanden');
+          fields.push({ id: 'uid', label: 'Benachrichtigung', type: 'select', options: options });
+        }
+        awForm('Lokale Kenntnahme dokumentieren', fields.concat([awReason()]), async p =>
+          awApi(AW_API + '/notifications/' + encodeURIComponent(uid || p.uid) + '/acknowledge',
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Kenntnahme wird nur lokal dokumentiert; es wird keine Nachricht versendet.');
+        return;
+      }
+      if (act === 'ai-ask') {
+        awForm('Lokale Awareness-Analyse anfragen', [
+          { id: 'question', label: 'Frage', type: 'textarea', required: true,
+            value: 'Welche erklärbaren Human-Risk-Faktoren sind am häufigsten dokumentiert?' },
+          awReason()
+        ], async p => awApi(AW_API + '/ai-analyses', { method: 'POST',
+          body: JSON.stringify({ question: p.question, reason: p.reason }) }),
+        'Lokal-deterministische KI ohne externe Provider, ohne echte Zugangsdaten und ohne automatische Entscheidung.');
+        return;
+      }
+      if (act === 'report-generate') {
+        awForm('Awareness-Bericht erstellen', [
+          { id: 'report_type', label: 'Typ', type: 'select',
+            options: AW_REPORT_TYPES.map(x => [x, x]) },
+          { id: 'format', label: 'Format', type: 'select', options: [
+            ['json', 'JSON'], ['csv', 'CSV'], ['pdf', 'PDF']] },
+          { id: 'period_from', label: 'Zeitraum von' },
+          { id: 'period_to', label: 'Zeitraum bis' }, awReason()
+        ], async p => {
+          await awDownload(AW_API + '/reports/generate', {
+            report_type: p.report_type, format: p.format, period_from: p.period_from,
+            period_to: p.period_to, reason: p.reason
+          }, 'PHASE26-' + p.report_type + '.' + p.format);
+        }, 'Berichte enthalten nur lokale, maskierte Werte und keine versteckten Personenprofile.');
+        return;
+      }
+      if (act === 'settings-save') {
+        const updates = {};
+        $$('[data-aw-setting]').forEach(input => {
+          if (!input.disabled) updates[input.dataset.awSetting] = awInt(input.value, 0);
+        });
+        if (!Object.keys(updates).length) throw new Error('Keine änderbaren Einstellungen vorhanden');
+        awForm('Einstellungen speichern', [awReason()], async p =>
+          awUpdateApi(AW_API + '/settings', Object.assign({ reason: p.reason }, updates)),
+        'Externe Kommunikation, Versand, Credential-Erfassung, externe KI, HR-Feed und Auto-Enrollment bleiben hart deaktiviert.');
+        return;
+      }
+      if (act === 'connector-create') {
+        awForm('Connector vorbereiten', [
+          { id: 'kind', label: 'Art', type: 'select',
+            options: AW_CONNECTOR_KINDS.map(x => [x, x]) },
+          { id: 'provider', label: 'Provider', value: 'lokal' },
+          { id: 'account_ref', label: 'Verantwortliche Referenz', required: true },
+          { id: 'auth_mode', label: 'Auth-Modus', value: 'none' },
+          { id: 'credential_ref', label: 'Credential-Referenz (wird maskiert)' },
+          { id: 'endpoint_hint', label: 'Endpoint-Hinweis (wird maskiert)' }, awReason()
+        ], async p => awApi(AW_API + '/connectors', { method: 'POST',
+          body: JSON.stringify({
+            kind: p.kind, provider: p.provider, account_ref: p.account_ref,
+            auth_mode: p.auth_mode, credential_ref: p.credential_ref,
+            endpoint_hint: p.endpoint_hint, reason: p.reason }) }),
+        'Connector bleibt prepared_unverified; kein Verbindungsversuch und keine externe Kommunikation.');
+        return;
+      }
+      if (act === 'connector-test' || act === 'connector-retry') {
+        let uid = id;
+        const fields = [];
+        if (!uid) {
+          const options = await awSelect(AW_API + '/connectors?limit=300', 'connector_uid',
+            ['kind', 'provider'], '');
+          if (!options.length) throw new Error('Kein Connector vorhanden');
+          fields.push({ id: 'uid', label: 'Connector', type: 'select', options: options });
+        }
+        const suffix = act === 'connector-test' ? '/test' : '/retry';
+        awForm(act === 'connector-test' ? 'Connectortest dokumentieren' :
+          'Connector-Status erneut prüfen', fields.concat([awReason()]), async p =>
+          awApi(AW_API + '/connectors/' + encodeURIComponent(uid || p.uid) + suffix,
+            { method: 'POST', body: JSON.stringify({ reason: p.reason }) }),
+        'Es wird kein Verbindungsversuch unternommen; nur der Vorbereitungsstatus prepared_unverified wird dokumentiert.');
+        return;
+      }
+    } catch (e) {
+      if (!e.awReported) toast(e.message || 'Awareness-Aktion fehlgeschlagen', 'err');
+    }
+  }
+
+  document.addEventListener('click', async e => {
+    const target = e.target.closest('[data-aw]');
+    if (!target) return;
+    e.preventDefault();
+    await handleAwClick(target);
+  });
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'aw-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#aw-form [data-aw-field]').forEach(field => {
+      payload[field.dataset.awField] = field.value.trim();
+    });
+    const fn = S.awSubmit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.awSubmit = null;
+      toast('Awareness-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { if (!err.awReported) toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
   });
 
   document.addEventListener('keydown', e => {

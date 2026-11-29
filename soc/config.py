@@ -220,6 +220,23 @@ BC_AI_EXTERNAL_ENABLED = False
 BC_CONNECTOR_KINDS = ("backup", "email", "sms", "teams", "slack", "webhook",
                       "cloud", "identity", "network")
 
+# Phase 26: Security Awareness & Human Risk. Keine externen Provider, keine
+# produktiven Aktionen, keine echten Zugangsdaten, keine externe Kommunikation.
+AWARENESS_EXTERNAL_COMMS_ENABLED = False
+AWARENESS_PHISHING_SEND_ENABLED = False
+AWARENESS_REAL_CREDENTIAL_COLLECTION_ENABLED = False
+AWARENESS_EXTERNAL_AI_ENABLED = False
+AWARENESS_HR_FEED_ENABLED = False
+AWARENESS_AUTO_ENROLL_ENABLED = False
+AWARENESS_REQUIRED_APPROVALS = 2
+AWARENESS_MAX_DOC_BYTES = int(os.getenv("SOC_AWARENESS_MAX_DOC_BYTES", "524288"))
+AWARENESS_MAX_EMPLOYEES = int(os.getenv("SOC_AWARENESS_MAX_EMPLOYEES", "5000"))
+AWARENESS_MAX_CAMPAIGNS = int(os.getenv("SOC_AWARENESS_MAX_CAMPAIGNS", "500"))
+AWARENESS_MAX_REPORT_ROWS = int(os.getenv("SOC_AWARENESS_REPORT_MAX_ROWS", "5000"))
+AWARENESS_MAX_INLINE_CHARS = int(os.getenv("SOC_AWARENESS_INLINE_CHARS", "512"))
+AWARENESS_RISK_WARN_RATIO = float(os.getenv("SOC_AWARENESS_RISK_WARN_RATIO", "0.8"))
+AWARENESS_CONNECTOR_KINDS = ("hr", "lms", "mail", "phishing", "identity", "ai")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

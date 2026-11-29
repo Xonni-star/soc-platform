@@ -467,3 +467,14 @@ body.compact .kpi-card{min-height:88px;padding:10px 12px}
 .bc-progress>span{display:block;height:100%;background:var(--cyan)}
 [data-bc-setting]{max-width:210px}
 [data-bc-setting]:disabled{opacity:.65;cursor:not-allowed}
+
+/* P26 – Security Awareness & Human Risk */
+.pill.aw-low{color:#5fe0a8;border-color:rgba(95,224,168,.35)}
+.pill.aw-medium{color:#ffb454;border-color:rgba(255,180,84,.45)}
+.pill.aw-high,.pill.aw-critical{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+.aw-score{font-variant-numeric:tabular-nums;font-weight:600}
+.aw-progress{height:4px;margin-top:4px;background:#1c2833;border-radius:3px;overflow:hidden;max-width:130px}
+.aw-progress>span{display:block;height:100%;background:var(--cyan)}
+.aw-boundary{font-size:11px}
+[data-aw-setting]{max-width:210px}
+[data-aw-setting]:disabled{opacity:.65;cursor:not-allowed}
