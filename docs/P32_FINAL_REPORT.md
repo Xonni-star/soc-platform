@@ -21,7 +21,7 @@ Es wird bewusst keine P32-Commit-Hash genannt: In der Faktenbasis ist keine erfa
 
 ## 2. Phasenstatus (real)
 
-Implementiert sind P1–P6, P11–P22, P24–P27 und P30/P31. P7, P8 und P10 sind ohne eigenen Branch implementiert; P9 ist nur teilweise/implizit über P4/P5 abgedeckt (Marker ohne eigene Testdateien). **Nicht implementiert** sind P23, P28 und P29: kein Modul, kein Testmarker, keine API/Views. P32 ist in Arbeit (Dokumentation). Die Marker `phase7` bis `phase10` existieren in `pytest.ini`, eigene Testdateien `test_phase7.py` bis `test_phase10.py` fehlen.
+Zum P32-Erstellungsstand waren P1–P6, P11–P22, P24–P27 und P30/P31 implementiert; P7/P8/P10 ohne eigenen Branch und P9 nur implizit über P4/P5. P23, P28 und P29 galten damals als nicht implementiert. **Nachtrag 2026-11-29:** P7–P10 haben jetzt eigene Testdateien, und P23/P28/P29 sind auf eigenen Branches implementiert und in `integration/open-phases-completion` übernommen. P28/P29 sind ausdrücklich dokumentierte Neuspezifikationen, keine historische Rekonstruktion.
 
 ## 3. Zähler zum realen Stand
 
@@ -39,10 +39,24 @@ Implementiert sind P1–P6, P11–P22, P24–P27 und P30/P31. P7, P8 und P10 sin
 
 SCHEMA28 und SCHEMA29 sind additiv; frühere Schemata bleiben unverändert.
 
+**Nachtrag – Zähler nach Abschluss der offenen Phasen:** `SCHEMA_VERSION = 29`;
+635 Tabellen ohne SQLite-interne Tabellen (core 133, p16 12, p17 13, p18 11,
+p19 10, p20 17, p21 17, p22 51, p23 21, p24 41, p25 51, p26 43, p27 43,
+p28 43, p29 43, p30 43, p31 43). OpenAPI: 1036 eindeutige Pfade, davon
+55 `/api/security-architecture`, 36 `/api/network-intelligence` (57 Operationen),
+55 `/api/supply-chain-risk`, 55 `/api/secmetrics` und
+55 `/api/global-threat-intelligence`. RBAC: 337 Berechtigungen in acht Rollen.
+Config: 82 boolesche Flags, 74 `False`, 8 `True` (unverändert die zuvor
+dokumentierten acht); alle neuen P23/P28/P29-Flags sind `False`. Frontend:
+406 eindeutige `data-view`-Einträge, davon 24 `archsec-*`, 12 `netintel-*`
+und 24 `supply-*`; 54 Navigationsgruppen. Tests: 497 Testfunktionen in 34
+Testdateien. Alle Zahlen wurden aus isolierter DB-Initialisierung, `app.openapi()`,
+`iam_catalog`, `config` und Quelltext-AST erhoben.
+
 ## 4. Tests und Prüfungen
 
 - Vollständige Suite (P31-Stand): **443 passed, 1 skipped, 3 warnings in 363.35s**; erneute Verifikation auf dem P32-Branch: **443 passed, 1 skipped, 3 warnings in 305.58s** (Exit-Code 0). Der Skip ist der optionale Demo-Readonly-Benutzer in `tests/test_phase30.py`. P30-Suite: 18 passed, 1 skipped; P31-Suite: 19 passed. P32 enthält keine Codeänderungen und keine eigenen Tests.
-- Keine Testdateien für P7–P10, P23, P28, P29. Zwei bekannte `UserWarning`s zu doppelten Operation-IDs in `soc/routers/intelligence.py` und `soc/routers/governance.py`; funktional ohne beobachtete 4xx/5xx, aber offen.
+- **Nachtrag:** Die zuvor fehlenden Testdateien existieren jetzt: P7 12, P8 11, P9 13, P10 11, P23 13, P28 23, P29 24 Tests. Zwei bekannte `UserWarning`s zu doppelten Operation-IDs in `soc/routers/intelligence.py` und `soc/routers/governance.py`; funktional ohne beobachtete 4xx/5xx, aber offen.
 - Zwei während P30 behobene Flakiness-Ursachen: P27-Schemaassert `>= 27` statt `== 27`; Ingestion-Test prüft das sichtbare Event statt nur `process_batch()`.
 - Browserprüfung: P30 24/24 Views, 0 Konsolenfehler, 108 `/api/secmetrics`-Anfragen ohne 4xx/5xx (Port 8445); P31 24/24 Views, 0 Konsolenfehler, 59 P31-API-Anfragen ohne 4xx/5xx (Port 8448); P27 21/21 Views, 0 Konsolenfehler, 76 `/api/patch-operations`-Aufrufe ohne 4xx/5xx.
 - Kleine lokale Performance-Messung (100 sequenzielle GETs je Pfad, isoliertes `SOC_DATA_DIR`, TestClient): `/api/health` 0 Fehler, 48,1 req/s, Ø 20,81 ms, p95 12,22 ms, max 1241,18 ms (Kaltstart der ersten Anfrage); `/api/system/health` 0 Fehler, 6,0 req/s, Ø 165,41 ms, p95 219,87 ms; `/api/global-threat-intelligence/overview` 0 Fehler, 8,7 req/s, Ø 114,35 ms, p95 164,93 ms. Dies ist kein Produktiv-Benchmark.
@@ -57,7 +71,7 @@ Demodaten sind immer gekennzeichnet (`is_demo=1`, `DEMO-FEED`, Anzeige `DEMODATE
 
 ## 6. Offene Punkte
 
-1. P23, P28, P29 nicht implementiert; P7–P10 ohne eigene Testdateien, P9 nur implizit.
+1. **Nachtrag:** P23/P28/P29 und eigene P7–P10-Tests sind nachgeholt; P28/P29 bleiben Neuspezifikationen ohne externe Verifikation. Die ursprüngliche P32-Bewertung war „nicht produktionsreif“ und bleibt bestehen.
 2. DB-Zwischenfall aus P30: versehentliche additive Migration 27→28; Original-Hash `4595de21610c936d1cb74ba9ea099aa1a52b5be52f9854b397064b66d6e69154` nicht wiederherstellbar, kein Backup gefunden; P31 hat die Datei nicht verändert.
 3. Zum Erstellungszeitpunkt kein Remote und kein `gh`; keine PRs und keine Merges. Nachtrag: GitHub-Anbindung und Push aller 27 Branches wie in Abschnitt 8 beschrieben.
 4. Ein optionaler Test-Skip und drei Warnungen: zwei doppelte Operation-IDs in `intelligence.py`/`governance.py` und eine `StarletteDeprecationWarning` zu `httpx`/`starlette.testclient`.

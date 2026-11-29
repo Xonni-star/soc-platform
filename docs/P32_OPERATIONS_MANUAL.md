@@ -93,7 +93,7 @@ Die Antwort quittiert nur `queued`; die Verarbeitung erfolgt asynchron im Worker
 | Ein Test wird übersprungen | Optionaler Demo-Readonly-Benutzer in `tests/test_phase30.py` | Bekannt, kein automatischer Fix |
 | DB-Datei für alle lesbar | `data/soc.sqlite3` Modus `0644` | `chmod 600 data/soc.sqlite3` (lokal, manuell) |
 | Compose-Start nicht verifiziert | Kein Docker-Socket; nur `docker compose config` mit Exit 0 geprüft | Kein Image-Build und kein Produktivbetrieb daraus ableiten |
-| P23/P28/P29-Features fehlen | Module, Testmarker, APIs und Views nicht implementiert | Nicht als vorhanden ausgeben; siehe `P32_MODULE_STATUS.md` |
+| P23/P28/P29-Neue Module | Inzwischen implementiert; P28/P29 sind dokumentierte Neuspezifikationen ohne externe Verifikation | Nur lokale Funktionen und hart deaktivierte Flags als vorhanden ausgeben; siehe `P32_MODULE_STATUS.md` und `SOC_OPEN_PHASES_COMPLETION_REPORT.md` |
 | Früherer DB-Zwischenfall nicht rückgängig | P30 migrierte Produktiv-DB versehentlich additiv 27→28; Original-Hash nicht wiederherstellbar, kein Backup gefunden | Kein Restore behaupten; nur lokale, additive Migration ab Schema 29 |
 | Hinter Proxy falsche Audit-IP | `X-Forwarded-For` wird nicht vertraut | Audit-IP bleibt die direkte Verbindung; Proxy nicht als vertrauenswürdig behandeln |
 

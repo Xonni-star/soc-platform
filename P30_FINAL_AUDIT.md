@@ -41,7 +41,10 @@ OpenAPI-Schema stimmt exakt mit `P30_API.md` überein.
 - P11/P12: Risiken, Posture, Controls und Findings.
 - P14/P15: Teams, Schichten, Qualität und SLOs.
 - P27: Remediation-Workflow-Referenzen.
-- P23/P28/P29: nicht implementiert und in P30 als `unavailable` ausgewiesen.
+- P23/P28/P29: inzwischen lokale Module mit additiven Tabellen. P30 verweist auf
+  `p23_detections` sowie `p28_posture_scores`/`p29_posture_scores`; ohne lokale
+  Daten bleibt der Wert `missing`, nicht `unavailable`. Externe Feeds und
+  automatische Aktionen bleiben hart deaktiviert.
 - P31: eigener Branch; in P30 nur als mögliche spätere Referenz markiert, ohne
   erfundene Bedrohungslage.
 
@@ -126,11 +129,13 @@ isoliertes `SOC_DATA_DIR` auf die lokale Entwicklungsdatenbank
 
 ## 9. Offene Punkte bewusst außerhalb von P30
 
-- P23 Network Intelligence, P28 Security Architecture, P29 Supply Chain Risk
-  sind nicht implementiert.
-- P31 Global Threat Intelligence ist auf einem eigenen Branch zu implementieren.
-- Push/Pull-Request sind nicht möglich: kein Git-Remote, kein `gh` verfügbar.
-  Es gibt nur lokale Commits.
+- P23 Network Intelligence, P28 Security Architecture und P29 Supply Chain Risk
+  sind inzwischen auf eigenen Branches implementiert und in den Integrationsbranch
+  übernommen. P28/P29 sind dokumentierte Neuspezifikationen.
+- P31 Global Threat Intelligence ist implementiert und veröffentlicht.
+- **Nachtrag:** GitHub-Remote und `gh` sind verfügbar; neue Branches und PRs
+  werden kontrolliert vorbereitet. Dieser Abschnitt beschreibt den Stand bei
+  Abschluss von P30.
 - Externe Feeds, KI-Provider, HR- und Kostenquellen sowie echte Deployments
   bleiben deaktiviert.
 

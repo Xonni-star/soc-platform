@@ -58,15 +58,17 @@ im Modulcode als `source_module` und in den P31-Grenzdokumenten festgehalten.
 - Secrets, Tokens, Credential-Referenzen, E-Mail-Adressen und Telefonnummern
   werden in API, UI, Logs und Exporten maskiert.
 
-## 4. P30 ↔ P31 und nicht implementierte Ziele
+## 4. P30 ↔ P31 und ergänzte Phasen
 
 - P30 und P31 laufen im selben Prozess, haben aber getrennte Tabellenränder
   (`p30_*` bzw. `p31_*`) und keine aktive gegenseitige Kopplung. In P30 wird
   P31 nur als mögliche spätere Referenz geführt; P31-Referenzen werden ohne
   erfundene Bedrohungslage als `unavailable`/`missing` ausgewiesen.
-- P23, P28 und P29 sind nicht implementiert; es gibt keine Module, Testmarker,
-  API-Pfade oder Views und damit auch keine Integrationsbeziehung. P30/P31
-  weisen entsprechende Kontexte nur als `unavailable`/`missing` aus.
+- P23, P28 und P29 sind jetzt als lokale Module mit eigenen Routern, Tabellen
+  (`p23_*`, `p28_*`, `p29_*`), Views und Tests vorhanden. P30 referenziert
+  lokale Posture-/Detections-Tabellen; ohne lokale Daten bleibt der Wert
+  `missing`, nicht `unavailable`. Es gibt keine externen Feeds oder aktiven
+  gegenseitigen Schreibzugriff zwischen den Phasen.
 
 ## 5. Abwesenheit externer Verbindungen
 

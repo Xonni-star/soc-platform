@@ -222,7 +222,7 @@ def reputation(ip: str) -> dict:
             "message": "Keine verbundene Reputations-Integration konfiguriert (AbuseIPDB/VirusTotal)."}
 
 
-def sync_feed(feed_id: str, actor: str) -> tuple[bool, str]:
+def sync_feed(feed_id: str, actor: str, actor_id=None, ip: str = "") -> tuple[bool, str]:
     with db.session() as con:
         feed = db.one(con, "SELECT * FROM threat_feeds WHERE id=?", (feed_id,))
     if not feed:
@@ -256,7 +256,8 @@ def sync_feed(feed_id: str, actor: str) -> tuple[bool, str]:
                 count += 1
             con.execute("UPDATE threat_feeds SET status='connected', last_sync=?, count=?, error='' WHERE id=?",
                         (db.now(), count, feed_id))
-            db.audit(con, actor, "feed_synced", "threat_feeds", feed_id, f"{count} Indikatoren")
+            db.audit(con, actor, "feed_synced", "threat_feeds", feed_id, f"{count} Indikatoren",
+                     actor_id, ip)
         return True, f"{count} Indikatoren importiert"
     except Exception as exc:
         message = f"{type(exc).__name__}: {str(exc)[:200]}"

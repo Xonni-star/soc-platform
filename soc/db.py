@@ -6396,6 +6396,383 @@ CREATE INDEX IF NOT EXISTS idx_ai_analyses_created ON p30_ai_analyses(created_at
 """
 
 
+SCHEMA_P23 = r"""
+CREATE TABLE IF NOT EXISTS p23_settings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  setting_uid TEXT NOT NULL UNIQUE,
+  key TEXT NOT NULL UNIQUE,
+  value_text TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_settings_created ON p23_settings(created_at);
+CREATE TABLE IF NOT EXISTS p23_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  audit_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'recorded',
+  action TEXT NOT NULL DEFAULT '',
+  entity TEXT NOT NULL DEFAULT '',
+  entity_id TEXT NOT NULL DEFAULT '',
+  actor TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  source_ref TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_audit_created ON p23_audit(created_at);
+CREATE TABLE IF NOT EXISTS p23_assets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  hostname TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  mac TEXT NOT NULL DEFAULT '',
+  subnet_uid TEXT NOT NULL DEFAULT '',
+  vlan_uid TEXT NOT NULL DEFAULT '',
+  location_uid TEXT NOT NULL DEFAULT '',
+  device_type TEXT NOT NULL DEFAULT '',
+  os TEXT NOT NULL DEFAULT '',
+  owner TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'medium',
+  tags TEXT NOT NULL DEFAULT '[]',
+  details TEXT NOT NULL DEFAULT '{}',
+  source_module TEXT NOT NULL DEFAULT 'P23',
+  source_ref TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_assets_created ON p23_assets(created_at);
+CREATE INDEX IF NOT EXISTS idx_p23_assets_ip ON p23_assets(ip);
+CREATE TABLE IF NOT EXISTS p23_interfaces (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  interface_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  asset_uid TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  mac TEXT NOT NULL DEFAULT '',
+  speed TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  source_ref TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_interfaces_created ON p23_interfaces(created_at);
+CREATE TABLE IF NOT EXISTS p23_subnets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  subnet_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  cidr TEXT NOT NULL DEFAULT '',
+  gateway TEXT NOT NULL DEFAULT '',
+  vlan_uid TEXT NOT NULL DEFAULT '',
+  location_uid TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'medium',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_subnets_created ON p23_subnets(created_at);
+CREATE TABLE IF NOT EXISTS p23_vlans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  vlan_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  vlan_id TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  segment_type TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'medium',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_vlans_created ON p23_vlans(created_at);
+CREATE TABLE IF NOT EXISTS p23_locations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  location_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  site TEXT NOT NULL DEFAULT '',
+  building TEXT NOT NULL DEFAULT '',
+  room TEXT NOT NULL DEFAULT '',
+  region TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'medium',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_locations_created ON p23_locations(created_at);
+CREATE TABLE IF NOT EXISTS p23_topology_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  src_asset_uid TEXT NOT NULL DEFAULT '',
+  dst_asset_uid TEXT NOT NULL DEFAULT '',
+  src_ip TEXT NOT NULL DEFAULT '',
+  dst_ip TEXT NOT NULL DEFAULT '',
+  link_type TEXT NOT NULL DEFAULT '',
+  protocol TEXT NOT NULL DEFAULT '',
+  port TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_topology_links_created ON p23_topology_links(created_at);
+CREATE TABLE IF NOT EXISTS p23_traffic_flows (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  flow_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'observed',
+  src_ip TEXT NOT NULL DEFAULT '',
+  dst_ip TEXT NOT NULL DEFAULT '',
+  src_port TEXT NOT NULL DEFAULT '',
+  dst_port TEXT NOT NULL DEFAULT '',
+  protocol TEXT NOT NULL DEFAULT '',
+  bytes INTEGER NOT NULL DEFAULT 0,
+  packets INTEGER NOT NULL DEFAULT 0,
+  action TEXT NOT NULL DEFAULT '',
+  observed_at TEXT NOT NULL DEFAULT '',
+  sensor TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_traffic_flows_created ON p23_traffic_flows(created_at);
+CREATE INDEX IF NOT EXISTS idx_p23_traffic_flows_src ON p23_traffic_flows(src_ip);
+CREATE TABLE IF NOT EXISTS p23_dns_observations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dns_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'observed',
+  src_ip TEXT NOT NULL DEFAULT '',
+  query TEXT NOT NULL DEFAULT '',
+  query_type TEXT NOT NULL DEFAULT '',
+  response_code TEXT NOT NULL DEFAULT '',
+  entropy REAL,
+  domain_age_days INTEGER,
+  observed_at TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_dns_observations_created ON p23_dns_observations(created_at);
+CREATE TABLE IF NOT EXISTS p23_http_observations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  http_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'observed',
+  src_ip TEXT NOT NULL DEFAULT '',
+  dst_ip TEXT NOT NULL DEFAULT '',
+  host TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT '',
+  status_code TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  bytes INTEGER NOT NULL DEFAULT 0,
+  observed_at TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_http_observations_created ON p23_http_observations(created_at);
+CREATE TABLE IF NOT EXISTS p23_firewalls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  firewall_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  name TEXT NOT NULL DEFAULT '',
+  vendor TEXT NOT NULL DEFAULT '',
+  management_ip TEXT NOT NULL DEFAULT '',
+  location_uid TEXT NOT NULL DEFAULT '',
+  criticality TEXT NOT NULL DEFAULT 'high',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_firewalls_created ON p23_firewalls(created_at);
+CREATE TABLE IF NOT EXISTS p23_firewall_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  firewall_uid TEXT NOT NULL DEFAULT '',
+  direction TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL DEFAULT '',
+  src TEXT NOT NULL DEFAULT '',
+  dst TEXT NOT NULL DEFAULT '',
+  port TEXT NOT NULL DEFAULT '',
+  protocol TEXT NOT NULL DEFAULT '',
+  comment TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_firewall_rules_created ON p23_firewall_rules(created_at);
+CREATE TABLE IF NOT EXISTS p23_firewall_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  change_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'recorded',
+  firewall_uid TEXT NOT NULL DEFAULT '',
+  rule_uid TEXT NOT NULL DEFAULT '',
+  change_type TEXT NOT NULL DEFAULT '',
+  old_values TEXT NOT NULL DEFAULT '{}',
+  new_values TEXT NOT NULL DEFAULT '{}',
+  approved_by TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_firewall_changes_created ON p23_firewall_changes(created_at);
+CREATE TABLE IF NOT EXISTS p23_firewall_conflicts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  conflict_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  firewall_uid TEXT NOT NULL DEFAULT '',
+  rule_a_uid TEXT NOT NULL DEFAULT '',
+  rule_b_uid TEXT NOT NULL DEFAULT '',
+  conflict_type TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_firewall_conflicts_created ON p23_firewall_conflicts(created_at);
+CREATE TABLE IF NOT EXISTS p23_detections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  detection_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  detection_type TEXT NOT NULL DEFAULT '',
+  fingerprint TEXT NOT NULL DEFAULT '',
+  source_module TEXT NOT NULL DEFAULT '',
+  source_ref TEXT NOT NULL DEFAULT '',
+  confidence TEXT NOT NULL DEFAULT 'medium',
+  value REAL,
+  value_kind TEXT NOT NULL DEFAULT 'measured',
+  data_available INTEGER NOT NULL DEFAULT 1,
+  data_quality TEXT NOT NULL DEFAULT 'medium',
+  evidence TEXT NOT NULL DEFAULT '{}',
+  indicators TEXT NOT NULL DEFAULT '[]',
+  affected_assets TEXT NOT NULL DEFAULT '[]',
+  limitations TEXT NOT NULL DEFAULT '[]',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_detections_created ON p23_detections(created_at);
+CREATE INDEX IF NOT EXISTS idx_p23_detections_fp ON p23_detections(fingerprint);
+CREATE TABLE IF NOT EXISTS p23_cases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  severity TEXT NOT NULL DEFAULT 'medium',
+  owner TEXT NOT NULL DEFAULT '',
+  detection_uids TEXT NOT NULL DEFAULT '[]',
+  linked_alert_uid TEXT NOT NULL DEFAULT '',
+  linked_incident_uid TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_cases_created ON p23_cases(created_at);
+CREATE TABLE IF NOT EXISTS p23_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'generated',
+  report_type TEXT NOT NULL DEFAULT '',
+  format TEXT NOT NULL DEFAULT 'json',
+  period_from TEXT NOT NULL DEFAULT '',
+  period_to TEXT NOT NULL DEFAULT '',
+  data_stand TEXT NOT NULL DEFAULT '',
+  rows INTEGER NOT NULL DEFAULT 0,
+  bytes INTEGER NOT NULL DEFAULT 0,
+  method TEXT NOT NULL DEFAULT '',
+  sources TEXT NOT NULL DEFAULT '[]',
+  limitations TEXT NOT NULL DEFAULT '[]',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_reports_created ON p23_reports(created_at);
+CREATE TABLE IF NOT EXISTS p23_export_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  export_uid TEXT NOT NULL UNIQUE,
+  report_uid TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'documented',
+  format TEXT NOT NULL DEFAULT '',
+  rows INTEGER NOT NULL DEFAULT 0,
+  bytes INTEGER NOT NULL DEFAULT 0,
+  client_ip TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_export_audit_created ON p23_export_audit(created_at);
+CREATE TABLE IF NOT EXISTS p23_connectors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  connector_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'prepared_unverified',
+  kind TEXT NOT NULL DEFAULT '',
+  provider TEXT NOT NULL DEFAULT '',
+  account_ref TEXT NOT NULL DEFAULT '',
+  auth_mode TEXT NOT NULL DEFAULT '',
+  endpoint_hint TEXT NOT NULL DEFAULT '',
+  verified INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  network_calls INTEGER NOT NULL DEFAULT 0,
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_connectors_created ON p23_connectors(created_at);
+CREATE TABLE IF NOT EXISTS p23_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  approval_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  action_uid TEXT NOT NULL DEFAULT '',
+  requested_action TEXT NOT NULL DEFAULT '',
+  target_ref TEXT NOT NULL DEFAULT '',
+  approver TEXT NOT NULL DEFAULT '',
+  approvals INTEGER NOT NULL DEFAULT 0,
+  required INTEGER NOT NULL DEFAULT 2,
+  details TEXT NOT NULL DEFAULT '{}',
+  reason TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_p23_approvals_created ON p23_approvals(created_at);
+"""
+
 SCHEMA29 = r"""
 CREATE TABLE IF NOT EXISTS p31_settings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -7556,6 +7933,246 @@ CREATE INDEX IF NOT EXISTS idx_p31_export_audit_created ON p31_export_audit(crea
 """
 
 
+# P28 – Security Architecture Center. Additiv und idempotent: ausschließlich
+# neue p28_*-Tabellen. SCHEMA_VERSION bleibt 29; es gibt keine Migration oder
+# Reset bestehender Daten. Das Namensschema SCHEMA28/SCHEMA29 gehört zu P30/P31.
+_P28_COMMON_COLUMNS = (
+    ("title", "TEXT NOT NULL DEFAULT ''"), ("status", "TEXT NOT NULL DEFAULT 'active'"),
+    ("category", "TEXT NOT NULL DEFAULT ''"), ("metric_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("period_from", "TEXT NOT NULL DEFAULT ''"), ("period_to", "TEXT NOT NULL DEFAULT ''"),
+    ("value", "REAL"), ("value_kind", "TEXT NOT NULL DEFAULT 'missing'"),
+    ("data_available", "INTEGER NOT NULL DEFAULT 0"),
+    ("data_quality", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("sources", "TEXT NOT NULL DEFAULT '[]'"),
+    ("limitations", "TEXT NOT NULL DEFAULT '[]'"),
+    ("model_version", "TEXT NOT NULL DEFAULT '1.0'"),
+    ("source_module", "TEXT NOT NULL DEFAULT ''"),
+    ("source_ref", "TEXT NOT NULL DEFAULT ''"),
+    ("source_type", "TEXT NOT NULL DEFAULT ''"),
+    ("unit", "TEXT NOT NULL DEFAULT ''"),
+    ("reason", "TEXT NOT NULL DEFAULT ''"),
+    ("details", "TEXT NOT NULL DEFAULT '{}'"),
+    ("created_by", "TEXT NOT NULL DEFAULT ''"),
+    ("created_at", "TEXT NOT NULL DEFAULT ''"),
+    ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+    ("subject_uid", "TEXT NOT NULL DEFAULT ''"), ("target_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("ref_uid", "TEXT NOT NULL DEFAULT ''"), ("module_ref", "TEXT NOT NULL DEFAULT ''"),
+    ("kind", "TEXT NOT NULL DEFAULT ''"), ("scope", "TEXT NOT NULL DEFAULT ''"),
+    ("severity", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("risk_level", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("likelihood", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("impact", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("decision_status", "TEXT NOT NULL DEFAULT 'proposed'"),
+    ("review_status", "TEXT NOT NULL DEFAULT 'not_reviewed'"),
+    ("due_at", "TEXT NOT NULL DEFAULT ''"), ("owner", "TEXT NOT NULL DEFAULT ''"),
+    ("result", "TEXT NOT NULL DEFAULT ''"), ("checked", "INTEGER NOT NULL DEFAULT 0"),
+    ("enabled", "INTEGER NOT NULL DEFAULT 0"), ("verified", "INTEGER NOT NULL DEFAULT 0"),
+    ("network_calls", "INTEGER NOT NULL DEFAULT 0"),
+    ("credential_ref", "TEXT NOT NULL DEFAULT ''"),
+    ("health", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("key", "TEXT NOT NULL DEFAULT ''"), ("value_text", "TEXT NOT NULL DEFAULT ''"),
+    ("action", "TEXT NOT NULL DEFAULT ''"), ("entity", "TEXT NOT NULL DEFAULT ''"),
+    ("entity_id", "TEXT NOT NULL DEFAULT ''"), ("actor", "TEXT NOT NULL DEFAULT ''"),
+    ("old_values", "TEXT NOT NULL DEFAULT '{}'"), ("new_values", "TEXT NOT NULL DEFAULT '{}'"),
+    ("report_type", "TEXT NOT NULL DEFAULT ''"), ("format", "TEXT NOT NULL DEFAULT ''"),
+    ("rows", "INTEGER NOT NULL DEFAULT 0"), ("bytes", "INTEGER NOT NULL DEFAULT 0"),
+    ("question", "TEXT NOT NULL DEFAULT ''"), ("answer", "TEXT NOT NULL DEFAULT ''"),
+    ("snapshot_uid", "TEXT NOT NULL DEFAULT ''"), ("data_stand", "TEXT NOT NULL DEFAULT ''"),
+    ("point_uid", "TEXT NOT NULL DEFAULT ''"), ("connector_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("flag_name", "TEXT NOT NULL DEFAULT ''"), ("locked", "INTEGER NOT NULL DEFAULT 1"),
+    ("approver", "TEXT NOT NULL DEFAULT ''"), ("priority", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("expires_at", "TEXT NOT NULL DEFAULT ''"),
+    ("classification_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("asset_uid", "TEXT NOT NULL DEFAULT ''"), ("identity_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("cloud_uid", "TEXT NOT NULL DEFAULT ''"), ("control_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("risk_uid", "TEXT NOT NULL DEFAULT ''"), ("component_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("zone_uid", "TEXT NOT NULL DEFAULT ''"), ("boundary_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("flow_uid", "TEXT NOT NULL DEFAULT ''"), ("evidence_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("decision_uid", "TEXT NOT NULL DEFAULT ''"), ("review_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("exception_uid", "TEXT NOT NULL DEFAULT ''"), ("change_uid", "TEXT NOT NULL DEFAULT ''"),
+)
+
+_P28_TABLE_SPECS = (
+    ("p28_settings", "setting_uid", None, None),
+    ("p28_audit", "audit_uid", None, None),
+    ("p28_sources", "source_uid", None, None),
+    ("p28_connectors", "connector_uid", None, None),
+    ("p28_connector_tests", "test_uid", "p28_connectors", "connector_uid"),
+    ("p28_approvals", "approval_uid", None, None),
+    ("p28_references", "reference_uid", None, None),
+    ("p28_components", "component_uid", "p28_references", "reference_uid"),
+    ("p28_component_links", "link_uid", "p28_components", "component_uid"),
+    ("p28_trust_zones", "zone_uid", None, None),
+    ("p28_zone_boundaries", "boundary_uid", "p28_trust_zones", "zone_uid"),
+    ("p28_boundary_controls", "control_link_uid", "p28_zone_boundaries", "boundary_uid"),
+    ("p28_data_flows", "flow_uid", None, None),
+    ("p28_flow_steps", "step_uid", "p28_data_flows", "flow_uid"),
+    ("p28_controls", "control_uid", None, None),
+    ("p28_control_mappings", "mapping_uid", "p28_controls", "control_uid"),
+    ("p28_decisions", "decision_uid", None, None),
+    ("p28_decision_options", "option_uid", "p28_decisions", "decision_uid"),
+    ("p28_reviews", "review_uid", None, None),
+    ("p28_review_schedule", "schedule_uid", "p28_reviews", "review_uid"),
+    ("p28_review_findings", "finding_uid", "p28_reviews", "review_uid"),
+    ("p28_exceptions", "exception_uid", None, None),
+    ("p28_exception_conditions", "condition_uid", "p28_exceptions", "exception_uid"),
+    ("p28_architecture_risks", "risk_uid", None, None),
+    ("p28_risk_treatments", "treatment_uid", "p28_architecture_risks", "risk_uid"),
+    ("p28_posture_scores", "score_uid", None, None),
+    ("p28_posture_history", "history_uid", "p28_posture_scores", "score_uid"),
+    ("p28_evidence_refs", "evidence_uid", None, None),
+    ("p28_evidence_links", "link_uid", "p28_evidence_refs", "evidence_uid"),
+    ("p28_changes", "change_uid", None, None),
+    ("p28_change_impacts", "impact_uid", "p28_changes", "change_uid"),
+    ("p28_gaps", "gap_uid", None, None),
+    ("p28_objectives", "objective_uid", None, None),
+    ("p28_initiatives", "initiative_uid", "p28_objectives", "objective_uid"),
+    ("p28_metrics", "metric_uid", None, None),
+    ("p28_data_points", "point_uid", None, None),
+    ("p28_snapshots", "snapshot_uid", None, None),
+    ("p28_baselines", "baseline_uid", None, None),
+    ("p28_analysis", "analysis_uid", None, None),
+    ("p28_flag_state", "flag_uid", None, None),
+    ("p28_notifications", "notification_uid", None, None),
+    ("p28_reports", "report_uid", None, None),
+    ("p28_export_audit", "export_uid", None, None),
+)
+
+
+def _build_archsec_schema() -> str:
+    statements = []
+    for table, uid, parent, parent_uid in _P28_TABLE_SPECS:
+        columns = ["id INTEGER PRIMARY KEY AUTOINCREMENT", f'"{uid}" TEXT NOT NULL UNIQUE',
+                   '"parent_uid" TEXT']
+        columns.extend(f'"{name}" {definition}' for name, definition in _P28_COMMON_COLUMNS
+                       if name != uid)
+        if parent:
+            columns.append(f'FOREIGN KEY("parent_uid") REFERENCES {parent}("{parent_uid}")')
+        statements.append("CREATE TABLE IF NOT EXISTS " + table + " (\n  " +
+                          ",\n  ".join(columns) + ");")
+        statements.append(f"CREATE INDEX IF NOT EXISTS idx_{table}_uid ON {table}({uid});")
+        statements.append(f"CREATE INDEX IF NOT EXISTS idx_{table}_parent ON {table}(parent_uid);")
+    return "\n".join(statements)
+
+
+SCHEMA_P28 = _build_archsec_schema()
+
+
+# P29 – Supply Chain Risk Center. Ebenfalls additiv und idempotent: ausschließlich
+# neue p29_*-Tabellen. SCHEMA_VERSION bleibt 29; bestehende Tabellen, insbesondere
+# SCHEMA28 (P30) und SCHEMA29 (P31), bleiben unberührt.
+_P29_EXTRA_COLUMNS = (
+    ("key", "TEXT NOT NULL DEFAULT ''"), ("value_text", "TEXT NOT NULL DEFAULT ''"),
+    ("action", "TEXT NOT NULL DEFAULT ''"), ("entity", "TEXT NOT NULL DEFAULT ''"),
+    ("entity_id", "TEXT NOT NULL DEFAULT ''"), ("actor", "TEXT NOT NULL DEFAULT ''"),
+    ("old_values", "TEXT NOT NULL DEFAULT '{}'"), ("new_values", "TEXT NOT NULL DEFAULT '{}'"),
+    ("report_type", "TEXT NOT NULL DEFAULT ''"), ("format", "TEXT NOT NULL DEFAULT ''"),
+    ("rows", "INTEGER NOT NULL DEFAULT 0"), ("bytes", "INTEGER NOT NULL DEFAULT 0"),
+    ("client_ip", "TEXT NOT NULL DEFAULT ''"), ("data_stand", "TEXT NOT NULL DEFAULT ''"),
+    ("question", "TEXT NOT NULL DEFAULT ''"), ("answer", "TEXT NOT NULL DEFAULT ''"),
+    ("measurement_period", "TEXT NOT NULL DEFAULT 'current'"),
+    ("mode", "TEXT NOT NULL DEFAULT ''"), ("provider_status", "TEXT NOT NULL DEFAULT ''"),
+    ("citations", "TEXT NOT NULL DEFAULT '[]'"), ("uncertainties", "TEXT NOT NULL DEFAULT '[]'"),
+    ("declaration_items", "TEXT NOT NULL DEFAULT '[]'"),
+    ("flag_name", "TEXT NOT NULL DEFAULT ''"), ("method", "TEXT NOT NULL DEFAULT ''"),
+    ("approver", "TEXT NOT NULL DEFAULT ''"), ("expires_at", "TEXT NOT NULL DEFAULT ''"),
+    ("result", "TEXT NOT NULL DEFAULT ''"), ("provider", "TEXT NOT NULL DEFAULT ''"),
+    ("health", "TEXT NOT NULL DEFAULT 'unknown'"), ("scope", "TEXT NOT NULL DEFAULT ''"),
+    ("supplier_uid", "TEXT NOT NULL DEFAULT ''"), ("product_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("artifact_uid", "TEXT NOT NULL DEFAULT ''"), ("hash_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("declaration_uid", "TEXT NOT NULL DEFAULT ''"), ("access_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("assessment_uid", "TEXT NOT NULL DEFAULT ''"), ("treatment_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("condition_uid", "TEXT NOT NULL DEFAULT ''"), ("history_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("finding_uid", "TEXT NOT NULL DEFAULT ''"), ("initiative_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("analysis_uid", "TEXT NOT NULL DEFAULT ''"), ("export_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("objective_uid", "TEXT NOT NULL DEFAULT ''"), ("gap_uid", "TEXT NOT NULL DEFAULT ''"),
+    ("batch_uid", "TEXT NOT NULL DEFAULT ''"), ("hash_value", "TEXT NOT NULL DEFAULT ''"),
+    ("digest_algorithm", "TEXT NOT NULL DEFAULT ''"), ("artifact_type", "TEXT NOT NULL DEFAULT ''"),
+    ("license", "TEXT NOT NULL DEFAULT ''"), ("version", "TEXT NOT NULL DEFAULT ''"),
+    ("verification_status", "TEXT NOT NULL DEFAULT 'unverified'"),
+    ("dependency_type", "TEXT NOT NULL DEFAULT ''"), ("change_type", "TEXT NOT NULL DEFAULT ''"),
+    ("treatment_status", "TEXT NOT NULL DEFAULT 'open'"),
+    ("business_service_ref", "TEXT NOT NULL DEFAULT ''"), ("detected_at", "TEXT NOT NULL DEFAULT ''"),
+    ("closed_at", "TEXT NOT NULL DEFAULT ''"), ("review_date", "TEXT NOT NULL DEFAULT ''"),
+    ("reviewer", "TEXT NOT NULL DEFAULT ''"), ("score", "REAL"),
+    ("recommendation", "TEXT NOT NULL DEFAULT ''"), ("description", "TEXT NOT NULL DEFAULT ''"),
+    ("target_value", "TEXT NOT NULL DEFAULT ''"), ("progress", "TEXT NOT NULL DEFAULT ''"),
+    ("message", "TEXT NOT NULL DEFAULT ''"), ("recipient_ref", "TEXT NOT NULL DEFAULT ''"),
+    ("country", "TEXT NOT NULL DEFAULT ''"), ("tier", "TEXT NOT NULL DEFAULT ''"),
+    ("contact_ref", "TEXT NOT NULL DEFAULT ''"), ("criticality", "TEXT NOT NULL DEFAULT ''"),
+    ("access_type", "TEXT NOT NULL DEFAULT ''"), ("component_count", "INTEGER NOT NULL DEFAULT 0"),
+    ("missing_count", "INTEGER NOT NULL DEFAULT 0"),
+)
+_P29_COMMON_COLUMNS = tuple(dict(
+    (name, definition) for name, definition in (_P28_COMMON_COLUMNS + _P29_EXTRA_COLUMNS)
+).items())
+
+_P29_TABLE_SPECS = (
+    ("p29_settings", "setting_uid", None, None),
+    ("p29_audit", "audit_uid", None, None),
+    ("p29_sources", "source_uid", None, None),
+    ("p29_connectors", "connector_uid", None, None),
+    ("p29_connector_tests", "test_uid", "p29_connectors", "connector_uid"),
+    ("p29_approvals", "approval_uid", None, None),
+    ("p29_references", "reference_uid", None, None),
+    ("p29_suppliers", "supplier_uid", None, None),
+    ("p29_supplier_assessments", "assessment_uid", "p29_suppliers", "supplier_uid"),
+    ("p29_products", "product_uid", None, None),
+    ("p29_components", "component_uid", None, None),
+    ("p29_dependencies", "dependency_uid", None, None),
+    ("p29_artifacts", "artifact_uid", None, None),
+    ("p29_artifact_hashes", "hash_uid", "p29_artifacts", "artifact_uid"),
+    ("p29_declarations", "declaration_uid", None, None),
+    ("p29_declaration_items", "item_uid", "p29_declarations", "declaration_uid"),
+    ("p29_access_refs", "access_uid", None, None),
+    ("p29_risks", "risk_uid", None, None),
+    ("p29_risk_treatments", "treatment_uid", "p29_risks", "risk_uid"),
+    ("p29_incidents", "incident_uid", None, None),
+    ("p29_incident_impacts", "impact_uid", "p29_incidents", "incident_uid"),
+    ("p29_reviews", "review_uid", None, None),
+    ("p29_review_findings", "finding_uid", "p29_reviews", "review_uid"),
+    ("p29_exceptions", "exception_uid", None, None),
+    ("p29_exception_conditions", "condition_uid", "p29_exceptions", "exception_uid"),
+    ("p29_posture_scores", "score_uid", None, None),
+    ("p29_posture_history", "history_uid", "p29_posture_scores", "score_uid"),
+    ("p29_evidence_refs", "evidence_uid", None, None),
+    ("p29_evidence_links", "link_uid", "p29_evidence_refs", "evidence_uid"),
+    ("p29_changes", "change_uid", None, None),
+    ("p29_change_impacts", "impact_uid", "p29_changes", "change_uid"),
+    ("p29_gaps", "gap_uid", None, None),
+    ("p29_objectives", "objective_uid", None, None),
+    ("p29_initiatives", "initiative_uid", "p29_objectives", "objective_uid"),
+    ("p29_metrics", "metric_uid", None, None),
+    ("p29_data_points", "point_uid", None, None),
+    ("p29_snapshots", "snapshot_uid", None, None),
+    ("p29_baselines", "baseline_uid", None, None),
+    ("p29_analysis", "analysis_uid", None, None),
+    ("p29_flag_state", "flag_uid", None, None),
+    ("p29_notifications", "notification_uid", None, None),
+    ("p29_reports", "report_uid", None, None),
+    ("p29_export_audit", "export_uid", None, None),
+)
+
+
+def _build_supply_schema() -> str:
+    statements = []
+    for table, uid, parent, parent_uid in _P29_TABLE_SPECS:
+        columns = ["id INTEGER PRIMARY KEY AUTOINCREMENT", f'"{uid}" TEXT NOT NULL UNIQUE',
+                   '"parent_uid" TEXT']
+        columns.extend(f'"{name}" {definition}' for name, definition in _P29_COMMON_COLUMNS
+                       if name != uid)
+        if parent:
+            columns.append(f'FOREIGN KEY("parent_uid") REFERENCES {parent}("{parent_uid}")')
+        statements.append("CREATE TABLE IF NOT EXISTS " + table + " (\n  " +
+                          ",\n  ".join(columns) + ");")
+        statements.append(f"CREATE INDEX IF NOT EXISTS idx_{table}_uid ON {table}({uid});")
+        statements.append(f"CREATE INDEX IF NOT EXISTS idx_{table}_parent ON {table}(parent_uid);")
+    return "\n".join(statements)
+
+
+SCHEMA_P29 = _build_supply_schema()
+
+
 def init_db():
     with session(write=True) as con:
         con.executescript(SCHEMA)
@@ -7579,6 +8196,9 @@ def init_db():
         con.executescript(SCHEMA27)
         con.executescript(SCHEMA28)
         con.executescript(SCHEMA29)
+        con.executescript(SCHEMA_P28)
+        con.executescript(SCHEMA_P23)
+        con.executescript(SCHEMA_P29)
         _ensure_columns(con, "p21_endpoints", {"host": "TEXT NOT NULL DEFAULT ''"})
         _ensure_columns(con, "escalation_rules", {
             "next_rule_id": "INTEGER",
@@ -7707,6 +8327,79 @@ def init_db():
         _seed_patch_operations(con)
         _seed_secmetrics(con)
         _seed_gtintel(con)
+        _seed_archsec(con)
+        _seed_netintel(con)
+        _seed_supply(con)
+
+
+def _seed_supply(con):
+    """P29-Defaults: nur Settings, Quellstatus, Flags und missing-Metriken.
+
+    Es werden keine Lieferanten, Produkte, Komponenten, Abhängigkeiten, Artefakte,
+    Reviews, Evidenzen oder Risiken erfunden. Alle Einträge sind idempotent und
+    verändern keine fremden Tabellen.
+    """
+    from . import config
+    ts = now()
+    settings = (
+        ("supply.spec.max_bytes", str(config.SUPPLY_MAX_DOC_BYTES)),
+        ("supply.max_items", str(config.SUPPLY_MAX_ITEMS)),
+        ("supply.report.max_rows", str(config.SUPPLY_MAX_REPORT_ROWS)),
+        ("supply.inline.max_chars", str(config.SUPPLY_MAX_INLINE_CHARS)),
+        ("supply.trend.window_days", str(config.SUPPLY_TREND_WINDOW_DAYS)),
+        ("supply.risk.threshold", "80"),
+    )
+    for key, value in settings:
+        con.execute(
+            "INSERT OR IGNORE INTO p29_settings(setting_uid,key,value_text,title,status,"
+            "category,created_by,created_at,updated_at) VALUES(?,?,?,?,'active','settings',"
+            "'system',?,?)",
+            ("SUPPLY-SET-" + key.upper().replace(".", "-"), key, value, key, ts, ts))
+    con.execute(
+        "INSERT OR IGNORE INTO p29_sources(source_uid,title,status,source_module,source_type,"
+        "source_ref,value,value_kind,data_available,data_quality,limitations,reason,"
+        "created_by,created_at,updated_at) VALUES('SUPPLY-SRC-P29','P29 Supply Chain Risk',"
+        "'available','P29','phase','p29_posture_scores',NULL,'missing',0,'unavailable',?,"
+        "'Lokale Neuspezifikation auf eigenem Branch; keine externen Verifikationen.','system',?,?)",
+        (json.dumps(["P29 ist lokal implementiert; ohne lokale Posture-Daten bleibt der Wert missing"],
+                    ensure_ascii=False), ts, ts))
+    flags = (
+        ("SUPPLY_EXTERNAL_FEED_ENABLED", "Externe Feeds"),
+        ("SUPPLY_SIGNATURE_VERIFICATION_ENABLED", "Signaturprüfung"),
+        ("SUPPLY_PROVENANCE_VERIFICATION_ENABLED", "Provenance-Verifikation"),
+        ("SUPPLY_AUTO_SANCTION_ENABLED", "Automatische Sanktionen"),
+        ("SUPPLY_AUTO_PATCH_RECOMMENDATION_ENABLED", "Automatische Patch-Empfehlung"),
+        ("SUPPLY_OUTBOUND_NETWORK_ENABLED", "Ausgehender Netzwerkzugriff"),
+    )
+    for flag, title in flags:
+        con.execute(
+            "INSERT OR IGNORE INTO p29_flag_state(flag_uid,title,status,flag_name,locked,"
+            "value_text,value_kind,data_available,reason,created_by,created_at,updated_at) "
+            "VALUES(?,?,'enforced',?,1,'False','missing',0,'Hart deaktiviert','system',?,?)",
+            ("SUPPLY-FLAG-" + flag, title, flag, ts, ts))
+    metrics = (
+        ("supply_chain_context", "P29 ist lokal implementiert; ohne lokale Posture-Daten bleibt der Wert missing"),
+        ("suppliers_documented", "Keine Lieferanten dokumentiert"),
+        ("products_documented", "Keine Produkte dokumentiert"),
+        ("components_documented", "Keine Komponenten dokumentiert"),
+        ("dependencies_documented", "Keine Abhängigkeiten dokumentiert"),
+        ("artifacts_documented", "Keine Artefakte dokumentiert"),
+        ("declarations_documented", "Keine Komponentenlisten dokumentiert"),
+        ("access_references", "Keine Zugriffsreferenzen dokumentiert"),
+        ("supply_risks_open", "Keine Lieferkettenrisiken dokumentiert"),
+        ("incidents_open", "Keine Incidents dokumentiert"),
+        ("reviews_completed", "Keine Reviews dokumentiert"),
+        ("exceptions_open", "Keine Ausnahmen dokumentiert"),
+        ("posture_score", "Keine lokale Risikobewertung vorhanden"),
+    )
+    for metric_uid, limitation in metrics:
+        con.execute(
+            "INSERT OR IGNORE INTO p29_metrics(metric_uid,title,status,value,value_kind,"
+            "data_available,data_quality,sources,limitations,measurement_period,"
+            "source_module,source_ref,reason,created_by,created_at,updated_at) "
+            "VALUES(?,?,'active',NULL,'missing',0,'missing','[]',?,'current','P29',"
+            "'p29_local_documents','Keine erfundenen Werte','system',?,?)",
+            (metric_uid, metric_uid, json.dumps([limitation], ensure_ascii=False), ts, ts))
 
 
 def _seed_business_continuity(con):
@@ -8548,9 +9241,9 @@ def _seed_secmetrics(con):
         ("p18-assets", "P18", "p18_ci", "p18_ci,p18_exposures", "available"),
         ("p19-identity", "P19", "p19_identities", "p19_identities,p19_reviews", "available"),
         ("p27-remediation", "P27", "p27_findings", "p27_findings,p27_tasks", "available"),
-        ("p23-network", "P23", "unavailable", "nicht implementiert", "unavailable"),
-        ("p28-architecture", "P28", "unavailable", "nicht implementiert", "unavailable"),
-        ("p29-supply-chain", "P29", "unavailable", "nicht implementiert", "unavailable"),
+        ("p23-network", "P23", "p23_detections", "p23_detections,p23_assets,p23_cases", "available"),
+        ("p28-architecture", "P28", "p28_posture_scores", "p28_posture_scores,p28_components,p28_risks", "available"),
+        ("p29-supply-chain", "P29", "p29_posture_scores", "p29_posture_scores,p29_suppliers,p29_risks", "available"),
         ("external-cost-feed", "external", "unavailable", "kein Kosten-Feed konfiguriert", "unavailable"),
         ("hr-feed", "external", "unavailable", "kein HR-Feed; personenbezogene Bewertung ausgeschlossen", "unavailable"),
     )
@@ -8710,3 +9403,124 @@ def _seed_gtintel(con):
              json.dumps(["Keine lokalen Messwerte; keine externen Feeds"], ensure_ascii=False),
              json.dumps({"definition": title, "unit": unit}, ensure_ascii=False),
              metric_uid, ts, ts))
+
+
+def _seed_archsec(con):
+    """P28-Defaults: nur Settings, Quellstatus, Flags und missing-Metriken.
+
+    Es werden keine Architekturen, Reviews, Evidenzen oder Bewertungen erfunden.
+    Alle Einträge sind idempotent und verändern keine fremden Tabellen.
+    """
+    from . import config
+    ts = now()
+    settings = (
+        ("archsec.spec.max_bytes", str(config.ARCHSEC_MAX_DOC_BYTES)),
+        ("archsec.max_items", str(config.ARCHSEC_MAX_ITEMS)),
+        ("archsec.report.max_rows", str(config.ARCHSEC_MAX_REPORT_ROWS)),
+        ("archsec.inline.max_chars", str(config.ARCHSEC_MAX_INLINE_CHARS)),
+        ("archsec.trend.window_days", str(config.ARCHSEC_TREND_WINDOW_DAYS)),
+        ("archsec.posture.threshold", "80"),
+    )
+    for key, value in settings:
+        con.execute(
+            "INSERT OR IGNORE INTO p28_settings(setting_uid,key,value_text,title,status,"
+            "category,created_by,created_at,updated_at) VALUES(?,?,?,?,'active','settings',"
+            "'system',?,?)",
+            ("ARCHSEC-SET-" + key.upper().replace(".", "-"), key, value, key, ts, ts))
+
+    flags = (
+        ("ARCHSEC_EXTERNAL_FEED_ENABLED", "Externe Architektur-Feeds"),
+        ("ARCHSEC_CONNECTOR_VERIFICATION_ENABLED", "Connectoren-Verifikation"),
+        ("ARCHSEC_EXTERNAL_AI_ENABLED", "Externe KI-Analyse"),
+        ("ARCHSEC_LIVE_DISCOVERY_ENABLED", "Live-Discovery/Scanning"),
+        ("ARCHSEC_AUTO_CHANGE_ENABLED", "Automatische Architekturänderung"),
+        ("ARCHSEC_AUTO_SANCTION_ENABLED", "Automatische Sanktionen"),
+    )
+    for name, title in flags:
+        con.execute(
+            "INSERT OR IGNORE INTO p28_flag_state(flag_uid,title,status,flag_name,key,"
+            "value_text,value_kind,data_available,locked,details,source_module,created_by,"
+            "created_at,updated_at) VALUES(?,?,'enforced',?,?,'False','missing',0,1,?,"
+            "'P28','system',?,?)",
+            ("ARCHSEC-FLAG-" + name, title, name, name.lower(),
+             json.dumps({"hard_disabled": True, "runtime_switch": False}, ensure_ascii=False),
+             ts, ts))
+
+    sources = (
+        ("p18-assets", "P18", "p18_ci", "available"),
+        ("p19-identities", "P19", "p19_identities", "available"),
+        ("p22-cloud", "P22", "cloud_assets", "available"),
+        ("p24-classification", "P24", "data_classifications", "available"),
+        ("p11-risks", "P11", "risk_assessments", "available"),
+        ("p12-controls", "P12", "control_assessments", "available"),
+        ("p8-vulnerabilities", "P8", "vulnerabilities", "available"),
+        ("p28-architecture", "P28", "p28_posture_scores", "available"),
+        ("external-feeds", "external", "unavailable", "unavailable"),
+        ("external-ai", "external", "unavailable", "unavailable"),
+        ("live-discovery", "external", "unavailable", "unavailable"),
+        ("auto-change", "external", "unavailable", "unavailable"),
+    )
+    for source_uid, module, table, status in sources:
+        con.execute(
+            "INSERT OR IGNORE INTO p28_sources(source_uid,title,status,source_type,"
+            "source_module,source_ref,details,value,value_kind,data_available,data_quality,"
+            "sources,limitations,created_by,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,NULL,'missing',0,'missing',?,?,'system',?,?)",
+            (source_uid, module + " – " + table, status,
+             "local_reference" if status == "available" else "unavailable",
+             module, table,
+             json.dumps({"fields": table}, ensure_ascii=False, sort_keys=True),
+             json.dumps([{"module": module, "table": table}], ensure_ascii=False),
+             json.dumps(["Keine externen Daten", "Nur lokale UID-Referenz"]
+                        if status == "available" else ["Quelle hart deaktiviert"],
+                        ensure_ascii=False),
+             ts, ts))
+
+    metrics = (
+        ("components_documented", "Dokumentierte Komponenten", "Inventory"),
+        ("zones_documented", "Dokumentierte Trust-Zonen", "Zones"),
+        ("boundaries_documented", "Dokumentierte Trust-Grenzen", "Boundaries"),
+        ("flows_documented", "Dokumentierte Datenflüsse", "DataFlows"),
+        ("controls_mapped", "Zugeordnete Controls", "Controls"),
+        ("decisions_recorded", "Dokumentierte Entscheidungen", "ADR"),
+        ("reviews_completed", "Abgeschlossene Reviews", "Reviews"),
+        ("exceptions_open", "Offene Ausnahmen", "Exceptions"),
+        ("architecture_risks_open", "Offene Architekturrisiken", "Risks"),
+        ("evidence_links", "Evidenzverknüpfungen", "Evidence"),
+        ("posture_score", "Lokaler Posture-Score", "Posture"),
+        ("architecture_context", "Architekturkontext", "Context"),
+        ("external_architecture_context", "Externer Architekturkontext", "External"),
+    )
+    for metric_uid, title, category in metrics:
+        con.execute(
+            "INSERT OR IGNORE INTO p28_metrics(metric_uid,title,status,category,unit,value,"
+            "value_kind,data_available,data_quality,sources,limitations,details,source_module,"
+            "source_ref,created_by,created_at,updated_at) "
+            "VALUES(?,?,'active',?,'score',NULL,'missing',0,'missing',?,?,?,'P28',?,'system',?,?)",
+            (metric_uid, title, category,
+             json.dumps([{"module": "P28", "table": "p28_metrics", "fields": "definition"}],
+                        ensure_ascii=False),
+             json.dumps(["Keine lokalen Messwerte; keine externen Quellen"], ensure_ascii=False),
+             json.dumps({"definition": title, "unit": "score"}, ensure_ascii=False),
+             metric_uid, ts, ts))
+def _seed_netintel(con):
+    """P23-Defaults: lokale Settings, Quellstatus, keine externen Feeds/Scans."""
+    ts = now()
+    settings = (
+        ("netintel.spec.max_bytes", str(config.NETINTEL_MAX_DOC_BYTES)),
+        ("netintel.max_items", str(config.NETINTEL_MAX_ITEMS)),
+        ("netintel.report.max_rows", str(config.NETINTEL_MAX_REPORT_ROWS)),
+        ("netintel.inline.max_chars", str(config.NETINTEL_MAX_INLINE_CHARS)),
+        ("netintel.scan.window_minutes", str(config.NETINTEL_SCAN_WINDOW_MINUTES)),
+        ("netintel.bruteforce.threshold", str(config.NETINTEL_BRUTEFORCE_THRESHOLD)),
+        ("netintel.dns.tunnel.entropy", str(config.NETINTEL_DNS_TUNNEL_ENTROPY)),
+        ("netintel.dataflow.bytes_threshold", str(config.NETINTEL_DATAFLOW_BYTES_THRESHOLD)),
+        ("netintel.lateral.threshold", str(config.NETINTEL_LATERAL_THRESHOLD)),
+        ("netintel.approval.required", str(config.NETINTEL_REQUIRED_APPROVALS)),
+    )
+    for key, value in settings:
+        con.execute(
+            "INSERT OR IGNORE INTO p23_settings(setting_uid,key,value_text,created_by,created_at,updated_at) "
+            "VALUES(?,?,?,'system',?,?)",
+            ("NETINTEL-SET-" + key.upper().replace('.', '-'), key, str(value), ts, ts)
+        )

@@ -298,7 +298,7 @@ def test_data_service_has_no_network_execution_or_external_ai_paths():
     assert "ai.check_injection(" in source
     assert "reportlab.pdfgen" in source
     assert "risk_engine.assess_asset(" in source
-    assert "P23 ist nicht implementiert" in source
+    assert "P23 nur lesend referenziert" in source
 
 
 @pytest.mark.phase24

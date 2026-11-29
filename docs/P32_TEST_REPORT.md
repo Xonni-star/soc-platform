@@ -53,11 +53,12 @@ Deklarierte Marker: `phase5`, `phase6`, `phase7`, `phase8`, `phase9`,
 `phase17`, `phase18`, `phase19`, `phase20`, `phase21`, `phase22`, `phase24`,
 `phase25`, `phase26`, `phase27`, `phase30`, `phase31`.
 
-- `phase7`, `phase8`, `phase9` und `phase10` sind in `pytest.ini` vorhanden,
-  es gibt aber keine eigenen Testdateien `tests/test_phase7.py` bis
-  `test_phase10.py`. P9 ist nur implizit über P4/P5 abgedeckt.
-- **Keine Testdateien** existieren für P7–P10, P23, P28 und P29. P23, P28 und
-  P29 sind nach der Faktenbasis ohnehin nicht implementiert.
+- **Nachtrag:** `phase7`–`phase10` haben jetzt eigene Testdateien
+  (`tests/test_phase7.py` bis `test_phase10.py`) mit 12/11/13/11 Tests. P9 bleibt
+  zusätzlich über P4/P5 abgedeckt.
+- **Nachtrag:** `tests/test_phase23.py` (13), `tests/test_phase28.py` (23) und
+  `tests/test_phase29.py` (24) sind vorhanden. P28/P29 sind dokumentierte
+  Neuspezifikationen; die alten Aussagen galten nur zum P32-Erstellungsstand.
 - Die 3 Warnungen sind: zwei `UserWarning`s zu doppelten Operation-IDs in
   `soc/routers/intelligence.py` und `soc/routers/governance.py` (funktional
   ohne 4xx/5xx, aber aufräumen) sowie eine `StarletteDeprecationWarning` zu
@@ -86,9 +87,9 @@ belegen keine Verfügbarkeitsziele und keine Lastfähigkeit.
 
 ## 6. Einordnung
 
-Die Suite ist vollständig grün bis auf einen optionalen Skip; die dokumentierten
-Warnungen und die fehlenden Testsuiten für P7–P10/P23/P28/P29 bleiben offene
-Punkte. Auf dem P32-Branch wurde die Suite nach Erstellung der Dokumente erneut
-ausgeführt und bestätigte 443 passed, 1 skipped, 3 warnings. P32 enthält keine
-eigenen Testfunktionen und keine Codeänderungen; der erneute Lauf verifiziert
-den unveränderten P31-Code-Stand.
+Die Suite war zum P32-Stand vollständig grün bis auf einen optionalen Skip und
+drei dokumentierte Warnungen. **Nachtrag:** Die fehlenden Testsuiten für
+P7–P10/P23/P28/P29 sind nachgeholt; die finale Integrationssuite wird in
+`SOC_OPEN_PHASES_COMPLETION_REPORT.md` dokumentiert. Auf dem P32-Branch bestätigte
+der erneute Lauf 443 passed, 1 skipped, 3 warnings. P32 selbst enthält keine
+eigenen Testfunktionen und keine Codeänderungen.

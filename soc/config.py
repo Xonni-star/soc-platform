@@ -294,6 +294,62 @@ GTINTEL_TREND_WINDOW_DAYS = int(os.getenv("SOC_GTINTEL_TREND_WINDOW_DAYS", "30")
 GTINTEL_CONNECTOR_KINDS = ("source", "feed", "ti", "actor", "campaign", "geo",
                            "ai", "notification", "executive")
 
+# P28: Security Architecture Center. P28 referenziert bestehende Module nur
+# über UIDs. Externe Feeds, Connectoren-Verifikation, externe KI, Live-
+# Discovery, automatische Architekturänderungen und automatische Sanktionen
+# sind hart deaktiviert – auch per Environment nicht aktivierbar.
+ARCHSEC_EXTERNAL_FEED_ENABLED = False
+ARCHSEC_CONNECTOR_VERIFICATION_ENABLED = False
+ARCHSEC_EXTERNAL_AI_ENABLED = False
+ARCHSEC_LIVE_DISCOVERY_ENABLED = False
+ARCHSEC_AUTO_CHANGE_ENABLED = False
+ARCHSEC_AUTO_SANCTION_ENABLED = False
+ARCHSEC_MAX_DOC_BYTES = int(os.getenv("SOC_ARCHSEC_MAX_DOC_BYTES", "524288"))
+ARCHSEC_MAX_ITEMS = int(os.getenv("SOC_ARCHSEC_MAX_ITEMS", "500"))
+ARCHSEC_MAX_REPORT_ROWS = int(os.getenv("SOC_ARCHSEC_REPORT_MAX_ROWS", "5000"))
+ARCHSEC_MAX_INLINE_CHARS = int(os.getenv("SOC_ARCHSEC_INLINE_CHARS", "512"))
+ARCHSEC_TREND_WINDOW_DAYS = int(os.getenv("SOC_ARCHSEC_TREND_WINDOW_DAYS", "30"))
+ARCHSEC_CONNECTOR_KINDS = ("source", "reference", "document", "review", "evidence",
+                           "notification", "executive")
+# Phase 23: Network Intelligence & Network Security Operations. Lokale,
+# deterministische Auswertung. Keine externen Scans/Feeds, keine automatische
+# Firewall-Änderung, keine externe KI, keine externen Benachrichtigungen.
+NETINTEL_EXTERNAL_SCAN_ENABLED = False
+NETINTEL_EXTERNAL_FEED_ENABLED = False
+NETINTEL_EXTERNAL_AI_ENABLED = False
+NETINTEL_AUTO_FIREWALL_APPLY_ENABLED = False
+NETINTEL_EXTERNAL_NOTIFICATIONS_ENABLED = False
+NETINTEL_AUTO_RESPONSE_ENABLED = False
+NETINTEL_REQUIRED_APPROVALS = 2
+NETINTEL_MAX_DOC_BYTES = int(os.getenv("SOC_NETINTEL_MAX_DOC_BYTES", "524288"))
+NETINTEL_MAX_ITEMS = int(os.getenv("SOC_NETINTEL_MAX_ITEMS", "500"))
+NETINTEL_MAX_REPORT_ROWS = int(os.getenv("SOC_NETINTEL_REPORT_MAX_ROWS", "5000"))
+NETINTEL_MAX_INLINE_CHARS = int(os.getenv("SOC_NETINTEL_INLINE_CHARS", "512"))
+NETINTEL_SCAN_WINDOW_MINUTES = int(os.getenv("SOC_NETINTEL_SCAN_WINDOW_MINUTES", "10"))
+NETINTEL_BRUTEFORCE_THRESHOLD = int(os.getenv("SOC_NETINTEL_BRUTEFORCE_THRESHOLD", "5"))
+NETINTEL_DNS_TUNNEL_ENTROPY = float(os.getenv("SOC_NETINTEL_DNS_TUNNEL_ENTROPY", "3.5"))
+NETINTEL_DATAFLOW_BYTES_THRESHOLD = int(os.getenv("SOC_NETINTEL_DATAFLOW_BYTES_THRESHOLD", "1000000"))
+NETINTEL_LATERAL_THRESHOLD = int(os.getenv("SOC_NETINTEL_LATERAL_THRESHOLD", "8"))
+NETINTEL_CONNECTOR_KINDS = ("nms", "firewall", "dns", "proxy", "netflow", "siem", "ticket")
+
+# P29: Supply Chain Risk Center. P29 referenziert fremde Module nur über UIDs.
+# Externe Feeds, Signaturprüfung, Provenance-Verifikation, automatische
+# Sanktionen, automatische Patch-Empfehlung und ausgehender Netzwerkzugriff
+# sind hart deaktiviert – auch per Environment nicht aktivierbar.
+SUPPLY_EXTERNAL_FEED_ENABLED = False
+SUPPLY_SIGNATURE_VERIFICATION_ENABLED = False
+SUPPLY_PROVENANCE_VERIFICATION_ENABLED = False
+SUPPLY_AUTO_SANCTION_ENABLED = False
+SUPPLY_AUTO_PATCH_RECOMMENDATION_ENABLED = False
+SUPPLY_OUTBOUND_NETWORK_ENABLED = False
+SUPPLY_MAX_DOC_BYTES = int(os.getenv("SOC_SUPPLY_MAX_DOC_BYTES", "524288"))
+SUPPLY_MAX_ITEMS = int(os.getenv("SOC_SUPPLY_MAX_ITEMS", "500"))
+SUPPLY_MAX_REPORT_ROWS = int(os.getenv("SOC_SUPPLY_REPORT_MAX_ROWS", "5000"))
+SUPPLY_MAX_INLINE_CHARS = int(os.getenv("SOC_SUPPLY_INLINE_CHARS", "512"))
+SUPPLY_TREND_WINDOW_DAYS = int(os.getenv("SOC_SUPPLY_TREND_WINDOW_DAYS", "30"))
+SUPPLY_CONNECTOR_KINDS = ("reference", "document", "supplier", "artifact", "declaration",
+                          "notification", "executive")
+
 
 def _load_or_create(path: Path, factory) -> str:
     if path.exists():

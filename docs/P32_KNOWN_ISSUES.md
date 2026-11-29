@@ -2,16 +2,16 @@
 
 Stand: 2026-11-29. Branch: `feature/p32-system-integration-production-readiness`. Alle Einträge stammen aus der erhobenen Faktenbasis (`/tmp/opencode/p32-staging/FACTS.md`), aus dem Repo bzw. aus dem GitHub-Nachtrag im `P32_FINAL_REPORT.md`. Es werden keine Merges, PRs oder Produktiv-Deployments durchgeführt.
 
-## 1. Nicht implementierte Phasen und fehlende Testmarker
+## 1. Nachtrag: ehemals offene Phasen und Testmarker
 
 | Punkt | Befund | Status |
 |---|---|---|
-| P23 | Kein Modul, kein Testmarker, keine API/Views. | offen, nicht implementiert |
-| P28 | Kein Modul, kein Testmarker, keine API/Views. | offen, nicht implementiert |
-| P29 | Kein Modul, kein Testmarker, keine API/Views. | offen, nicht implementiert |
-| P7–P10 | Marker `phase7`, `phase8`, `phase9`, `phase10` existieren in `pytest.ini`, eigene Testdateien `tests/test_phase7.py` bis `test_phase10.py` fehlen. | offen; P9 ist nur implizit über P4/P5 abgedeckt |
+| P23 | `soc/netintel.py`, 57 Operationen, 21 `p23_*`-Tabellen, 12 Views, 7 Rechte, `tests/test_phase23.py`. | umgesetzt und getestet |
+| P28 | `soc/archsec.py`, 55 Pfade, 43 `p28_*`-Tabellen, 24 Views, 21 Rechte, dokumentierte Neuspezifikation. | umgesetzt und getestet |
+| P29 | `soc/supply.py`, 55 Pfade, 43 `p29_*`-Tabellen, 24 Views, 21 Rechte, dokumentierte Neuspezifikation. | umgesetzt und getestet |
+| P7–P10 | Eigene Testdateien `tests/test_phase7.py` bis `test_phase10.py` mit 12/11/13/11 echten Tests. | umgesetzt und getestet |
 
-Auswirkung: Funktionalität dieser Phasen darf nicht behauptet werden. Die 889 OpenAPI-Pfade und 346 `data-view`-Einträge enthalten keine P23/P28/P29-Module.
+Auswirkung: Die alten Zähler (889 Pfade, 346 Views, 528 Tabellen) beschreiben den P32-Stand und sind durch den Nachtrag in `P32_FINAL_REPORT.md` ergänzt. P28/P29 bleiben ausdrücklich Neuspezifikationen ohne historische Rekonstruktion.
 
 ## 2. Datenbank-Zwischenfall aus P30
 

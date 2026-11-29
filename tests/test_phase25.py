@@ -367,7 +367,7 @@ def test_service_has_no_network_or_execution_paths():
                       "import smtplib", "os.system", "eval(", "exec("):
         assert forbidden not in source, forbidden
     for marker in ("detection.evaluate_event(", "soar.evaluate(", "ai.check_injection(",
-                   "reportlab.pdfgen", "P23 ist nicht implementiert"):
+                   "reportlab.pdfgen", "P23 nur lesend referenziert"):
         assert marker in source, marker
 
 
@@ -539,7 +539,7 @@ def test_import_redaction_and_existing_engines(client, admin_headers, bc_importe
     assert SECRET not in raw and TOKEN not in raw
     assert SECRET not in central and TOKEN not in central
     correlations = client.get(BASE + "/correlations", headers=admin_headers).json()
-    assert "P23 ist nicht implementiert" in correlations["note"]
+    assert "P23" in correlations["note"] and "lesend referenziert" in correlations["note"]
     incidents = client.get(BASE + "/incidents", headers=admin_headers).json()
     assert "keine zweite Incident-Engine" in incidents["note"]
     report = client.post(BASE + "/reports/generate", headers=admin_headers, json={

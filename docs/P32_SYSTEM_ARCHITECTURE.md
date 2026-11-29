@@ -138,9 +138,10 @@ Datenbankserver und keinen separaten Worker-Prozess.
   `p31_*`-Referenz-, Kontext- und abgeleitete Datensätze. Beide Module
   enthalten keine Netzwerk-Clients (`requests`, `httpx`, `urllib`, `socket`,
   `aiohttp`); ihre Connectoren bleiben `prepared_unverified`.
-- P23, P28 und P29 sind nicht implementiert und haben weder Module, Tests,
-  API-Pfade noch Views. Es werden dafür keine externen Dienste oder
-  Ersatzimplementationen vorgehalten.
+- P23, P28 und P29 sind inzwischen als lokale Module mit eigenen Routern,
+  `p23_*`/`p28_*`/`p29_*`-Tabellen, Views und Tests ergänzt. Sie halten keine
+  externen Dienste oder Ersatzimplementationen vor; P28/P29 bleiben
+  dokumentierte Neuspezifikationen mit hart deaktivierten externen Funktionen.
 
 ## 9. Reale Betriebsgrenzen
 

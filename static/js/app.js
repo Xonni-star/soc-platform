@@ -1314,6 +1314,63 @@
     GROUPS[id] = 'GLOBAL THREAT INTELLIGENCE & GEOPOLITICAL RISK';
   });
 
+  // ---------- P28 – NAVIGATION: SECURITY ARCHITECTURE CENTER ----------
+  // Alle Ansichten benötigen archsec.view. Mutationen prüfen zusätzlich das
+  // jeweilige archsec.*-Recht serverseitig. P28 ist eine Neuspezifikation und
+  // referenziert P18/P19/P22/P24/P11/P12/P8 ausschließlich über UIDs.
+  const P28_VIEW_IDS = [
+    'archsec-command-center', 'archsec-sources', 'archsec-connectors',
+    'archsec-connector-tests', 'archsec-inventory', 'archsec-component-links',
+    'archsec-zones', 'archsec-boundaries', 'archsec-boundary-controls',
+    'archsec-data-flows', 'archsec-flow-steps', 'archsec-controls',
+    'archsec-control-mappings', 'archsec-decisions', 'archsec-reviews',
+    'archsec-exceptions', 'archsec-risks', 'archsec-posture',
+    'archsec-evidence', 'archsec-changes', 'archsec-gaps',
+    'archsec-references', 'archsec-reports', 'archsec-settings'
+  ];
+  const P28_VIEW_TITLES = [
+    'Architecture Command Center', 'Sources & Local References', 'Connectors',
+    'Connector Tests', 'Architecture Inventory', 'Component Relationships',
+    'Trust Zones', 'Trust Boundaries', 'Boundary Controls',
+    'Data Flows', 'Flow Steps', 'Controls',
+    'Control Mappings', 'Design Decisions & ADR', 'Architecture Reviews',
+    'Exceptions', 'Architecture Risks', 'Local Posture',
+    'Evidence References', 'Change History', 'Architecture Gaps',
+    'Module UID References', 'Reporting & Export', 'Settings'
+  ];
+  P28_VIEW_IDS.forEach((id, i) => {
+    VIEW_ACCESS[id] = 'archsec.view';
+    TITLES[id] = P28_VIEW_TITLES[i];
+    GROUPS[id] = 'SECURITY ARCHITECTURE CENTER';
+  });
+
+  // ---------- P29 – NAVIGATION: SUPPLY CHAIN RISK CENTER ----------
+  // Alle Ansichten benötigen supply.view. Mutationen prüfen zusätzlich das
+  // jeweilige supply.*-Recht serverseitig. P29 ist eine Neuspezifikation und
+  // referenziert P18/P19/P25/P27/P17/P11/P12 ausschließlich über UIDs.
+  const P29_VIEW_IDS = [
+    'supply-command-center', 'supply-sources', 'supply-connectors',
+    'supply-connector-tests', 'supply-suppliers', 'supply-products',
+    'supply-components', 'supply-dependencies', 'supply-artifacts',
+    'supply-declarations', 'supply-access-references', 'supply-risks',
+    'supply-incidents', 'supply-reviews', 'supply-exceptions', 'supply-posture',
+    'supply-evidence', 'supply-changes', 'supply-references', 'supply-search',
+    'supply-reports', 'supply-audit', 'supply-settings', 'supply-export'
+  ];
+  const P29_VIEW_TITLES = [
+    'Supply Command Center', 'Sources & Local References', 'Connectors',
+    'Connector Tests', 'Suppliers', 'Products', 'Components', 'Dependencies',
+    'Artifacts & Hashes', 'Component Declarations', 'Access References',
+    'Supply Risks', 'Incidents', 'Reviews', 'Exceptions', 'Local Posture',
+    'Evidence References', 'Change History', 'Module UID References',
+    'Local Search', 'Reporting & Export', 'Audit Trail', 'Settings', 'Export Audit'
+  ];
+  P29_VIEW_IDS.forEach((id, i) => {
+    VIEW_ACCESS[id] = 'supply.view';
+    TITLES[id] = P29_VIEW_TITLES[i];
+    GROUPS[id] = 'SUPPLY CHAIN RISK CENTER';
+  });
+
   function navigate(view, filters) {
     if (filters) S.filters = Object.assign({}, filters);
     if (location.hash === '#' + view) route();
@@ -15015,7 +15072,7 @@
     'und eigene Remediation-/Patch-Artefakte. Alle Deployments sind lokale Dry-Runs ' +
     'mit Vier-Augen-Freigabe: zwei verschiedene Freigaber, der Antragsteller ist ' +
     'ausgeschlossen. Keine echten Tickets, keine echten Benachrichtigungen, ' +
-    'keine externe KI und kein P23-Modul – P23 ist nicht implementiert.';
+    'keine externe KI; P23 wird nur lesend referenziert, wenn lokale Daten vorhanden sind.';
 
   // p27Api() ergänzt api() um die P27-spezifische Fehlerausgabe. Strikte
   // Pydantic-Modelle erlauben keine unbekannten Felder: Entity-Anlagen nutzen
@@ -16004,7 +16061,7 @@
           'Keine Exporte') + '</div>' +
         p27ListPanel('Lessons Learned', lessons, ['title', 'lesson', 'owner'],
           'Keine Erkenntnisse', 'p27_lessons_learned') +
-        p27Boundary('P23 ist nicht implementiert: es werden keine P23-Module simuliert und keine echten externen Korrelationen erfunden.'));
+        p27Boundary('P23 wird nur lesend referenziert; es werden keine externen Korrelationen erfunden.'));
   };
 
   VIEWS['patch-ai-assistant'] = async function () {
@@ -17006,6 +17063,148 @@
     } catch (err) { if (!err.p30Reported) toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
   });
 
+  // ---------- P23 – NETWORK INTELLIGENCE & NETWORK SECURITY OPERATIONS ----------
+  const P23_API = '/api/network-intelligence';
+  const P23_BOUNDARY = 'P23 nutzt nur lokale Daten. Keine externen Scans, keine Live-Feeds, keine externe KI, keine automatischen Firewall-Änderungen. Fehlende Werte sind missing (value=null, value_kind=missing, data_available=0).';
+  const P23_VIEW_IDS = [
+    'netintel-command-center','netintel-assets','netintel-topology','netintel-traffic',
+    'netintel-dns-http','netintel-firewalls','netintel-firewall-rules','netintel-firewall-changes',
+    'netintel-detections','netintel-cases','netintel-reports','netintel-settings'
+  ];
+  const P23_VIEW_TITLES = [
+    'Network Command Center','Asset Inventory','Topology & Segments','Traffic & Flows',
+    'DNS & HTTP','Firewalls & Rules','Firewall Rules','Firewall Changes',
+    'Detections','Cases','Reports & Export','Settings'
+  ];
+  P23_VIEW_IDS.forEach((id,i)=>{ VIEW_ACCESS[id]='netintel.view'; TITLES[id]=P23_VIEW_TITLES[i]; });
+
+  function p23Text(v){ if(v==null) return '—'; if(typeof v==='string') return v; try{return JSON.stringify(v);}catch(_){return String(v);} }
+  function p23Items(d){ if(Array.isArray(d)) return d; if(d && Array.isArray(d.items)) return d.items; return []; }
+  function p23Esc(v){ return esc(p23Text(v)); }
+  function p23Btn(act,id,label,extra){ const cls=extra&&extra.cls?extra.cls:'secondary'; const dis=extra&&extra.disabled?' disabled':''; return `<button class="btn ${cls}" data-p23="${esc(act)}" data-id="${esc(id||'')}"${dis}>${esc(label)}</button>`; }
+  function p23Panel(title,body){ return `<div class="panel"><div class="panel-head"><h2>${esc(title)}</h2></div>${body||'<p class="muted">Keine Daten.</p>'}</div>`; }
+  function p23Note(obj,key){ const v=obj&&obj[key]; return v?`<p class="muted" style="margin-top:8px">${p23Esc(v)}</p>`:''; }
+  function p23Table(data,preferred){
+    const rows=p23Items(data); if(!rows.length) return '<p class="muted">Keine lokalen Daten vorhanden.</p>';
+    const keys=(preferred&&preferred.length?preferred:Object.keys(rows[0]||{})).filter(k=>k!=='id').slice(0,8);
+    return '<div class="table-wrap"><table class="data-table"><thead><tr>'+keys.map(k=>`<th>${esc(k)}</th>`).join('')+'</tr></thead><tbody>'+
+      rows.slice(0,100).map(r=>'<tr>'+keys.map(k=>{const v=r[k]; if(v===null||v===undefined) return '<td><span class="muted">missing</span></td>'; if(typeof v==='object') return `<td class="mono">${esc(JSON.stringify(v).slice(0,120))}</td>`; return `<td>${esc(String(v)).slice(0,160)}</td>`;}).join('')+'</tr>').join('')+
+      '</tbody></table></div>';
+  }
+  function p23Info(title,data,preferred){ return p23Panel(title,p23Table(data,preferred)+p23Note(data,'note')); }
+  async function p23Api(path,opts){ return api(path,opts); }
+  function p23ReasonField(){ return {id:'reason',label:'Begründung',type:'textarea',required:true}; }
+  function p23Form(title,fields,submitFn,sub){
+    const body=fields.map(f=>{ const id=f.id||f[0], label=f.label||f[1], type=f.type||f[2], req=f.required||f[3], val=f.value||f[4]||'';
+      if(type==='textarea'||type==='json') return `<label class="field"><span>${esc(label)}</span><textarea data-p23-field="${esc(id)}" rows="${type==='json'?6:3}" ${req?'required':''}>${esc(val)}</textarea></label>`;
+      return `<label class="field"><span>${esc(label)}</span><input data-p23-field="${esc(id)}" value="${esc(val)}" ${req?'required':''}></label>`;
+    }).join('');
+    openModal(modalHead(title, sub||P23_BOUNDARY)+`<form id="p23-form">${body}<div class="row-actions" style="margin-top:12px"><button class="btn primary" type="submit">Speichern</button><button class="btn secondary" type="button" data-act="close-modal">Abbrechen</button></div></form>`);
+    S.p23Submit=submitFn;
+  }
+  async function p23Render(title,sub,actions,paths,renderer){
+    const results=await Promise.allSettled(paths.map(p=>p23Api(p)));
+    const values=results.map(r=>r.status==='fulfilled'?r.value:{error:(r.reason&&r.reason.message)||String(r.reason)});
+    const err=results.find(r=>r.status==='rejected');
+    const errHtml=err?`<div class="notice critical">Teilweise Daten nicht verfügbar: ${esc(er(r.reason&&r.reason.message)||String(err.reason))}</div>`:'';
+    return `<div class="page-head"><div><h1>${esc(title)}</h1><p class="muted">${esc(sub||P23_BOUNDARY)}</p></div><div class="row-actions">${(actions||[]).join('')}</div></div>${errHtml}<div class="notice info">${esc(P23_BOUNDARY)}</div>${renderer(...values)}`;
+  }
+  async function p23DownloadReport(payload){
+    let res;
+    try { res=await fetch(P23_API+'/reports/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.token,'Content-Type':'application/json'},body:JSON.stringify(payload)}); }
+    catch(e){ toast('Bericht nicht verfügbar: '+e.message,'err'); return; }
+    if(!res.ok){ let detail='HTTP '+res.status; try{const b=await res.json(); detail=b.detail||detail;}catch(_){} toast(typeof detail==='string'?detail:JSON.stringify(detail),'err'); return; }
+    const uid=(res.headers.get('X-Report-Uid')||'p23-report'); const blob=await res.blob(); const href=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=href; a.download=uid+'.'+String(payload.format||'json'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(href),2000);
+    toast('P23-Bericht erstellt','ok');
+  }
+
+  const P23_SPECS = {
+    'netintel-command-center': { title:'Network Command Center', sub:'Lokale Netzwerk-Intelligence-Übersicht, keine Live-Scans.', paths:[P23_API+'/overview',P23_API+'/health',P23_API+'/detections?limit=50',P23_API+'/correlations',P23_API+'/audit?limit=50'],
+      actions:()=>[can('netintel.detection.manage')?p23Btn('recalculate','','Detections neu berechnen'):'', p23Btn('refresh','','Aktualisieren')],
+      render:(ov,health,det,corr,audit)=>p23Panel('Überblick',p23Table(ov.metrics||[],['metric_uid','category','value','value_kind','data_available','data_quality'])+p23Note(ov,'note'))+
+        '<div class="grid two">'+p23Info('Detections',det,['detection_uid','detection_type','severity','status','title'])+p23Info('Korrelationen',corr.detections||[],['detection_uid','detection_type','severity','status'])+'</div>'+p23Info('Audit',audit,['action','entity','actor','created_at']) },
+    'netintel-assets': { title:'Asset Inventory', sub:'Lokales Geräte-/IP-/MAC-/Subnetz-/VLAN-/Standort-Inventar.', paths:[P23_API+'/assets?limit=300',P23_API+'/interfaces?limit=300',P23_API+'/subnets?limit=300',P23_API+'/vlans?limit=300',P23_API+'/locations?limit=300'],
+      actions:()=>[can('netintel.asset.manage')?p23Btn('entity-create','','Asset anlegen',{cls:'primary'})+' '+p23Btn('entity-create','p23_interfaces','Interface anlegen'):'', can('netintel.topology.manage')?p23Btn('entity-create','p23_subnets','Subnetz anlegen')+' '+p23Btn('entity-create','p23_vlans','VLAN anlegen')+' '+p23Btn('entity-create','p23_locations','Standort anlegen'):''],
+      render:(a,i,sn,vl,loc)=>p23Info('Assets',a,['asset_uid','hostname','ip','mac','criticality','status'])+p23Info('Interfaces',i,['interface_uid','asset_uid','name','ip','mac'])+'<div class="grid three">'+p23Info('Subnetze',sn,['subnet_uid','cidr','gateway','criticality'])+p23Info('VLANs',vl,['vlan_uid','vlan_id','name','criticality'])+p23Info('Standorte',loc,['location_uid','site','building','region'])+'</div>' },
+    'netintel-topology': { title:'Topology & Segments', sub:'Topologie basiert ausschließlich auf lokalen P23-Daten.', paths:[P23_API+'/topology?limit=300',P23_API+'/subnets?limit=300',P23_API+'/vlans?limit=300'],
+      actions:()=>[can('netintel.topology.manage')?p23Btn('entity-create','p23_topology_links','Link anlegen',{cls:'primary'}):'',p23Btn('refresh','','Aktualisieren')],
+      render:(topo,sn,vl)=>p23Panel('Topologie-Links',p23Table(topo.links||[],['link_uid','src_ip','dst_ip','link_type','protocol','port'])+p23Note(topo,'note'))+'<div class="grid two">'+p23Info('Subnetze',sn,['subnet_uid','cidr','criticality'])+p23Info('VLANs',vl,['vlan_uid','vlan_id','name','criticality'])+'</div>' },
+    'netintel-traffic': { title:'Traffic & Flows', sub:'Lokale Traffic-/Flow-Beobachtungen, keine Live-Capture.', paths:[P23_API+'/traffic/flows?limit=300',P23_API+'/traffic/summary'],
+      actions:()=>[can('netintel.traffic.manage')?p23Btn('entity-create','p23_traffic_flows','Flow erfassen',{cls:'primary'}):'',p23Btn('refresh','','Aktualisieren')],
+      render:(flows,sum)=>p23Panel('Traffic-Zusammenfassung',`<div class="kpi-grid"><div class="kpi"><div class="kpi-label">Flows</div><div class="kpi-value">${esc(String((sum.flows!=null?sum.flows:'—')))}</div></div><div class="kpi"><div class="kpi-label">Bytes</div><div class="kpi-value">${sum.value===null||sum.value===undefined?'<span class="muted">missing</span>':esc(String(sum.value))}</div></div><div class="kpi"><div class="kpi-label">Data available</div><div class="kpi-value">${esc(String((sum.data_available!=null?sum.data_available:0)))}</div></div></div>`+p23Note(sum,'limitations'))+p23Info('Flows',flows,['flow_uid','src_ip','dst_ip','dst_port','protocol','bytes','action','status']) },
+    'netintel-dns-http': { title:'DNS & HTTP', sub:'Lokale DNS-/HTTP-Metadaten, keine Payload-Inhalte.', paths:[P23_API+'/dns?limit=300',P23_API+'/http?limit=300'],
+      actions:()=>[can('netintel.traffic.manage')?p23Btn('entity-create','p23_dns_observations','DNS erfassen',{cls:'primary'})+' '+p23Btn('entity-create','p23_http_observations','HTTP erfassen'):''],
+      render:(dns,http)=>p23Info('DNS-Beobachtungen',dns,['dns_uid','src_ip','query','query_type','entropy','status'])+p23Info('HTTP-Beobachtungen',http,['http_uid','src_ip','dst_ip','host','url','method','status_code']) },
+    'netintel-firewalls': { title:'Firewalls & Rules', sub:'Inventar, Regeln und Konflikte – Änderungen nur protokolliert, nie extern angewendet.', paths:[P23_API+'/firewalls?limit=300',P23_API+'/firewall-rules?limit=300',P23_API+'/firewall-conflicts?limit=300'],
+      actions:()=>[can('netintel.firewall.manage')?p23Btn('entity-create','p23_firewalls','Firewall anlegen',{cls:'primary'})+' '+p23Btn('entity-create','p23_firewall_rules','Regel anlegen')+' '+p23Btn('entity-create','p23_firewall_conflicts','Konflikt erfassen'):''],
+      render:(fw,rules,conf)=>p23Info('Firewalls',fw,['firewall_uid','name','vendor','management_ip','status'])+p23Info('Regeln',rules,['rule_uid','firewall_uid','direction','action','src','dst','port','status'])+p23Info('Konflikte',conf,['conflict_uid','firewall_uid','rule_a_uid','rule_b_uid','severity','status']) },
+    'netintel-firewall-rules': { title:'Firewall Rules', sub:'Regelbestand mit Änderungsstatus; keine automatische Anwendung.', paths:[P23_API+'/firewall-rules?limit=300',P23_API+'/firewalls?limit=300'],
+      actions:()=>[can('netintel.firewall.manage')?p23Btn('entity-create','p23_firewall_rules','Regel anlegen',{cls:'primary'}):''],
+      render:(rules,fw)=>p23Info('Firewalls',fw,['firewall_uid','name','status'])+p23Info('Firewall-Regeln',rules,['rule_uid','firewall_uid','direction','action','src','dst','port','protocol','status']) },
+    'netintel-firewall-changes': { title:'Firewall Changes', sub:'Änderungsprotokoll und Freigaben; externe Ausführung bleibt deaktiviert.', paths:[P23_API+'/firewall-changes?limit=300',P23_API+'/approvals?limit=300'],
+      actions:()=>[can('netintel.firewall.manage')?p23Btn('entity-create','p23_firewall_changes','Änderung erfassen',{cls:'primary'})+' '+p23Btn('approval-create','','Freigabe anlegen'):''],
+      render:(changes,appr)=>p23Info('Änderungen',changes,['change_uid','firewall_uid','rule_uid','change_type','approved_by','status'])+p23Info('Freigaben',appr,['approval_uid','action_uid','requested_action','approvals','required','status']) },
+    'netintel-detections': { title:'Detections', sub:'Deterministische lokale Erkennung; keine externen Quellen, keine Auto-Sanktionen.', paths:[P23_API+'/detections?limit=300',P23_API+'/correlations'],
+      actions:()=>[can('netintel.detection.manage')?p23Btn('recalculate','','Detections neu berechnen',{cls:'primary'})+' '+p23Btn('entity-create','p23_detections','Detection erfassen'):'',p23Btn('refresh','','Aktualisieren')],
+      render:(det,corr)=>p23Info('Detections',det,['detection_uid','detection_type','severity','confidence','status','source_module'])+p23Info('SIEM/Incident-Referenzen',corr.incidents||[],['incident_uid','title','severity','status']) },
+    'netintel-cases': { title:'Cases', sub:'Lokale Network-Intelligence-Fälle; SIEM/Incident-Referenzen nur lesend.', paths:[P23_API+'/cases?limit=300',P23_API+'/detections?limit=200'],
+      actions:()=>[can('netintel.detection.manage')?p23Btn('entity-create','p23_cases','Fall anlegen',{cls:'primary'}):''],
+      render:(cases,det)=>p23Info('Fälle',cases,['case_uid','title','severity','status','owner','linked_incident_uid'])+p23Info('Detections',det,['detection_uid','detection_type','severity','status']) },
+    'netintel-reports': { title:'Reports & Export', sub:'Reale CSV/PDF/JSON-Exporte aus lokalen P23-Daten.', paths:[P23_API+'/reports/catalog',P23_API+'/reports?limit=200',P23_API+'/export-audit?limit=200'],
+      actions:()=>[can('netintel.report.manage')?p23Btn('report-generate','','Bericht erzeugen',{cls:'primary'}):'',p23Btn('refresh','','Aktualisieren')],
+      render:(cat,reports,exp)=>p23Info('Berichtskatalog',cat,['type','description'])+p23Info('Berichte',reports,['report_uid','report_type','format','rows','status','created_at'])+p23Info('Export-Audit',exp,['export_uid','report_uid','format','rows','bytes','created_by']) },
+    'netintel-settings': { title:'Settings', sub:'Nur lokale, erlaubte Settings; externe/invasive Flags hart deaktiviert.', paths:[P23_API+'/settings',P23_API+'/audit?limit=200',P23_API+'/connectors?limit=200',P23_API+'/health'],
+      actions:()=>[can('netintel.firewall.manage')?p23Btn('settings-save','','Setting speichern',{cls:'primary'})+' '+p23Btn('connector-create','','Connector vorbereiten'):''],
+      render:(settings,audit,conns,health)=>p23Panel('Einstellungen',p23Table(settings, ['key','value','locked'])+'<pre class="mono" style="margin-top:8px;white-space:pre-wrap">'+p23Esc(settings.hard_disabled_flags||{})+'</pre>')+p23Info('Connectors',conns,['connector_uid','kind','provider','status','verified','enabled'])+p23Info('Audit',audit,['action','entity','actor','created_at'])+p23Panel('Health',`<pre class="mono" style="white-space:pre-wrap">${p23Esc(health)}</pre>`) }
+  };
+
+  P23_VIEW_IDS.forEach(id=>{ const spec=P23_SPECS[id]; VIEWS[id]=async function(){ return p23Render(spec.title,spec.sub,(spec.actions?spec.actions():[]).filter(Boolean),spec.paths,spec.render); }; });
+
+  const P23_ENTITY_FORMS = {
+    'p23_assets': {title:'Asset', fields:[['hostname','Hostname','text',true],['ip','IP','text',false],['mac','MAC','text',false],['device_type','Typ','text',false],['criticality','Kritikalität','text',false,'medium']]},
+    'p23_interfaces': {title:'Interface', fields:[['asset_uid','Asset UID','text',false],['name','Name','text',true],['ip','IP','text',false],['mac','MAC','text',false]]},
+    'p23_subnets': {title:'Subnetz', fields:[['title','Name','text',true],['cidr','CIDR','text',true],['gateway','Gateway','text',false],['criticality','Kritikalität','text',false,'medium']]},
+    'p23_vlans': {title:'VLAN', fields:[['title','Name','text',true],['vlan_id','VLAN ID','text',true],['segment_type','Segmenttyp','text',false],['criticality','Kritikalität','text',false,'medium']]},
+    'p23_locations': {title:'Standort', fields:[['title','Name','text',true],['site','Site','text',false],['building','Gebäude','text',false],['region','Region','text',false]]},
+    'p23_topology_links': {title:'Topologie-Link', fields:[['src_ip','Quelle IP','text',false],['dst_ip','Ziel IP','text',false],['link_type','Linktyp','text',false],['protocol','Protokoll','text',false],['port','Port','text',false]]},
+    'p23_traffic_flows': {title:'Traffic-Flow', fields:[['src_ip','Quelle IP','text',true],['dst_ip','Ziel IP','text',true],['dst_port','Zielport','text',false],['protocol','Protokoll','text',false],['bytes','Bytes','number',false,'0'],['action','Aktion','text',false]]},
+    'p23_dns_observations': {title:'DNS-Beobachtung', fields:[['src_ip','Quelle IP','text',true],['query','Query','text',true],['query_type','Typ','text',false],['entropy','Entropie','number',false,'0']]},
+    'p23_http_observations': {title:'HTTP-Beobachtung', fields:[['src_ip','Quelle IP','text',true],['dst_ip','Ziel IP','text',false],['host','Host','text',true],['url','URL','text',false],['method','Methode','text',false,'GET'],['user_agent','User-Agent','text',false]]},
+    'p23_firewalls': {title:'Firewall', fields:[['name','Name','text',true],['vendor','Hersteller','text',false],['management_ip','Management IP','text',false],['status','Status','text',false,'active']]},
+    'p23_firewall_rules': {title:'Firewall-Regel', fields:[['firewall_uid','Firewall UID','text',false],['direction','Richtung','text',false,'inbound'],['action','Aktion','text',true,'deny'],['src','Quelle','text',true],['dst','Ziel','text',false],['port','Port','text',false],['protocol','Protokoll','text',false]]},
+    'p23_firewall_changes': {title:'Firewall-Änderung', fields:[['firewall_uid','Firewall UID','text',false],['rule_uid','Rule UID','text',false],['change_type','Änderungstyp','text',true],['approved_by','Freigegeben durch','text',false]]},
+    'p23_firewall_conflicts': {title:'Firewall-Konflikt', fields:[['firewall_uid','Firewall UID','text',false],['rule_a_uid','Regel A','text',true],['rule_b_uid','Regel B','text',true],['conflict_type','Konflikttyp','text',true],['severity','Severity','text',false,'medium']]},
+    'p23_detections': {title:'Detection', fields:[['title','Titel','text',true],['detection_type','Typ','text',true,'suspicious_dns'],['severity','Severity','text',false,'medium'],['source_module','Quellmodul','text',false,'P23'],['source_ref','Quellreferenz','text',false]]},
+    'p23_cases': {title:'Case', fields:[['title','Titel','text',true],['severity','Severity','text',false,'medium'],['owner','Owner','text',false],['linked_incident_uid','Incident UID','text',false]]},
+  };
+
+  const P23_ACTION_PERMS = {
+    'refresh':'netintel.view','recalculate':'netintel.detection.manage','report-generate':'netintel.report.manage',
+    'entity-create':'netintel.asset.manage','settings-save':'netintel.firewall.manage','connector-create':'netintel.firewall.manage','approval-create':'netintel.firewall.manage'
+  };
+
+  async function handleP23Click(target){
+    const act=target.dataset.p23||''; const id=target.dataset.id||''; const table=id || target.dataset.table || '';
+    const required=P23_ACTION_PERMS[act]; if(required && !can(required)){ toast('Keine Berechtigung','err'); return; }
+    try{
+      if(act==='refresh'){ if(S.viewRefresh) await S.viewRefresh(); return; }
+      if(act==='recalculate'){ p23Form('Detections neu berechnen',[p23ReasonField()], async p=>p23Api(P23_API+'/detections/run',{method:'POST',body:JSON.stringify({reason:p.reason})}),'Nur lokale deterministische Heuristiken; keine Auto-Sanktionen.'); return; }
+      if(act==='report-generate'){ p23Form('P23-Bericht erzeugen',[['report_type','Berichtstyp','text',true,'network_overview'],['format','Format (json/csv/pdf/xlsx)','text',true,'json'],['period_from','Von','text',false],['period_to','Bis','text',false],p23ReasonField()], async p=>p23DownloadReport(p),'Export wird auditiert.'); return; }
+      if(act==='settings-save'){ p23Form('Setting speichern',[['key','Key','text',true],['value','Value','text',true],p23ReasonField()], async p=>p23Api(P23_API+'/settings',{method:'POST',body:JSON.stringify({updates:{[p.key]:p.value},reason:p.reason})}),'Nur erlaubte lokale Settings; externe Flags bleiben hart deaktiviert.'); return; }
+      if(act==='connector-create'){ p23Form('Connector vorbereiten',[['kind','Art (nms/firewall/dns/proxy/netflow/siem/ticket)','text',true,'nms'],['provider','Provider','text',true],['account_ref','Account/Ref','text',true],['auth_mode','Auth-Modus','text',false],['endpoint_hint','Endpoint-Hinweis','text',false],p23ReasonField()], async p=>p23Api(P23_API+'/connectors',{method:'POST',body:JSON.stringify(p)}),'Connector bleibt prepared_unverified; keine Netzwerkverbindung.'); return; }
+      if(act==='approval-create'){ p23Form('Freigabe anlegen',[['title','Titel','text',true],['requested_action','Aktion','text',true,'firewall_change_review'],['target_ref','Zielreferenz','text',false],['note','Notiz','textarea',false],p23ReasonField()], async p=>p23Api(P23_API+'/approvals',{method:'POST',body:JSON.stringify({data:{title:p.title,requested_action:p.requested_action,target_ref:p.target_ref,note:p.note},reason:p.reason})}),'Freigabe wird nur protokolliert; keine externe Firewall-Änderung.'); return; }
+      if(act==='entity-create'){
+        const tbl=P23_ENTITY_FORMS[id]?id:(P23_ENTITY_FORMS[table]?table:'p23_assets');
+        const spec=P23_ENTITY_FORMS[tbl]; if(!spec) throw new Error('Unbekannte Entität');
+        if(!can(tbl.startsWith('p23_firewall')||tbl.startsWith('p23_approvals')?'netintel.firewall.manage':tbl.startsWith('p23_traffic')||tbl.startsWith('p23_dns')||tbl.startsWith('p23_http')?'netintel.traffic.manage':tbl.startsWith('p23_subnet')||tbl.startsWith('p23_vlan')||tbl.startsWith('p23_location')||tbl.startsWith('p23_topology')?'netintel.topology.manage':tbl.startsWith('p23_detection')||tbl.startsWith('p23_case')?'netintel.detection.manage':'netintel.asset.manage')){ toast('Keine Berechtigung','err'); return; }
+        p23Form(spec.title+' anlegen', spec.fields.concat([p23ReasonField()]), async p=>{ const data={}; spec.fields.forEach(f=>{const k=f[0]; if(p[k]!==''&&p[k]!=null) data[k]=f[2]==='number'?Number(p[k]):p[k];}); return p23Api(P23_API+'/entities/'+encodeURIComponent(tbl),{method:'POST',body:JSON.stringify({data,reason:p.reason})}); }, 'Nur lokale P23-Daten; fehlende Werte explizit lassen.'); return;
+      }
+    }catch(err){ if(!err.p23Reported) toast(err.message||'Aktion fehlgeschlagen','err'); }
+  }
+  document.addEventListener('click', async e=>{ const t=e.target.closest('[data-p23]'); if(!t) return; e.preventDefault(); await handleP23Click(t); });
+  document.addEventListener('submit', async e=>{ if(!e.target||e.target.id!=='p23-form') return; e.preventDefault(); const payload={}; $$('#p23-form [data-p23-field]').forEach(f=>payload[f.dataset.p23Field]=f.value.trim()); const fn=S.p23Submit; if(typeof fn!=='function') return; try{ await fn(payload); closeModal(); S.p23Submit=null; toast('P23-Änderung gespeichert','ok'); await route(); }catch(err){ if(!err.p23Reported) toast(err.message||'Speichern fehlgeschlagen','err'); } });
+
   // ---------- P31 – GLOBAL THREAT INTELLIGENCE & GEOPOLITICAL RISK ----------
   const P31_API = '/api/global-threat-intelligence';
   const P31_BOUNDARY = 'P31 referenziert ausschließlich lokal vorhandene Daten. P7 bleibt System of Record für IOCs, Feeds, Actors und MITRE-Techniken; P8 bleibt Owner von Schwachstellen und Assets. Es gibt keine Live-Feeds, keine Netzwerkzugriffe, keine externe KI, keine automatische Attribution und keine erfundenen Bedrohungsdaten. Fehlende Daten sind missing, niemals eine gute Sicherheitslage.';
@@ -17530,6 +17729,635 @@
     return Number.isFinite(n) ? n : fallback;
   }
 
+  // ---------- P28 – SECURITY ARCHITECTURE CENTER ----------
+  const P28_API = '/api/security-architecture';
+  const P28_BOUNDARY = 'P28 ist eine Neuspezifikation ohne historische Planung. Es referenziert P18/P19/P22/P24/P11/P12/P8 ausschließlich über UIDs und übernimmt keine Ownership. Kein Netzwerkzugriff, kein Live-Scanning, keine externen Provider, keine externe KI, keine automatischen Architekturänderungen, keine erfundenen Reviews oder Evidenzen und keine automatischen Sanktionen. Fehlende Daten sind missing, niemals eine gute Sicherheitslage.';
+  const P28_ENTITY_FORMS = {
+    'p28_components': { perm: 'archsec.inventory.manage', title: 'Architekturkomponente',
+      fields: [['title', 'Titel', 'text', true], ['kind', 'Typ', 'text', false, 'service'],
+        ['scope', 'Scope', 'text', false], ['source_ref', 'Quellreferenz', 'text', false]] },
+    'p28_component_links': { perm: 'archsec.inventory.manage', title: 'Komponentenbeziehung',
+      fields: [['title', 'Titel', 'text', true], ['subject_uid', 'Von', 'text', true],
+        ['target_uid', 'Zu', 'text', true], ['kind', 'Beziehung', 'text', false]] },
+    'p28_trust_zones': { perm: 'archsec.zone.manage', title: 'Trust-Zone',
+      fields: [['title', 'Titel', 'text', true], ['scope', 'Scope', 'text', false],
+        ['risk_level', 'Risikoniveau', 'text', false, 'unknown']] },
+    'p28_zone_boundaries': { perm: 'archsec.zone.manage', title: 'Trust-Grenze',
+      fields: [['title', 'Titel', 'text', true], ['subject_uid', 'Zone A', 'text', true],
+        ['target_uid', 'Zone B', 'text', true]] },
+    'p28_boundary_controls': { perm: 'archsec.boundary.manage', title: 'Grenzsteuerung',
+      fields: [['title', 'Titel', 'text', true], ['control_uid', 'Control-UID', 'text', false],
+        ['boundary_uid', 'Grenz-UID', 'text', false]] },
+    'p28_data_flows': { perm: 'archsec.flow.manage', title: 'Datenfluss',
+      fields: [['title', 'Titel', 'text', true], ['subject_uid', 'Quelle', 'text', true],
+        ['target_uid', 'Ziel', 'text', true], ['classification_uid', 'Klassifikation', 'text', false]] },
+    'p28_flow_steps': { perm: 'archsec.flow.manage', title: 'Flussschritt',
+      fields: [['title', 'Titel', 'text', true], ['flow_uid', 'Fluss-UID', 'text', false],
+        ['subject_uid', 'Schritt', 'text', false]] },
+    'p28_controls': { perm: 'archsec.control.manage', title: 'Architektur-Control',
+      fields: [['title', 'Titel', 'text', true], ['control_uid', 'P12-Referenz', 'text', false],
+        ['kind', 'Typ', 'text', false, 'preventive']] },
+    'p28_control_mappings': { perm: 'archsec.control.manage', title: 'Control-Zuordnung',
+      fields: [['title', 'Titel', 'text', true], ['control_uid', 'Control-UID', 'text', true],
+        ['subject_uid', 'Ziel-UID', 'text', true]] },
+    'p28_decisions': { perm: 'archsec.decision.manage', title: 'Designentscheidung (ADR)',
+      fields: [['title', 'Titel', 'text', true], ['decision_status', 'Status', 'text', false, 'proposed'],
+        ['source_ref', 'Referenz', 'text', false]] },
+    'p28_reviews': { perm: 'archsec.review.manage', title: 'Architektur-Review',
+      fields: [['title', 'Titel', 'text', true], ['review_status', 'Status', 'text', false, 'documented'],
+        ['due_at', 'Datum', 'text', false]] },
+    'p28_exceptions': { perm: 'archsec.exception.manage', title: 'Ausnahme',
+      fields: [['title', 'Titel', 'text', true], ['status', 'Status', 'text', false, 'open'],
+        ['expires_at', 'Ablauf', 'text', false], ['owner', 'Verantwortlich', 'text', false]] },
+    'p28_architecture_risks': { perm: 'archsec.risk.manage', title: 'Architekturrisiko',
+      fields: [['title', 'Titel', 'text', true], ['risk_level', 'Niveau', 'text', false, 'unknown'],
+        ['likelihood', 'Eintrittswahrscheinlichkeit', 'text', false, 'unknown'],
+        ['impact', 'Auswirkung', 'text', false, 'unknown'], ['status', 'Status', 'text', false, 'open']] },
+    'p28_evidence_refs': { perm: 'archsec.evidence.manage', title: 'Evidenzreferenz',
+      fields: [['title', 'Titel', 'text', true], ['source_ref', 'Referenz', 'text', true],
+        ['scope', 'Scope', 'text', false]] },
+    'p28_evidence_links': { perm: 'archsec.evidence.manage', title: 'Evidenzverknüpfung',
+      fields: [['title', 'Titel', 'text', true], ['evidence_uid', 'Evidenz-UID', 'text', true],
+        ['subject_uid', 'Objekt-UID', 'text', true]] },
+    'p28_changes': { perm: 'archsec.change.manage', title: 'Änderung',
+      fields: [['title', 'Titel', 'text', true], ['scope', 'Scope', 'text', false],
+        ['status', 'Status', 'text', false, 'documented']] },
+    'p28_gaps': { perm: 'archsec.change.manage', title: 'Architektur-Lücke',
+      fields: [['title', 'Titel', 'text', true], ['severity', 'Schwere', 'text', false, 'unknown'],
+        ['status', 'Status', 'text', false, 'open']] },
+    'p28_references': { perm: 'archsec.reference.manage', title: 'Modul-UID-Referenz',
+      fields: [['title', 'Titel', 'text', true], ['source_module', 'Modul', 'text', true],
+        ['ref_uid', 'Fremd-UID', 'text', true], ['source_ref', 'Tabelle/Feld', 'text', false]] }
+  };
+  const P28_VIEW_REPORT = {
+    'archsec-command-center': 'executive_architecture_brief', 'archsec-sources': 'inventory_register',
+    'archsec-connectors': 'inventory_register', 'archsec-connector-tests': 'inventory_register',
+    'archsec-inventory': 'inventory_register', 'archsec-component-links': 'inventory_register',
+    'archsec-zones': 'trust_boundary_review', 'archsec-boundaries': 'trust_boundary_review',
+    'archsec-boundary-controls': 'trust_boundary_review', 'archsec-data-flows': 'data_flow_map',
+    'archsec-flow-steps': 'data_flow_map', 'archsec-controls': 'control_coverage',
+    'archsec-control-mappings': 'control_coverage', 'archsec-decisions': 'adr_register',
+    'archsec-reviews': 'review_findings', 'archsec-exceptions': 'exception_register',
+    'archsec-risks': 'architecture_risk', 'archsec-posture': 'posture_summary',
+    'archsec-evidence': 'posture_summary', 'archsec-changes': 'change_history',
+    'archsec-gaps': 'executive_architecture_brief', 'archsec-references': 'inventory_register',
+    'archsec-reports': 'executive_architecture_brief', 'archsec-settings': 'posture_summary'
+  };
+  const P28_REPORT_TYPES = [
+    'inventory_register', 'trust_boundary_review', 'data_flow_map', 'control_coverage',
+    'adr_register', 'review_findings', 'exception_register', 'architecture_risk',
+    'posture_summary', 'change_history', 'executive_architecture_brief'
+  ];
+  S.p28Rows = S.p28Rows || {};
+
+  function p28Text(value) {
+    return value == null || value === '' ? '–' : String(value);
+  }
+  function p28Items(data) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.items)) return data.items;
+    return [];
+  }
+  function p28Object(data) {
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  }
+  function p28Head(title, sub, actions) {
+    return '<div class="page-head"><div><h1>' + esc(title) + '</h1><p class="muted">' + esc(sub) + '</p></div>' +
+      '<div class="row-actions">' + (actions || []).join('') + '</div></div>';
+  }
+  function p28Panel(title, body) {
+    return '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
+  }
+  function p28Note(data, key) {
+    const value = p28Object(data)[key || 'note'];
+    return value ? '<div class="cmd-note">' + esc(value) + '</div>' : '';
+  }
+  function p28Boundary() {
+    return '<div class="notice critical">' + esc(P28_BOUNDARY) + '</div>';
+  }
+  function p28Btn(act, id, title, extra) {
+    return '<button class="btn ghost small" type="button" data-p28="' + esc(act) + '"' +
+      (id ? ' data-id="' + esc(id) + '"' : '') + (extra || '') + '>' + esc(title) + '</button>';
+  }
+  function p28Refresh() {
+    return p28Btn('refresh', '', 'Aktualisieren');
+  }
+  function p28Kpis(pairs) {
+    return '<div class="grid four">' + pairs.map(pair =>
+      card(pair[0], p28Text(pair[1]), '', 'cyan')).join('') + '</div>';
+  }
+  function p28Overview(data) {
+    const o = p28Object(data);
+    return p28Kpis([
+      ['Schema', p28Text(o.schema_version)], ['P28-Tabellen', p28Text(o.p28_tables)],
+      ['Views', p28Text(o.views)], ['Berichtstypen', p28Text(o.report_types)],
+      ['Komponenten', p28Text(o.components)], ['Trust-Zonen', p28Text(o.zones)],
+      ['Datenflüsse', p28Text(o.flows)], ['Posture', p28Text(o.posture)]
+    ]) + p28Note(data);
+  }
+  function p28Matches(row, filter) {
+    if (!filter) return true;
+    return JSON.stringify(row || {}).toLowerCase().indexOf(filter.toLowerCase()) >= 0;
+  }
+  function p28Table(data, preferred) {
+    const rows = p28Items(data).filter(r => p28Matches(r, S.p28Filter || ''));
+    let keys = (preferred || []).slice();
+    rows.slice(0, 8).forEach(r => Object.keys(r || {}).forEach(k => {
+      if (keys.length < 8 && keys.indexOf(k) < 0 && ['id', 'created_at', 'updated_at'].indexOf(k) < 0) keys.push(k);
+    }));
+    if (!keys.length) keys = rows.length ? Object.keys(rows[0]).slice(0, 8) : ['status'];
+    const cols = keys.map(k => ({ t: k.replace(/_/g, ' '),
+      r: row => esc(p28Text(row[k]).slice(0, 120)) }));
+    cols.push({ t: 'Details', r: row => {
+      const uid = row.component_uid || row.flow_uid || row.risk_uid || row.review_uid ||
+        row.decision_uid || row.exception_uid || row.change_uid || row.metric_uid ||
+        row.source_uid || row.connector_uid || row.test_uid || row.evidence_uid ||
+        row.gap_uid || row.reference_uid || row.control_uid || row.zone_uid ||
+        row.boundary_uid || row.score_uid || row.report_uid || row.uid || row.id;
+      if (uid == null) return '–';
+      S.p28Rows[String(uid)] = row;
+      return p28Btn('detail', String(uid), 'Ansehen');
+    } });
+    return table(cols, rows, { empty: S.p28Filter ? 'Keine Treffer für diesen Filter' : 'Keine Einträge' });
+  }
+  function p28Metrics(data) {
+    const rows = p28Items(data).filter(r => r && (r.metric_uid || r.value_kind) &&
+      p28Matches(r, S.p28Filter || ''));
+    const cols = [
+      { t: 'Kennzahl', r: r => esc(p28Text(r.metric_uid || r.key)) },
+      { t: 'Wert', r: r => esc(p28Text(r.value == null ? r.value_text : r.value).slice(0, 60)) },
+      { t: 'Wertart', r: r => esc(p28Text(r.value_kind)) },
+      { t: 'Datenqualität', r: r => esc(p28Text(r.data_quality)) },
+      { t: 'Quelle', r: r => esc((r.sources || []).map(s => p28Text(s.module || s.source_module)).join(', ')) },
+      { t: 'Limitationen', r: r => esc((r.limitations || []).map(x => p28Text(x)).join(' ').slice(0, 90)) }
+    ];
+    return table(cols, rows, { empty: 'Keine Kennzahlen' }) +
+      (p28Object(data).missing_metrics && p28Object(data).missing_metrics.length ?
+        '<div class="cmd-note">missing: ' + esc(p28Object(data).missing_metrics.join(', ')) + '</div>' : '') +
+      p28Note(data);
+  }
+  function p28DataPanel(title, data, preferred) {
+    const rows = p28Items(data);
+    const isMetrics = rows.length > 0 && rows.some(r => r && (r.metric_uid || r.value_kind));
+    return p28Panel(title, isMetrics ? p28Metrics(data) : p28Table(data, preferred) + p28Note(data));
+  }
+  function p28Form(title, fields, submitFn, sub) {
+    S.p28Submit = submitFn;
+    const body = fields.map(f => {
+      const id = Array.isArray(f) ? f[0] : f.id;
+      const label = Array.isArray(f) ? f[1] : f.label;
+      const type = Array.isArray(f) ? f[2] : f.type;
+      const required = Array.isArray(f) ? !!f[3] : !!f.required;
+      const value = (Array.isArray(f) ? f[4] : f.value) == null ? '' : String(Array.isArray(f) ? f[4] : f.value);
+      const input = (type === 'textarea' || type === 'json')
+        ? '<textarea data-p28-field="' + esc(id) + '" rows="4"' + (required ? ' required' : '') + '>' + esc(value) + '</textarea>'
+        : '<input type="' + (type === 'number' ? 'number' : 'text') + '" data-p28-field="' + esc(id) +
+          '" value="' + esc(value) + '"' + (required ? ' required' : '') + '>';
+      return '<label class="field"><span>' + esc(label) + (required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2>' +
+      (sub ? '<p class="muted">' + esc(sub) + '</p>' : '') + '</div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="p28-form" class="qa-form">' + body +
+      '<div class="notice">Alle Änderungen werden begründet und auditiert. Es gibt keine automatische Architekturänderung, keine externen Empfänger und keine Live-Discovery.</div>' +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function p28ReasonField() {
+    return ['reason', 'Begründung', 'textarea', true];
+  }
+  function p28FilterBar() {
+    return '<label class="field p28-filter"><span>Filter (Titel, UID, Status)</span>' +
+      '<input type="text" data-p28-filter value="' + esc(S.p28Filter || '') +
+      '" placeholder="Filterbegriff"></label>';
+  }
+  async function p28Render(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const values = await Promise.all(paths.map(path => p28Api(path)));
+        const node = $('#p28-content');
+        if (node) node.innerHTML = renderer.apply(null, values) + p28Boundary();
+      } catch (e) {
+        const node = $('#p28-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = p28Head(title, sub, [p28Refresh()].concat(actions || [])) +
+      p28FilterBar() + '<div id="p28-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  function p28EntityBtn(table, title) {
+    const spec = P28_ENTITY_FORMS[table];
+    if (!spec || !can(spec.perm)) return '';
+    return p28Btn('entity-create', table, title, ' data-table="' + esc(table) + '"');
+  }
+
+  const P28_SPECS = {
+    'archsec-command-center': {
+      title: 'Architecture Command Center', sub: 'Lokaler Überblick mit Inventar, Posture und Audit.',
+      paths: [P28_API + '/overview', P28_API + '/metrics', P28_API + '/posture', P28_API + '/audit?limit=100'],
+      actions: () => [can('archsec.posture.manage') ? p28Btn('recalculate', '', 'Kennzahlen neu berechnen') : '',
+        can('archsec.analysis.run') ? p28Btn('analyze', '', 'Lokale Analyse') : ''],
+      render: (overview, metrics, posture, audit) => p28Overview(overview) + '<div class="grid two">' +
+        p28Info('Kennzahlen', metrics) + p28Info('Lokale Posture', posture) + '</div>' +
+        p28Info('Audit', audit, ['action', 'actor', 'entity', 'created_at'])
+    },
+    'archsec-sources': {
+      title: 'Sources & Local References', sub: 'Lokale Dokumente und Quellstatus ohne Verbindungsversuch.',
+      paths: [P28_API + '/sources?limit=300'],
+      actions: () => [can('archsec.source.manage') ? p28Btn('source-import', '', 'Lokales Dokument importieren') : ''],
+      render: sources => p28Info('Quellen', sources, ['title', 'source_module', 'status', 'data_quality'])
+    },
+    'archsec-connectors': {
+      title: 'Connectors', sub: 'Connectoren bleiben prepared_unverified ohne Netzwerkzugriff.',
+      paths: [P28_API + '/connectors?limit=300', P28_API + '/settings/hard-boundaries'],
+      actions: () => [can('archsec.connector.manage') ? p28Btn('connector-create', '', 'Connector vorbereiten') : '',
+        can('archsec.connector.manage') ? p28Btn('connector-test', '', 'Status dokumentieren') : ''],
+      render: (connectors, boundaries) => p28Info('Connectoren', connectors,
+        ['kind', 'provider', 'status', 'verified']) + p28Info('Harte Grenzen', boundaries)
+    },
+    'archsec-connector-tests': {
+      title: 'Connector Tests', sub: 'Lokale Statusprüfung ohne Netzwerkzugriff.',
+      paths: [P28_API + '/connector-tests?limit=300'],
+      actions: () => [can('archsec.connector.manage') ? p28Btn('connector-retry', '', 'Status erneut dokumentieren') : ''],
+      render: tests => p28Info('Tests', tests, ['connector_uid', 'result', 'checked', 'created_at'])
+    },
+    'archsec-inventory': {
+      title: 'Architecture Inventory', sub: 'Dokumentierte Komponenten; keine automatische Discovery.',
+      paths: [P28_API + '/inventory', P28_API + '/entities/p28_components?limit=300'],
+      actions: () => [p28EntityBtn('p28_components', 'Komponente anlegen')],
+      render: (inventory, items) => p28Info('Kennzahl', inventory) +
+        p28Info('Komponenten', items, ['title', 'kind', 'scope', 'status'])
+    },
+    'archsec-component-links': {
+      title: 'Component Relationships', sub: 'UID-Beziehungen als Tabelle, kein Fake-Diagramm.',
+      paths: [P28_API + '/component-links', P28_API + '/entities/p28_component_links?limit=300'],
+      actions: () => [p28EntityBtn('p28_component_links', 'Beziehung anlegen')],
+      render: (links, items) => p28Info('Beziehungen', items, ['title', 'subject_uid', 'target_uid', 'kind']) +
+        p28Note(links)
+    },
+    'archsec-zones': {
+      title: 'Trust Zones', sub: 'Trust-Zonen als lokale Dokumentation.',
+      paths: [P28_API + '/zones', P28_API + '/entities/p28_trust_zones?limit=300'],
+      actions: () => [p28EntityBtn('p28_trust_zones', 'Zone anlegen')],
+      render: (zones, items) => p28Info('Zonen', items, ['title', 'scope', 'risk_level', 'status']) +
+        p28Note(zones)
+    },
+    'archsec-boundaries': {
+      title: 'Trust Boundaries', sub: 'Grenzen zwischen dokumentierten Zonen.',
+      paths: [P28_API + '/boundaries', P28_API + '/entities/p28_zone_boundaries?limit=300'],
+      actions: () => [p28EntityBtn('p28_zone_boundaries', 'Grenze anlegen')],
+      render: (boundaries, items) => p28Info('Grenzen', items, ['title', 'subject_uid', 'target_uid', 'status']) +
+        p28Note(boundaries)
+    },
+    'archsec-boundary-controls': {
+      title: 'Boundary Controls', sub: 'Grenzsteuerungen mit P12-Referenz.',
+      paths: [P28_API + '/boundary-controls', P28_API + '/entities/p28_boundary_controls?limit=300'],
+      actions: () => [p28EntityBtn('p28_boundary_controls', 'Grenzsteuerung anlegen')],
+      render: (controls, items) => p28Info('Steuerungen', items, ['title', 'control_uid', 'boundary_uid']) +
+        p28Note(controls)
+    },
+    'archsec-data-flows': {
+      title: 'Data Flows', sub: 'Datenflüsse mit Klassifikationsreferenz aus P24.',
+      paths: [P28_API + '/data-flows', P28_API + '/entities/p28_data_flows?limit=300'],
+      actions: () => [p28EntityBtn('p28_data_flows', 'Datenfluss anlegen')],
+      render: (flows, items) => p28Info('Flüsse', items, ['title', 'subject_uid', 'target_uid', 'classification_uid']) +
+        p28Note(flows)
+    },
+    'archsec-flow-steps': {
+      title: 'Flow Steps', sub: 'Einzelschritte dokumentierter Datenflüsse.',
+      paths: [P28_API + '/flow-steps', P28_API + '/entities/p28_flow_steps?limit=300'],
+      actions: () => [p28EntityBtn('p28_flow_steps', 'Schritt anlegen')],
+      render: (steps, items) => p28Info('Schritte', items, ['title', 'flow_uid', 'subject_uid', 'status']) +
+        p28Note(steps)
+    },
+    'archsec-controls': {
+      title: 'Controls', sub: 'Architektur-Controls ohne Ownership-Übernahme von P12.',
+      paths: [P28_API + '/controls', P28_API + '/entities/p28_controls?limit=300'],
+      actions: () => [p28EntityBtn('p28_controls', 'Control anlegen')],
+      render: (controls, items) => p28Info('Controls', items, ['title', 'control_uid', 'kind', 'status']) +
+        p28Note(controls)
+    },
+    'archsec-control-mappings': {
+      title: 'Control Mappings', sub: 'Zuordnungen von Controls zu Objekten.',
+      paths: [P28_API + '/control-mappings', P28_API + '/entities/p28_control_mappings?limit=300'],
+      actions: () => [p28EntityBtn('p28_control_mappings', 'Zuordnung anlegen')],
+      render: (mappings, items) => p28Info('Zuordnungen', items, ['title', 'control_uid', 'subject_uid']) +
+        p28Note(mappings)
+    },
+    'archsec-decisions': {
+      title: 'Design Decisions & ADR', sub: 'Entscheidungen und Optionen mit Begründung.',
+      paths: [P28_API + '/decisions', P28_API + '/entities/p28_decisions?limit=300'],
+      actions: () => [p28EntityBtn('p28_decisions', 'ADR anlegen')],
+      render: (decisions, items) => p28Info('Entscheidungen', items, ['title', 'decision_status', 'source_ref']) +
+        p28Note(decisions)
+    },
+    'archsec-reviews': {
+      title: 'Architecture Reviews', sub: 'Reviews nur aus expliziter lokaler Dokumentation.',
+      paths: [P28_API + '/reviews', P28_API + '/entities/p28_reviews?limit=300'],
+      actions: () => [p28EntityBtn('p28_reviews', 'Review dokumentieren')],
+      render: (reviews, items) => p28Info('Reviews', items, ['title', 'review_status', 'due_at', 'status']) +
+        p28Note(reviews)
+    },
+    'archsec-exceptions': {
+      title: 'Exceptions', sub: 'Ausnahmen mit Bedingungen und Ablaufdatum.',
+      paths: [P28_API + '/exceptions', P28_API + '/entities/p28_exceptions?limit=300'],
+      actions: () => [p28EntityBtn('p28_exceptions', 'Ausnahme anlegen')],
+      render: (exceptions, items) => p28Info('Ausnahmen', items, ['title', 'status', 'expires_at', 'owner']) +
+        p28Note(exceptions)
+    },
+    'archsec-risks': {
+      title: 'Architecture Risks', sub: 'Lokale Architekturrisiken ohne automatische Sanktionen.',
+      paths: [P28_API + '/risks', P28_API + '/entities/p28_architecture_risks?limit=300'],
+      actions: () => [p28EntityBtn('p28_architecture_risks', 'Risiko anlegen')],
+      render: (risks, items) => p28Info('Kennzahl', risks) +
+        p28Info('Risiken', items, ['title', 'risk_level', 'likelihood', 'impact', 'status'])
+    },
+    'archsec-posture': {
+      title: 'Local Posture', sub: 'Deterministische Bewertung ausschließlich lokaler Fakten.',
+      paths: [P28_API + '/posture', P28_API + '/posture/history', P28_API + '/entities/p28_posture_scores?limit=100'],
+      actions: () => [can('archsec.posture.manage') ? p28Btn('assess', '', 'Posture bewerten') : ''],
+      render: (posture, history, scores) => p28Info('Posture', posture) +
+        '<div class="grid two">' + p28Info('Historie', history) + p28Info('Bewertungen', scores,
+          ['value', 'value_kind', 'data_available', 'created_at']) + '</div>'
+    },
+    'archsec-evidence': {
+      title: 'Evidence References', sub: 'Evidenzreferenzen und Verknüpfungen; keine erfundenen Evidenzen.',
+      paths: [P28_API + '/evidence', P28_API + '/evidence/links'],
+      actions: () => [p28EntityBtn('p28_evidence_refs', 'Evidenzreferenz anlegen'),
+        p28EntityBtn('p28_evidence_links', 'Evidenz verknüpfen')],
+      render: (evidence, links) => '<div class="grid two">' + p28Info('Referenzen', evidence) +
+        p28Info('Verknüpfungen', links) + '</div>'
+    },
+    'archsec-changes': {
+      title: 'Change History', sub: 'Änderungen und Auswirkungen rein dokumentierend.',
+      paths: [P28_API + '/changes', P28_API + '/entities/p28_changes?limit=300'],
+      actions: () => [p28EntityBtn('p28_changes', 'Änderung dokumentieren')],
+      render: (changes, items) => p28Info('Änderungen', items, ['title', 'scope', 'status']) +
+        p28Note(changes)
+    },
+    'archsec-gaps': {
+      title: 'Architecture Gaps', sub: 'Identifizierte Lücken ohne automatische Maßnahmen.',
+      paths: [P28_API + '/gaps', P28_API + '/entities/p28_gaps?limit=300'],
+      actions: () => [p28EntityBtn('p28_gaps', 'Lücke dokumentieren')],
+      render: (gaps, items) => p28Info('Lücken', items, ['title', 'severity', 'status']) + p28Note(gaps)
+    },
+    'archsec-references': {
+      title: 'Module UID References', sub: 'UID-Referenzen auf P18/P19/P22/P24/P11/P12/P8.',
+      paths: [P28_API + '/references', P28_API + '/entities/p28_references?limit=300'],
+      actions: () => [p28EntityBtn('p28_references', 'UID-Referenz anlegen')],
+      render: (refs, items) => p28Info('Referenzen', items, ['title', 'source_module', 'ref_uid', 'source_ref']) +
+        p28Note(refs)
+    },
+    'archsec-reports': {
+      title: 'Reporting & Export', sub: '11 Berichtstypen in JSON, CSV, XLSX und PDF mit Audit.',
+      paths: [P28_API + '/reports/catalog', P28_API + '/reports?limit=200', P28_API + '/export-audit?limit=200'],
+      actions: () => [can('archsec.export') ? p28Btn('report-generate', '', 'Bericht erstellen') : ''],
+      render: (catalog, reports, audit) => '<div class="grid two">' +
+        p28Info('Berichtstypen', catalog, ['type', 'description']) +
+        p28Info('Berichte', reports, ['title', 'report_type', 'format', 'rows']) + '</div>' +
+        p28Info('Export-Audit', audit, ['report_uid', 'format', 'rows', 'bytes'])
+    },
+    'archsec-settings': {
+      title: 'Settings', sub: 'Auditierbare Konfiguration und hart deaktivierte Flags.',
+      paths: [P28_API + '/settings', P28_API + '/settings/hard-boundaries', P28_API + '/audit?limit=200'],
+      actions: () => [can('archsec.policy.manage') ? p28Btn('settings-save', '', 'Einstellungen speichern') : ''],
+      render: (settings, boundaries, audit) => p28Panel('Konfiguration',
+        p28Table(settings, ['key', 'value_text', 'status']) + p28Note(boundaries, 'note')) +
+        p28Info('Audit', audit, ['action', 'actor', 'entity', 'created_at'])
+    }
+  };
+
+  P28_VIEW_IDS.forEach(id => {
+    const spec = P28_SPECS[id];
+    VIEWS[id] = async function () {
+      const actions = (spec.actions() || []).filter(Boolean);
+      if (can('archsec.export')) actions.push(p28Btn('export', '', 'Export'));
+      return p28Render(spec.title, spec.sub, actions, spec.paths, spec.render);
+    };
+  });
+
+  const P28_ACTION_PERMS = {
+    'refresh': 'archsec.view', 'export': 'archsec.export', 'report-generate': 'archsec.export',
+    'recalculate': 'archsec.posture.manage', 'assess': 'archsec.posture.manage',
+    'analyze': 'archsec.analysis.run', 'settings-save': 'archsec.policy.manage',
+    'source-import': 'archsec.source.manage', 'connector-create': 'archsec.connector.manage',
+    'connector-test': 'archsec.connector.manage', 'connector-retry': 'archsec.connector.manage',
+    'approve': 'archsec.approval.manage', 'detail': 'archsec.view'
+  };
+
+  function p28Api(path, opts) {
+    return api(path, opts);
+  }
+  async function p28DownloadReport(payload) {
+    let res;
+    try {
+      res = await fetch(P28_API + '/reports/generate', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + S.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {
+      toast('Bericht nicht verfügbar: ' + e.message, 'err');
+      return;
+    }
+    if (!res.ok) {
+      let detail = 'HTTP ' + res.status;
+      try { const body = await res.json(); detail = body.detail || detail; } catch (_) {}
+      toast(typeof detail === 'string' ? detail : JSON.stringify(detail), 'err');
+      return;
+    }
+    const uid = res.headers.get('X-Report-Uid') || 'report';
+    const blob = await res.blob();
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = uid + '.' + String(payload.format || 'json');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 2000);
+    toast('Bericht erstellt und exportiert', 'ok');
+  }
+  function p28ExportForm(defaultType) {
+    p28Form('Bericht exportieren', [
+      ['report_type', 'Berichtstyp', 'text', true, defaultType || 'inventory_register'],
+      ['format', 'Format (json/csv/xlsx/pdf)', 'text', true, 'csv'],
+      p28ReasonField()
+    ], async p => p28DownloadReport({ report_type: p.report_type, format: p.format, reason: p.reason }),
+      'Echter Export über /reports/generate mit Audit und X-Report-Uid.');
+  }
+
+  async function handleP28Click(target) {
+    const act = target.dataset.p28 || '';
+    const id = target.dataset.id || '';
+    const table = target.dataset.table || '';
+    const required = P28_ACTION_PERMS[act];
+    if (required && !can(required)) {
+      toast('Keine Berechtigung für diese Aktion', 'err');
+      return;
+    }
+    try {
+      if (act === 'refresh') {
+        if (S.viewRefresh) await S.viewRefresh();
+        return;
+      }
+      if (act === 'detail') {
+        const row = S.p28Rows[id];
+        if (!row) throw new Error('Detail nicht verfügbar');
+        openModal('<div class="modal-heading"><div><h2>' + esc(id) +
+          '</h2><p class="muted">Lokal dokumentierte Daten</p></div>' +
+          '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+          '<pre>' + esc(JSON.stringify(row, null, 2)) + '</pre>');
+        return;
+      }
+      if (act === 'export') {
+        const current = location.hash.replace('#', '');
+        p28ExportForm(P28_VIEW_REPORT[current] || 'inventory_register');
+        return;
+      }
+      if (act === 'recalculate' || act === 'assess') {
+        const endpoint = act === 'assess' ? '/posture/assess' : '/recalculate';
+        p28Form(act === 'assess' ? 'Posture bewerten' : 'Kennzahlen neu berechnen',
+          [p28ReasonField()], async p => p28Api(P28_API + endpoint, { method: 'POST',
+            body: JSON.stringify({ reason: p.reason }) }),
+          'Deterministische lokale Bewertung; keine externe KI und keine automatische Änderung.');
+        return;
+      }
+      if (act === 'analyze') {
+        p28Form('Lokale Architekturanalyse', [
+          ['question', 'Frage', 'textarea', true], p28ReasonField()
+        ], async p => {
+          const result = await p28Api(P28_API + '/analysis', { method: 'POST',
+            body: JSON.stringify({ question: p.question, reason: p.reason }) });
+          openModal('<div class="modal-heading"><div><h2>Lokale Analyse</h2><p class="muted">' +
+            esc(result.mode || 'local_deterministic') + '</p></div>' +
+            '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+            '<div class="panel"><h2>Antwort</h2><p>' + esc(p28Text(result.answer)) + '</p>' +
+            '<h3>Quellen</h3><pre>' + esc(JSON.stringify(result.citations || [], null, 2)) + '</pre>' +
+            '<h3>Unsicherheiten</h3><pre>' + esc(JSON.stringify(result.uncertainties || [], null, 2)) + '</pre></div>');
+        }, 'Keine externe KI; Prompt-Injection wird geprüft und auditiert.');
+        return;
+      }
+      if (act === 'report-generate') {
+        p28Form('Bericht erstellen', [
+          ['report_type', 'Berichtstyp', 'text', true, 'inventory_register'],
+          ['format', 'Format (json/csv/xlsx/pdf)', 'text', true, 'csv'],
+          ['period_from', 'Von', 'text', false], ['period_to', 'Bis', 'text', false],
+          p28ReasonField()
+        ], async p => p28DownloadReport({ report_type: p.report_type, format: p.format,
+          period_from: p.period_from, period_to: p.period_to, reason: p.reason }),
+          'Der Export wird mit X-Report-Uid protokolliert und als Anhang heruntergeladen.');
+        return;
+      }
+      if (act === 'source-import') {
+        p28Form('Lokales Dokument importieren', [
+          ['source', 'Quelle', 'text', true, 'manual'], ['source_ref', 'Quellreferenz', 'text', false],
+          ['document', 'Dokument (JSON)', 'json', true, '{"items":[]}'], p28ReasonField()
+        ], async p => {
+          let doc;
+          try { doc = JSON.parse(p.document); } catch (e) { throw new Error('Ungültiges JSON'); }
+          return p28Api(P28_API + '/sources/import', { method: 'POST',
+            body: JSON.stringify({ source: p.source, source_ref: p.source_ref,
+              document: doc, reason: p.reason }) });
+        }, 'Nur lokale Dokumente; keine externen Feeds.');
+        return;
+      }
+      if (act === 'connector-create') {
+        p28Form('Connector vorbereiten', [
+          ['kind', 'Art', 'text', true, 'reference'], ['provider', 'Anbieter', 'text', false],
+          ['account_ref', 'Kontoreferenz', 'text', true], ['auth_mode', 'Auth-Modus', 'text', false, 'unbekannt'],
+          ['endpoint_hint', 'Endpunkt-Hinweis', 'text', false], p28ReasonField()
+        ], async p => p28Api(P28_API + '/connectors', { method: 'POST',
+          body: JSON.stringify({ kind: p.kind, provider: p.provider, account_ref: p.account_ref,
+            auth_mode: p.auth_mode, endpoint_hint: p.endpoint_hint, reason: p.reason }) }),
+          'Der Connector bleibt prepared_unverified und führt keinen Netzwerkaufruf aus.');
+        return;
+      }
+      if (act === 'connector-test' || act === 'connector-retry') {
+        const uid = id || (p28Items(await p28Api(P28_API + '/connectors?limit=300'))[0] || {}).connector_uid;
+        if (!uid) throw new Error('Kein Connector vorhanden');
+        p28Form(act === 'connector-test' ? 'Connector-Status dokumentieren' : 'Status erneut dokumentieren',
+          [p28ReasonField()], async p => p28Api(P28_API + '/connectors/' + encodeURIComponent(uid) +
+            '/' + (act === 'connector-test' ? 'test' : 'retry'), { method: 'POST',
+            body: JSON.stringify({ reason: p.reason }) }),
+          'Test und Retry prüfen ausschließlich den lokalen Status; keine Verbindung wird aufgebaut.');
+        return;
+      }
+      if (act === 'settings-save') {
+        p28Form('Einstellungen speichern', [
+          ['key', 'Schlüssel', 'text', true, 'archsec.posture.threshold'],
+          ['value', 'Wert', 'text', true], p28ReasonField()
+        ], async p => p28Api(P28_API + '/settings', { method: 'POST',
+          body: JSON.stringify({ updates: { [p.key]: Number(p.value) }, reason: p.reason }) }),
+          'Hart deaktivierte Flags bleiben schreibgeschützt.');
+        return;
+      }
+      if (act === 'approve') {
+        p28Form('Freigabe entscheiden', [
+          ['decision', 'Entscheidung (approved/rejected)', 'text', true, 'approved'],
+          p28ReasonField()
+        ], async p => p28Api(P28_API + '/approvals/' + encodeURIComponent(id) + '/decide',
+          { method: 'POST', body: JSON.stringify({ decision: p.decision, reason: p.reason }) }),
+          'Freigaben erzeugen keine automatische Architekturänderung.');
+        return;
+      }
+      if (act === 'entity-create') {
+        const spec = P28_ENTITY_FORMS[table];
+        if (!spec) throw new Error('Unbekannte Entitätsart');
+        if (!can(spec.perm)) throw new Error('Keine Berechtigung für diese Entität');
+        p28Form(spec.title + ' anlegen', spec.fields.concat([p28ReasonField()]), async p => {
+          const data = {};
+          spec.fields.forEach(f => {
+            const key = Array.isArray(f) ? f[0] : f.id;
+            if (p[key] === '' || p[key] == null) return;
+            data[key] = p[key];
+          });
+          return p28Api(P28_API + '/entities/' + encodeURIComponent(table), { method: 'POST',
+            body: JSON.stringify({ data: data, reason: p.reason }) });
+        }, 'Nur P28-Eigendaten; fremde Fachdaten werden nicht dupliziert.');
+      }
+    } catch (err) {
+      toast(err.message || 'Aktion fehlgeschlagen', 'err');
+    }
+  }
+
+  function p28Info(title, data, preferred) {
+    return p28DataPanel(title, data, preferred);
+  }
+
+  document.addEventListener('input', async e => {
+    if (!e.target || !e.target.dataset || e.target.dataset.p28Filter === undefined) return;
+    S.p28Filter = e.target.value.trim();
+    if (S.viewRefresh) await S.viewRefresh();
+  });
+
+  document.addEventListener('click', async e => {
+    const target = e.target.closest('[data-p28]');
+    if (!target) return;
+    e.preventDefault();
+    await handleP28Click(target);
+  });
+
+  document.addEventListener('submit', async e => {
+    if (!e.target || e.target.id !== 'p28-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#p28-form [data-p28-field]').forEach(field => {
+      payload[field.dataset.p28Field] = field.value.trim();
+    });
+    const fn = S.p28Submit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.p28Submit = null;
+      toast('P28-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
+  });
+
   document.addEventListener('click', async e => {
     const target = e.target.closest('[data-p31]');
     if (!target) return;
@@ -17585,6 +18413,651 @@
   });
   $('#global-search').addEventListener('focus', () => {
     if ($('#global-search').value.trim().length >= 2) runSearch($('#global-search').value);
+  });
+
+  // ---------- P29 – SUPPLY CHAIN RISK CENTER ----------
+  // P29 ist eine ausdrückliche Neuspezifikation. Es referenziert P18/P19/P25/
+  // P27/P17/P11/P12 ausschließlich über UIDs, übernimmt keine Ownership und
+  // besitzt keine externen Feeds, keine Signatur- oder Provenance-Prüfung,
+  // keine automatischen Sanktionen, keine Patch-Empfehlung und keinen
+  // ausgehenden Netzwerkzugriff. Fehlende Werte sind immer missing.
+  const P29_API = '/api/supply-chain-risk';
+  const P29_BOUNDARY = 'P29 ist eine Neuspezifikation ohne historische Planung. UID-Referenzen auf P18/P19/P25/P27/P17/P11/P12 ändern keine fremden Daten. Kein Netzwerkzugriff, keine externen Feeds, keine Signaturprüfung, keine Provenance-Verifikation, keine automatischen Sanktionen, keine automatische Patch-Empfehlung, keine externe KI. Externe Artefakte bleiben prepared_unverified; fehlende Daten sind missing.';
+  const P29_ENTITY_FORMS = {
+    'p29_suppliers': { perm: 'supply.supplier.manage', title: 'Lieferant',
+      fields: [['title', 'Name', 'text', true], ['country', 'Land', 'text', false],
+        ['tier', 'Tier', 'text', false], ['criticality', 'Kritikalität', 'text', false, 'unknown'],
+        ['contact_ref', 'Kontakt-UID (P19)', 'text', false], ['status', 'Status', 'text', false, 'active']] },
+    'p29_supplier_assessments': { perm: 'supply.supplier.manage', title: 'Lieferantenbewertung',
+      fields: [['title', 'Titel', 'text', true], ['supplier_uid', 'Lieferanten-UID', 'text', true],
+        ['score', 'Score', 'text', false], ['scope', 'Scope', 'text', false]] },
+    'p29_products': { perm: 'supply.product.manage', title: 'Produkt',
+      fields: [['title', 'Produkt', 'text', true], ['version', 'Version', 'text', false],
+        ['supplier_uid', 'Lieferanten-UID', 'text', false], ['status', 'Status', 'text', false, 'active']] },
+    'p29_components': { perm: 'supply.component.manage', title: 'Komponente',
+      fields: [['title', 'Komponente', 'text', true], ['version', 'Version', 'text', false],
+        ['supplier_uid', 'Lieferanten-UID', 'text', false], ['license', 'Lizenz', 'text', false],
+        ['ref_uid', 'P18-Asset-UID', 'text', false]] },
+    'p29_dependencies': { perm: 'supply.dependency.manage', title: 'Abhängigkeit',
+      fields: [['title', 'Titel', 'text', true], ['source_uid', 'Quell-UID', 'text', true],
+        ['target_uid', 'Ziel-UID', 'text', true], ['dependency_type', 'Typ', 'text', false, 'runtime']] },
+    'p29_artifacts': { perm: 'supply.artifact.manage', title: 'Artefakt',
+      fields: [['title', 'Artefakt', 'text', true], ['artifact_type', 'Typ', 'text', false, 'package'],
+        ['hash_value', 'Hashreferenz', 'text', false], ['digest_algorithm', 'Algorithmus', 'text', false, 'sha256']] },
+    'p29_artifact_hashes': { perm: 'supply.artifact.manage', title: 'Hashreferenz',
+      fields: [['title', 'Titel', 'text', true], ['artifact_uid', 'Artefakt-UID', 'text', true],
+        ['hash_value', 'Hash', 'text', true], ['digest_algorithm', 'Algorithmus', 'text', false, 'sha256']] },
+    'p29_declarations': { perm: 'supply.declaration.manage', title: 'Komponentenliste',
+      fields: [['title', 'Titel', 'text', true], ['scope', 'Scope', 'text', false],
+        ['format', 'Format', 'text', false, 'local_json'], ['status', 'Status', 'text', false, 'declared_unverified']] },
+    'p29_declaration_items': { perm: 'supply.declaration.manage', title: 'Listeneintrag',
+      fields: [['title', 'Komponente', 'text', true], ['declaration_uid', 'Listen-UID', 'text', true],
+        ['component_uid', 'Komponenten-UID', 'text', false], ['version', 'Version', 'text', false],
+        ['license', 'Lizenz', 'text', false]] },
+    'p29_access_refs': { perm: 'supply.access.manage', title: 'Zugriffsreferenz',
+      fields: [['title', 'Titel', 'text', true], ['identity_uid', 'P19-Identitäts-UID', 'text', true],
+        ['supplier_uid', 'Lieferanten-UID', 'text', false], ['access_type', 'Zugriffsart', 'text', false],
+        ['expires_at', 'Ablaufdatum', 'text', false]] },
+    'p29_risks': { perm: 'supply.risk.manage', title: 'Lieferkettenrisiko',
+      fields: [['title', 'Risiko', 'text', true], ['supplier_uid', 'Lieferanten-UID', 'text', false],
+        ['component_uid', 'Komponenten-UID', 'text', false], ['risk_level', 'Stufe', 'text', false, 'medium'],
+        ['likelihood', 'Eintrittswahrscheinlichkeit', 'text', false, 'unknown'],
+        ['impact', 'Auswirkung', 'text', false, 'unknown'], ['status', 'Status', 'text', false, 'open']] },
+    'p29_risk_treatments': { perm: 'supply.risk.manage', title: 'Risikobehandlung',
+      fields: [['title', 'Maßnahme', 'text', true], ['risk_uid', 'Risiko-UID', 'text', true],
+        ['owner', 'Verantwortlich', 'text', false], ['due_at', 'Fällig', 'text', false]] },
+    'p29_incidents': { perm: 'supply.incident.manage', title: 'Incident',
+      fields: [['title', 'Incident', 'text', true], ['supplier_uid', 'Lieferanten-UID', 'text', false],
+        ['component_uid', 'Komponenten-UID', 'text', false], ['severity', 'Schwere', 'text', false, 'unknown'],
+        ['status', 'Status', 'text', false, 'open']] },
+    'p29_incident_impacts': { perm: 'supply.incident.manage', title: 'Auswirkung',
+      fields: [['title', 'Auswirkung', 'text', true], ['incident_uid', 'Incident-UID', 'text', true],
+        ['business_service_ref', 'P25-Service-UID', 'text', false], ['asset_uid', 'P18-Asset-UID', 'text', false]] },
+    'p29_reviews': { perm: 'supply.review.manage', title: 'Review',
+      fields: [['title', 'Review', 'text', true], ['supplier_uid', 'Lieferanten-UID', 'text', false],
+        ['reviewer', 'Prüfer', 'text', false], ['review_date', 'Datum', 'text', false],
+        ['review_status', 'Status', 'text', false, 'documented']] },
+    'p29_review_findings': { perm: 'supply.review.manage', title: 'Feststellung',
+      fields: [['title', 'Feststellung', 'text', true], ['review_uid', 'Review-UID', 'text', true],
+        ['severity', 'Schwere', 'text', false, 'unknown'], ['status', 'Status', 'text', false, 'open']] },
+    'p29_exceptions': { perm: 'supply.exception.manage', title: 'Ausnahme',
+      fields: [['title', 'Ausnahme', 'text', true], ['supplier_uid', 'Lieferanten-UID', 'text', false],
+        ['expires_at', 'Ablaufdatum', 'text', false], ['approver', 'Freigeber', 'text', false],
+        ['status', 'Status', 'text', false, 'open']] },
+    'p29_exception_conditions': { perm: 'supply.exception.manage', title: 'Bedingung',
+      fields: [['title', 'Bedingung', 'text', true], ['exception_uid', 'Ausnahme-UID', 'text', true],
+        ['due_at', 'Fällig', 'text', false], ['status', 'Status', 'text', false, 'open']] },
+    'p29_evidence_refs': { perm: 'supply.evidence.manage', title: 'Evidenzreferenz',
+      fields: [['title', 'Evidenz', 'text', true], ['ref_uid', 'P17-UID', 'text', false],
+        ['source_ref', 'Quellreferenz', 'text', false], ['status', 'Status', 'text', false, 'documented']] },
+    'p29_evidence_links': { perm: 'supply.evidence.manage', title: 'Evidenzverknüpfung',
+      fields: [['title', 'Verknüpfung', 'text', true], ['evidence_uid', 'Evidenz-UID', 'text', true],
+        ['subject_uid', 'Subjekt-UID', 'text', false], ['target_uid', 'Ziel-UID', 'text', false]] },
+    'p29_changes': { perm: 'supply.change.manage', title: 'Änderung',
+      fields: [['title', 'Änderung', 'text', true], ['change_type', 'Typ', 'text', false, 'documented'],
+        ['scope', 'Scope', 'text', false], ['status', 'Status', 'text', false, 'documented']] },
+    'p29_references': { perm: 'supply.reference.manage', title: 'Modul-UID-Referenz',
+      fields: [['title', 'Titel', 'text', true], ['source_module', 'Modul', 'text', true],
+        ['ref_uid', 'Fremd-UID', 'text', true], ['source_ref', 'Tabelle/Feld', 'text', false]] },
+    'p29_gaps': { perm: 'supply.change.manage', title: 'Lücke',
+      fields: [['title', 'Lücke', 'text', true], ['severity', 'Schwere', 'text', false, 'unknown'],
+        ['recommendation', 'Empfehlung', 'text', false], ['status', 'Status', 'text', false, 'open']] }
+  };
+  const P29_VIEW_REPORT = {
+    'supply-command-center': 'executive_supply_brief', 'supply-sources': 'supplier_register',
+    'supply-connectors': 'declaration_register', 'supply-connector-tests': 'declaration_register',
+    'supply-suppliers': 'supplier_register', 'supply-products': 'product_component_inventory',
+    'supply-components': 'product_component_inventory', 'supply-dependencies': 'dependency_map',
+    'supply-artifacts': 'artifact_hash_register', 'supply-declarations': 'declaration_register',
+    'supply-access-references': 'access_reference_review', 'supply-risks': 'supplier_risk_register',
+    'supply-incidents': 'incident_register', 'supply-reviews': 'review_findings',
+    'supply-exceptions': 'exception_register', 'supply-posture': 'supplier_risk_register',
+    'supply-evidence': 'supplier_risk_register', 'supply-changes': 'executive_supply_brief',
+    'supply-references': 'supplier_register', 'supply-search': 'supplier_register',
+    'supply-reports': 'executive_supply_brief', 'supply-audit': 'executive_supply_brief',
+    'supply-settings': 'supplier_risk_register', 'supply-export': 'executive_supply_brief'
+  };
+  const P29_REPORT_TYPES = [
+    'supplier_register', 'product_component_inventory', 'dependency_map',
+    'artifact_hash_register', 'declaration_register', 'access_reference_review',
+    'supplier_risk_register', 'incident_register', 'review_findings',
+    'exception_register', 'executive_supply_brief'
+  ];
+  S.p29Rows = S.p29Rows || {};
+
+  function p29Text(value) {
+    return value == null || value === '' ? '–' : String(value);
+  }
+  function p29Items(data) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.items)) return data.items;
+    return [];
+  }
+  function p29Object(data) {
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  }
+  function p29Head(title, sub, actions) {
+    return '<div class="page-head"><div><h1>' + esc(title) + '</h1><p class="muted">' + esc(sub) + '</p></div>' +
+      '<div class="row-actions">' + (actions || []).join('') + '</div></div>';
+  }
+  function p29Panel(title, body) {
+    return '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
+  }
+  function p29Note(data, key) {
+    const value = p29Object(data)[key || 'note'];
+    return value ? '<div class="cmd-note">' + esc(value) + '</div>' : '';
+  }
+  function p29Boundary() {
+    return '<div class="notice critical">' + esc(P29_BOUNDARY) + '</div>';
+  }
+  function p29Btn(act, id, title, extra) {
+    return '<button class="btn ghost small" type="button" data-p29="' + esc(act) + '"' +
+      (id ? ' data-id="' + esc(id) + '"' : '') + (extra || '') + '>' + esc(title) + '</button>';
+  }
+  function p29Refresh() {
+    return p29Btn('refresh', '', 'Aktualisieren');
+  }
+  function p29Overview(data) {
+    const o = p29Object(data);
+    return '<div class="grid four">' + [
+      ['Schema', o.schema_version], ['P29-Tabellen', o.p29_tables], ['Views', o.views],
+      ['Berichtstypen', o.report_types], ['Lieferanten', o.suppliers], ['Produkte', o.products],
+      ['Komponenten', o.components], ['Risiken offen', o.risks_open], ['Posture', o.posture]
+    ].map(pair => card(pair[0], p29Text(pair[1]), '', 'cyan')).join('') + '</div>' + p29Note(data);
+  }
+  function p29Matches(row, filter) {
+    if (!filter) return true;
+    return JSON.stringify(row || {}).toLowerCase().indexOf(filter.toLowerCase()) >= 0;
+  }
+  function p29Table(data, preferred) {
+    const rows = p29Items(data).filter(r => p29Matches(r, S.p29Filter || ''));
+    let keys = (preferred || []).slice();
+    rows.slice(0, 8).forEach(r => Object.keys(r || {}).forEach(k => {
+      if (keys.length < 8 && keys.indexOf(k) < 0 && ['id', 'created_at', 'updated_at'].indexOf(k) < 0) keys.push(k);
+    }));
+    if (!keys.length) keys = rows.length ? Object.keys(rows[0]).slice(0, 8) : ['status'];
+    const cols = keys.map(k => ({ t: k.replace(/_/g, ' '),
+      r: row => esc(p29Text(row[k]).slice(0, 120)) }));
+    cols.push({ t: 'Details', r: row => {
+      const uid = row.supplier_uid || row.product_uid || row.component_uid || row.dependency_uid ||
+        row.artifact_uid || row.declaration_uid || row.access_uid || row.risk_uid ||
+        row.incident_uid || row.review_uid || row.exception_uid || row.evidence_uid ||
+        row.change_uid || row.metric_uid || row.source_uid || row.connector_uid ||
+        row.test_uid || row.score_uid || row.reference_uid || row.report_uid || row.uid || row.id;
+      if (uid == null) return '–';
+      S.p29Rows[String(uid)] = row;
+      return p29Btn('detail', String(uid), 'Ansehen');
+    } });
+    return table(cols, rows, { empty: S.p29Filter ? 'Keine Treffer für diesen Filter' : 'Keine Einträge' });
+  }
+  function p29Metrics(data) {
+    const rows = p29Items(data).filter(r => r && (r.metric_uid || r.value_kind) &&
+      p29Matches(r, S.p29Filter || ''));
+    const cols = [
+      { t: 'Kennzahl', r: r => esc(p29Text(r.metric_uid || r.key)) },
+      { t: 'Wert', r: r => esc(p29Text(r.value == null ? r.value_text : r.value).slice(0, 60)) },
+      { t: 'Wertart', r: r => esc(p29Text(r.value_kind)) },
+      { t: 'Verfügbar', r: r => esc(p29Text(r.data_available)) },
+      { t: 'Quelle', r: r => esc((r.sources || []).map(s => p29Text(s.module || s.source_module)).join(', ')) },
+      { t: 'Limitationen', r: r => esc((r.limitations || []).map(x => p29Text(x)).join(' ').slice(0, 90)) }
+    ];
+    return table(cols, rows, { empty: 'Keine Kennzahlen' }) +
+      (p29Object(data).missing_metrics && p29Object(data).missing_metrics.length ?
+        '<div class="cmd-note">missing: ' + esc(p29Object(data).missing_metrics.join(', ')) + '</div>' : '') +
+      p29Note(data);
+  }
+  function p29DataPanel(title, data, preferred) {
+    const rows = p29Items(data);
+    const isMetrics = rows.length > 0 && rows.some(r => r && (r.metric_uid || r.value_kind));
+    return p29Panel(title, isMetrics ? p29Metrics(data) : p29Table(data, preferred) + p29Note(data));
+  }
+  function p29Form(title, fields, submitFn, sub) {
+    S.p29Submit = submitFn;
+    const body = fields.map(f => {
+      const id = Array.isArray(f) ? f[0] : f.id;
+      const label = Array.isArray(f) ? f[1] : f.label;
+      const type = Array.isArray(f) ? f[2] : f.type;
+      const required = Array.isArray(f) ? !!f[3] : !!f.required;
+      const value = (Array.isArray(f) ? f[4] : f.value) == null ? '' : String(Array.isArray(f) ? f[4] : f.value);
+      const input = (type === 'textarea' || type === 'json')
+        ? '<textarea data-p29-field="' + esc(id) + '" rows="4"' + (required ? ' required' : '') + '>' + esc(value) + '</textarea>'
+        : '<input type="' + (type === 'number' ? 'number' : 'text') + '" data-p29-field="' + esc(id) +
+          '" value="' + esc(value) + '"' + (required ? ' required' : '') + '>';
+      return '<label class="field"><span>' + esc(label) + (required ? ' *' : '') + '</span>' + input + '</label>';
+    }).join('');
+    openModal('<div class="modal-heading"><div><h2>' + esc(title) + '</h2>' +
+      (sub ? '<p class="muted">' + esc(sub) + '</p>' : '') + '</div>' +
+      '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+      '<form id="p29-form" class="qa-form">' + body +
+      '<div class="notice">Alle Änderungen werden begründet und auditiert. Es gibt keine automatische Sanktion, keine Patch-Empfehlung, keine externe Kommunikation und keine Ownership-Übernahme.</div>' +
+      '<div class="row-actions"><button class="btn ghost small" type="button" data-act="close-modal">Abbrechen</button>' +
+      '<button class="btn primary small" type="submit">Speichern und auditieren</button></div></form>');
+  }
+  function p29ReasonField() {
+    return ['reason', 'Begründung', 'textarea', true];
+  }
+  function p29FilterBar() {
+    return '<label class="field p29-filter"><span>Filter (Titel, UID, Status)</span>' +
+      '<input type="text" data-p29-filter value="' + esc(S.p29Filter || '') +
+      '" placeholder="Filterbegriff"></label>';
+  }
+  async function p29Render(title, sub, actions, paths, renderer) {
+    const load = async () => {
+      try {
+        const resolved = typeof paths === 'function' ? paths() : paths;
+        const values = await Promise.all(resolved.map(path => p29Api(path)));
+        const node = $('#p29-content');
+        if (node) node.innerHTML = renderer.apply(null, values) + p29Boundary();
+      } catch (e) {
+        const node = $('#p29-content');
+        if (node) node.innerHTML = errorState(e.message);
+      }
+    };
+    $('#main').innerHTML = p29Head(title, sub, [p29Refresh()].concat(actions || [])) +
+      p29FilterBar() + '<div id="p29-content">' + loading() + '</div>';
+    S.viewRefresh = load;
+    await load();
+  }
+  function p29EntityBtn(table, title) {
+    const spec = P29_ENTITY_FORMS[table];
+    if (!spec || !can(spec.perm)) return '';
+    return p29Btn('entity-create', table, title, ' data-table="' + esc(table) + '"');
+  }
+
+  const P29_SPECS = {
+    'supply-command-center': {
+      title: 'Supply Command Center', sub: 'Lokaler Überblick mit Inventar, Posture und Audit.',
+      paths: [P29_API + '/overview', P29_API + '/metrics', P29_API + '/posture', P29_API + '/audit?limit=100'],
+      actions: () => [can('supply.posture.manage') ? p29Btn('recalculate', '', 'Kennzahlen neu berechnen') : '',
+        can('supply.posture.manage') ? p29Btn('analyze', '', 'Lokale Analyse') : '',
+        can('supply.settings.manage') ? p29Btn('approve', '', 'Freigabe entscheiden') : ''],
+      render: (overview, metrics, posture, audit) => p29Overview(overview) + '<div class="grid two">' +
+        p29DataPanel('Kennzahlen', metrics) + p29DataPanel('Lokale Posture', posture) + '</div>' +
+        p29DataPanel('Audit', audit, ['action', 'actor', 'entity', 'created_at'])
+    },
+    'supply-sources': {
+      title: 'Sources & Local References', sub: 'Lokal dokumentierte Quellen, keine externen Feeds.',
+      paths: [P29_API + '/sources?limit=300'],
+      actions: () => [can('supply.source.manage') ? p29Btn('source-import', '', 'Lokales Dokument importieren') : ''],
+      render: sources => p29DataPanel('Quellen', sources, ['title', 'status', 'source_type', 'source_ref'])
+    },
+    'supply-connectors': {
+      title: 'Connectors', sub: 'Vorbereitete Connectoren, nie verifiziert und ohne Netzwerkaufruf.',
+      paths: [P29_API + '/connectors?limit=300'],
+      actions: () => [can('supply.connector.manage') ? p29Btn('connector-create', '', 'Connector vorbereiten') : '',
+        can('supply.connector.manage') ? p29Btn('connector-test', '', 'Status dokumentieren') : ''],
+      render: connectors => p29DataPanel('Connectoren', connectors,
+        ['title', 'status', 'kind', 'enabled', 'verified', 'network_calls'])
+    },
+    'supply-connector-tests': {
+      title: 'Connector Tests', sub: 'Lokale Statusdokumentation ohne Verbindung aufzubauen.',
+      paths: [P29_API + '/connector-tests?limit=300'],
+      actions: () => [can('supply.connector.manage') ? p29Btn('connector-test', '', 'Status dokumentieren') : ''],
+      render: tests => p29DataPanel('Tests', tests, ['title', 'connector_uid', 'result', 'checked', 'network_calls'])
+    },
+    'supply-suppliers': {
+      title: 'Suppliers', sub: 'Lieferanten und lokale Bewertungen.',
+      paths: [P29_API + '/suppliers', P29_API + '/entities/p29_suppliers?limit=300'],
+      actions: () => [p29EntityBtn('p29_suppliers', 'Lieferant anlegen'),
+        p29EntityBtn('p29_supplier_assessments', 'Bewertung anlegen')],
+      render: (metric, items) => p29DataPanel('Lieferanten', items, ['title', 'country', 'tier', 'status']) + p29Note(metric)
+    },
+    'supply-products': {
+      title: 'Products', sub: 'Produkte des lokalen Lieferketteninventars.',
+      paths: [P29_API + '/products', P29_API + '/entities/p29_products?limit=300'],
+      actions: () => [p29EntityBtn('p29_products', 'Produkt anlegen')],
+      render: (metric, items) => p29DataPanel('Produkte', items, ['title', 'version', 'supplier_uid', 'status']) + p29Note(metric)
+    },
+    'supply-components': {
+      title: 'Components', sub: 'Komponenten mit UID-Referenzen auf P18/P19.',
+      paths: [P29_API + '/components', P29_API + '/entities/p29_components?limit=300'],
+      actions: () => [p29EntityBtn('p29_components', 'Komponente anlegen')],
+      render: (metric, items) => p29DataPanel('Komponenten', items, ['title', 'version', 'supplier_uid', 'license']) + p29Note(metric)
+    },
+    'supply-dependencies': {
+      title: 'Dependencies', sub: 'Lokal deklarierte Abhängigkeitsrelationen.',
+      paths: [P29_API + '/dependencies', P29_API + '/entities/p29_dependencies?limit=300'],
+      actions: () => [p29EntityBtn('p29_dependencies', 'Abhängigkeit anlegen')],
+      render: (metric, items) => p29DataPanel('Abhängigkeiten', items, ['title', 'source_uid', 'target_uid', 'dependency_type']) + p29Note(metric)
+    },
+    'supply-artifacts': {
+      title: 'Artifacts & Hashes', sub: 'Artefakt-Hashreferenzen ohne Signaturprüfung.',
+      paths: [P29_API + '/artifacts', P29_API + '/entities/p29_artifacts?limit=300'],
+      actions: () => [p29EntityBtn('p29_artifacts', 'Artefakt anlegen'),
+        p29EntityBtn('p29_artifact_hashes', 'Hashreferenz anlegen')],
+      render: (metric, items) => p29DataPanel('Artefakte', items, ['title', 'artifact_type', 'hash_value', 'status']) + p29Note(metric)
+    },
+    'supply-declarations': {
+      title: 'Component Declarations', sub: 'Lokale Komponentenlisten, nicht verifizierte SBOM-Äquivalente.',
+      paths: [P29_API + '/declarations', P29_API + '/entities/p29_declarations?limit=300'],
+      actions: () => [p29EntityBtn('p29_declarations', 'Liste anlegen'),
+        p29EntityBtn('p29_declaration_items', 'Eintrag anlegen')],
+      render: (metric, items) => p29DataPanel('Komponentenlisten', items, ['title', 'verification_status', 'status']) + p29Note(metric)
+    },
+    'supply-access-references': {
+      title: 'Access References', sub: 'Third-Party-Zugriffe als UID-Referenzen auf P19.',
+      paths: [P29_API + '/access-references', P29_API + '/entities/p29_access_refs?limit=300'],
+      actions: () => [p29EntityBtn('p29_access_refs', 'Referenz anlegen')],
+      render: (metric, items) => p29DataPanel('Zugriffsreferenzen', items, ['title', 'identity_uid', 'supplier_uid', 'expires_at']) + p29Note(metric)
+    },
+    'supply-risks': {
+      title: 'Supply Risks', sub: 'Lokale, deterministische Lieferkettenrisiken.',
+      paths: [P29_API + '/risks', P29_API + '/entities/p29_risks?limit=300'],
+      actions: () => [p29EntityBtn('p29_risks', 'Risiko anlegen'),
+        p29EntityBtn('p29_risk_treatments', 'Behandlung anlegen')],
+      render: (metric, items) => p29DataPanel('Risiken', items, ['title', 'supplier_uid', 'risk_level', 'status']) + p29Note(metric)
+    },
+    'supply-incidents': {
+      title: 'Incidents', sub: 'Dokumentierte Lieferanten-/Komponentenincidents.',
+      paths: [P29_API + '/incidents', P29_API + '/entities/p29_incidents?limit=300'],
+      actions: () => [p29EntityBtn('p29_incidents', 'Incident anlegen'),
+        p29EntityBtn('p29_incident_impacts', 'Auswirkung anlegen')],
+      render: (metric, items) => p29DataPanel('Incidents', items, ['title', 'supplier_uid', 'severity', 'status']) + p29Note(metric)
+    },
+    'supply-reviews': {
+      title: 'Reviews', sub: 'Lieferantenreviews und Feststellungen aus lokaler Dokumentation.',
+      paths: [P29_API + '/reviews', P29_API + '/entities/p29_reviews?limit=300'],
+      actions: () => [p29EntityBtn('p29_reviews', 'Review anlegen'),
+        p29EntityBtn('p29_review_findings', 'Feststellung anlegen')],
+      render: (metric, items) => p29DataPanel('Reviews', items, ['title', 'supplier_uid', 'reviewer', 'review_status']) + p29Note(metric)
+    },
+    'supply-exceptions': {
+      title: 'Exceptions', sub: 'Ausnahmen mit Bedingungen und Ablaufdatum, ohne Automatik.',
+      paths: [P29_API + '/exceptions', P29_API + '/entities/p29_exceptions?limit=300'],
+      actions: () => [p29EntityBtn('p29_exceptions', 'Ausnahme anlegen'),
+        p29EntityBtn('p29_exception_conditions', 'Bedingung anlegen')],
+      render: (metric, items) => p29DataPanel('Ausnahmen', items, ['title', 'supplier_uid', 'expires_at', 'status']) + p29Note(metric)
+    },
+    'supply-posture': {
+      title: 'Local Posture', sub: 'Deterministische Bewertung ohne externe KI.',
+      paths: [P29_API + '/posture', P29_API + '/posture/history', P29_API + '/entities/p29_posture_scores?limit=300'],
+      actions: () => [can('supply.posture.manage') ? p29Btn('assess', '', 'Posture bewerten') : ''],
+      render: (posture, history, items) => p29DataPanel('Posture', posture) +
+        '<div class="grid two">' + p29DataPanel('Historie', history, ['value', 'value_kind', 'created_at']) +
+        p29DataPanel('Bewertungen', items, ['title', 'value', 'value_kind', 'data_available']) + '</div>'
+    },
+    'supply-evidence': {
+      title: 'Evidence References', sub: 'Evidenzreferenzen und Verknüpfungen ohne Beweismittel zu erfinden.',
+      paths: [P29_API + '/evidence', P29_API + '/evidence/links', P29_API + '/entities/p29_evidence_refs?limit=300'],
+      actions: () => [p29EntityBtn('p29_evidence_refs', 'Evidenz anlegen'),
+        p29EntityBtn('p29_evidence_links', 'Verknüpfung anlegen')],
+      render: (evidence, links, items) => '<div class="grid two">' +
+        p29DataPanel('Referenzen', items, ['title', 'ref_uid', 'source_ref']) +
+        p29DataPanel('Verknüpfungen', links, ['title', 'subject_uid', 'target_uid']) + '</div>' + p29Note(evidence)
+    },
+    'supply-changes': {
+      title: 'Change History', sub: 'Änderungshistorie mit Auswirkungen und ohne Automatik.',
+      paths: [P29_API + '/changes', P29_API + '/entities/p29_changes?limit=300'],
+      actions: () => [p29EntityBtn('p29_changes', 'Änderung anlegen')],
+      render: (metric, items) => p29DataPanel('Änderungen', items, ['title', 'change_type', 'status']) + p29Note(metric)
+    },
+    'supply-references': {
+      title: 'Module UID References', sub: 'UID-Referenzen auf P18/P19/P25/P27/P17/P11/P12.',
+      paths: [P29_API + '/references', P29_API + '/entities/p29_references?limit=300'],
+      actions: () => [p29EntityBtn('p29_references', 'UID-Referenz anlegen')],
+      render: (refs, items) => p29DataPanel('Referenzen', items, ['title', 'source_module', 'ref_uid', 'source_ref']) + p29Note(refs)
+    },
+    'supply-search': {
+      title: 'Local Search', sub: 'Suche ausschließlich in lokal dokumentierten P29-Daten.',
+      paths: () => [P29_API + '/search?q=' + encodeURIComponent(S.p29Filter && S.p29Filter.length >= 2 ? S.p29Filter : 'supply') +
+        '&limit=300'],
+      render: result => p29DataPanel('Suchergebnisse', result, ['title', '_table', '_uid', 'status']) + p29Note(result)
+    },
+    'supply-reports': {
+      title: 'Reporting & Export', sub: '11 Berichtstypen in JSON, CSV und PDF mit Audit.',
+      paths: [P29_API + '/reports/catalog', P29_API + '/reports?limit=200', P29_API + '/export-audit?limit=200'],
+      actions: () => [can('supply.export') ? p29Btn('report-generate', '', 'Bericht erstellen') : ''],
+      render: (catalog, reports, audit) => '<div class="grid two">' +
+        p29DataPanel('Berichtstypen', catalog, ['type', 'description']) +
+        p29DataPanel('Berichte', reports, ['title', 'report_type', 'format', 'rows']) + '</div>' +
+        p29DataPanel('Export-Audit', audit, ['report_uid', 'format', 'rows', 'bytes'])
+    },
+    'supply-audit': {
+      title: 'Audit Trail', sub: 'Begründete und auditable Änderungen des Supply Chain Risk Centers.',
+      paths: [P29_API + '/audit?limit=300'],
+      render: audit => p29DataPanel('Audit', audit, ['action', 'actor', 'entity', 'entity_id', 'reason', 'created_at'])
+    },
+    'supply-settings': {
+      title: 'Settings', sub: 'Auditierbare Konfiguration und sechs hart deaktivierte Flags.',
+      paths: [P29_API + '/settings', P29_API + '/settings/hard-boundaries', P29_API + '/audit?limit=200'],
+      actions: () => [can('supply.settings.manage') ? p29Btn('settings-save', '', 'Einstellungen speichern') : ''],
+      render: (settings, boundaries, audit) => p29Panel('Konfiguration',
+        p29Table(settings, ['key', 'value_text', 'status']) + p29Note(boundaries, 'note')) +
+        p29DataPanel('Audit', audit, ['action', 'actor', 'entity', 'created_at'])
+    },
+    'supply-export': {
+      title: 'Export Audit', sub: 'Protokollierte Exporte mit X-Report-Uid.',
+      paths: [P29_API + '/export-audit?limit=300', P29_API + '/reports?limit=200'],
+      render: (audit, reports) => p29DataPanel('Export-Audit', audit, ['report_uid', 'format', 'rows', 'bytes']) +
+        p29DataPanel('Berichte', reports, ['title', 'report_type', 'format', 'rows'])
+    }
+  };
+
+  P29_VIEW_IDS.forEach(id => {
+    const spec = P29_SPECS[id];
+    VIEWS[id] = async function () {
+      const actions = (spec.actions() || []).filter(Boolean);
+      if (can('supply.export')) actions.push(p29Btn('export', '', 'Export'));
+      return p29Render(spec.title, spec.sub, actions, spec.paths, spec.render);
+    };
+  });
+
+  const P29_ACTION_PERMS = {
+    'refresh': 'supply.view', 'export': 'supply.export', 'report-generate': 'supply.export',
+    'recalculate': 'supply.posture.manage', 'assess': 'supply.posture.manage',
+    'analyze': 'supply.posture.manage', 'settings-save': 'supply.settings.manage',
+    'source-import': 'supply.source.manage', 'connector-create': 'supply.connector.manage',
+    'connector-test': 'supply.connector.manage', 'approve': 'supply.settings.manage',
+    'detail': 'supply.view'
+  };
+
+  function p29Api(path, opts) {
+    return api(path, opts);
+  }
+  async function p29DownloadReport(payload) {
+    let res;
+    try {
+      res = await fetch(P29_API + '/reports/generate', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + S.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {
+      toast('Bericht nicht verfügbar: ' + e.message, 'err');
+      return;
+    }
+    if (!res.ok) {
+      let detail = 'HTTP ' + res.status;
+      try { const body = await res.json(); detail = body.detail || detail; } catch (_) {}
+      toast(typeof detail === 'string' ? detail : JSON.stringify(detail), 'err');
+      return;
+    }
+    const uid = res.headers.get('X-Report-Uid') || 'report';
+    const blob = await res.blob();
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = uid + '.' + String(payload.format || 'json');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 2000);
+    toast('Bericht erstellt und exportiert', 'ok');
+  }
+  function p29ExportForm(defaultType) {
+    p29Form('Bericht exportieren', [
+      ['report_type', 'Berichtstyp', 'text', true, defaultType || 'supplier_register'],
+      ['format', 'Format (json/csv/pdf)', 'text', true, 'csv'], p29ReasonField()
+    ], async p => p29DownloadReport({ report_type: p.report_type, format: p.format, reason: p.reason }),
+      'Echter Export über /reports/generate mit Audit und X-Report-Uid.');
+  }
+
+  async function handleP29Click(target) {
+    const act = target.dataset.p29 || '';
+    const id = target.dataset.id || '';
+    const table = target.dataset.table || '';
+    const required = P29_ACTION_PERMS[act];
+    if (required && !can(required)) {
+      toast('Keine Berechtigung für diese Aktion', 'err');
+      return;
+    }
+    try {
+      if (act === 'refresh') {
+        if (S.viewRefresh) await S.viewRefresh();
+        return;
+      }
+      if (act === 'detail') {
+        const row = S.p29Rows[id];
+        if (!row) throw new Error('Detail nicht verfügbar');
+        openModal('<div class="modal-heading"><div><h2>' + esc(id) +
+          '</h2><p class="muted">Lokal dokumentierte Daten</p></div>' +
+          '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+          '<pre>' + esc(JSON.stringify(row, null, 2)) + '</pre>');
+        return;
+      }
+      if (act === 'export') {
+        const current = location.hash.replace('#', '');
+        p29ExportForm(P29_VIEW_REPORT[current] || 'supplier_register');
+        return;
+      }
+      if (act === 'recalculate' || act === 'assess') {
+        const endpoint = act === 'assess' ? '/posture/assess' : '/recalculate';
+        p29Form(act === 'assess' ? 'Posture bewerten' : 'Kennzahlen neu berechnen',
+          [p29ReasonField()], async p => p29Api(P29_API + endpoint, { method: 'POST',
+            body: JSON.stringify({ reason: p.reason }) }),
+          'Deterministische lokale Bewertung; keine externe KI und keine automatische Änderung.');
+        return;
+      }
+      if (act === 'analyze') {
+        p29Form('Lokale Lieferkettenanalyse', [
+          ['question', 'Frage', 'textarea', true], p29ReasonField()
+        ], async p => {
+          const result = await p29Api(P29_API + '/analysis', { method: 'POST',
+            body: JSON.stringify({ question: p.question, reason: p.reason }) });
+          openModal('<div class="modal-heading"><div><h2>Lokale Analyse</h2><p class="muted">' +
+            esc(result.mode || 'local_deterministic') + '</p></div>' +
+            '<button class="btn ghost small" type="button" data-act="close-modal">Schließen</button></div>' +
+            '<div class="panel"><h2>Antwort</h2><p>' + esc(p29Text(result.answer)) + '</p>' +
+            '<h3>Quellen</h3><pre>' + esc(JSON.stringify(result.citations || [], null, 2)) + '</pre>' +
+            '<h3>Unsicherheiten</h3><pre>' + esc(JSON.stringify(result.uncertainties || [], null, 2)) + '</pre></div>');
+        }, 'Keine externe KI; Prompt-Injection wird geprüft und auditiert.');
+        return;
+      }
+      if (act === 'report-generate') {
+        p29Form('Bericht erstellen', [
+          ['report_type', 'Berichtstyp', 'text', true, 'supplier_register'],
+          ['format', 'Format (json/csv/pdf)', 'text', true, 'csv'],
+          ['period_from', 'Von', 'text', false], ['period_to', 'Bis', 'text', false],
+          p29ReasonField()
+        ], async p => p29DownloadReport({ report_type: p.report_type, format: p.format,
+          period_from: p.period_from, period_to: p.period_to, reason: p.reason }),
+          'Der Export wird mit X-Report-Uid protokolliert und als Anhang heruntergeladen.');
+        return;
+      }
+      if (act === 'source-import') {
+        p29Form('Lokales Dokument importieren', [
+          ['source', 'Quelle', 'text', true, 'manual'], ['source_ref', 'Quellreferenz', 'text', false],
+          ['document', 'Dokument (JSON)', 'json', true, '{"items":[]}'], p29ReasonField()
+        ], async p => {
+          let doc;
+          try { doc = JSON.parse(p.document); } catch (e) { throw new Error('Ungültiges JSON'); }
+          return p29Api(P29_API + '/sources/import', { method: 'POST',
+            body: JSON.stringify({ source: p.source, source_ref: p.source_ref,
+              document: doc, reason: p.reason }) });
+        }, 'Nur lokale Dokumente; keine externen Feeds.');
+        return;
+      }
+      if (act === 'connector-create') {
+        p29Form('Connector vorbereiten', [
+          ['kind', 'Art', 'text', true, 'reference'], ['provider', 'Anbieter', 'text', false],
+          ['account_ref', 'Kontoreferenz', 'text', true], ['auth_mode', 'Auth-Modus', 'text', false, 'unbekannt'],
+          ['endpoint_hint', 'Endpunkt-Hinweis', 'text', false], p29ReasonField()
+        ], async p => p29Api(P29_API + '/connectors', { method: 'POST',
+          body: JSON.stringify({ kind: p.kind, provider: p.provider, account_ref: p.account_ref,
+            auth_mode: p.auth_mode, endpoint_hint: p.endpoint_hint, reason: p.reason }) }),
+          'Der Connector bleibt prepared_unverified und führt keinen Netzwerkaufruf aus.');
+        return;
+      }
+      if (act === 'connector-test') {
+        const uid = id || (p29Items(await p29Api(P29_API + '/connectors?limit=300'))[0] || {}).connector_uid;
+        if (!uid) throw new Error('Kein Connector vorhanden');
+        p29Form('Connector-Status dokumentieren', [p29ReasonField()], async p => p29Api(
+          P29_API + '/connectors/' + encodeURIComponent(uid) + '/test', { method: 'POST',
+            body: JSON.stringify({ reason: p.reason }) }),
+          'Der Test prüft ausschließlich den lokalen Status; keine Verbindung wird aufgebaut.');
+        return;
+      }
+      if (act === 'settings-save') {
+        p29Form('Einstellungen speichern', [
+          ['key', 'Schlüssel', 'text', true, 'supply.risk.threshold'],
+          ['value', 'Wert', 'text', true], p29ReasonField()
+        ], async p => p29Api(P29_API + '/settings', { method: 'POST',
+          body: JSON.stringify({ updates: { [p.key]: Number(p.value) }, reason: p.reason }) }),
+          'Hart deaktivierte Flags bleiben schreibgeschützt.');
+        return;
+      }
+      if (act === 'approve') {
+        const approvals = p29Items(await p29Api(P29_API + '/approvals'));
+        const pending = approvals.find(a => a && a.status !== 'approved' && a.status !== 'rejected');
+        const uid = id || (pending || {}).approval_uid;
+        if (!uid) throw new Error('Keine offene Freigabe vorhanden');
+        p29Form('Freigabe entscheiden', [
+          ['decision', 'Entscheidung (approved/rejected)', 'text', true, 'approved'],
+          p29ReasonField()
+        ], async p => p29Api(P29_API + '/approvals/' + encodeURIComponent(uid) + '/decide',
+          { method: 'POST', body: JSON.stringify({ decision: p.decision, reason: p.reason }) }),
+          'Freigaben erzeugen keine automatische Lieferkettenänderung.');
+        return;
+      }
+      if (act === 'entity-create') {
+        const spec = P29_ENTITY_FORMS[table];
+        if (!spec) throw new Error('Unbekannte Entitätsart');
+        if (!can(spec.perm)) throw new Error('Keine Berechtigung für diese Entität');
+        p29Form(spec.title + ' anlegen', spec.fields.concat([p29ReasonField()]), async p => {
+          const data = {};
+          spec.fields.forEach(f => {
+            const key = Array.isArray(f) ? f[0] : f.id;
+            if (p[key] === '' || p[key] == null) return;
+            data[key] = p[key];
+          });
+          return p29Api(P29_API + '/entities/' + encodeURIComponent(table), { method: 'POST',
+            body: JSON.stringify({ data: data, reason: p.reason }) });
+        }, 'Nur P29-Eigendaten; fremde Fachdaten werden nicht dupliziert.');
+      }
+    } catch (err) {
+      toast(err.message || 'Aktion fehlgeschlagen', 'err');
+    }
+  }
+
+  document.addEventListener('input', async e => {
+    if (!e.target || !e.target.dataset || e.target.dataset.p29Filter === undefined) return;
+    S.p29Filter = e.target.value.trim();
+    if (S.viewRefresh) await S.viewRefresh();
+  });
+
+  document.addEventListener('click', async e => {
+    const target = e.target.closest('[data-p29]');
+    if (!target) return;
+    e.preventDefault();
+    await handleP29Click(target);
+  });
+
+  document.addEventListener('submit', async e => {
+    if (!e.target || e.target.id !== 'p29-form') return;
+    e.preventDefault();
+    const payload = {};
+    $$('#p29-form [data-p29-field]').forEach(field => {
+      payload[field.dataset.p29Field] = field.value.trim();
+    });
+    const fn = S.p29Submit;
+    if (typeof fn !== 'function') return;
+    try {
+      await fn(payload);
+      closeModal();
+      S.p29Submit = null;
+      toast('P29-Änderung gespeichert und auditiert', 'ok');
+      await route();
+    } catch (err) { toast(err.message || 'Speichern fehlgeschlagen', 'err'); }
   });
 
   if (localStorage.getItem('soc-collapsed') === '1') document.body.classList.add('sidebar-collapsed');

@@ -61,11 +61,12 @@ P31 hat ihn nicht verursacht und nicht behoben.
 
 ## Offene Punkte
 
-- P23 Network Intelligence, P28 Security Architecture und P29 Supply Chain
-  sind weiterhin nicht implementiert.
+- **Nachtrag:** P23, P28 und P29 sind inzwischen implementiert und integriert;
+  P28/P29 ausdrücklich als dokumentierte Neuspezifikation, nicht als Rekonstruktion.
 - Externe Intelligence-Feeds, Anbieter-Verifizierung und externe KI sind nicht
   verfügbar und bleiben bewusst deaktiviert.
-- Push und Pull Request sind ohne Remote und `gh` nicht möglich.
+- **Nachtrag:** GitHub-Remote und `gh` sind verfügbar. Push und Pull Requests
+  erfolgen nur nach Verifikation und kontrollierter Integration.
 
 
 ---
