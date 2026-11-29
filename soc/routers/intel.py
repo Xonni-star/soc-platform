@@ -98,8 +98,8 @@ def add_feed(data: FeedData, request: Request, user: dict = Depends(security.req
 
 @router.post("/feeds/{feed_id}/sync")
 def sync_feed(feed_id: str, request: Request, user: dict = Depends(security.require("intel.write"))):
-    who, _ip = actor(user, request)
-    ok, message = integrations.sync_feed(feed_id, who)
+    who, ip = actor(user, request)
+    ok, message = integrations.sync_feed(feed_id, who, user["user_id"], ip)
     return {"ok": ok, "message": message}
 
 
