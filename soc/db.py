@@ -8,7 +8,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from . import config
+from . import config, db_hardening
 
 _local = threading.local()
 
@@ -1214,6 +1214,7 @@ def connect() -> sqlite3.Connection:
     con.execute("PRAGMA foreign_keys=ON")
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA busy_timeout=30000")
+    db_hardening.configure_connection(con)
     return con
 
 
@@ -8330,6 +8331,15 @@ def init_db():
         _seed_archsec(con)
         _seed_netintel(con)
         _seed_supply(con)
+        con.execute("PRAGMA optimize")
+
+    # Der Checkpoint darf erst nach dem Commit der Seeds laufen; innerhalb der
+    # offenen Schreibtransaktion würde SQLite "database table is locked" melden.
+    con = connect()
+    try:
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        con.close()
 
 
 def _seed_supply(con):

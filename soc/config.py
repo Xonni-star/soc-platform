@@ -428,3 +428,10 @@ ASSET_MAX_CI = int(os.getenv("SOC_ASSET_MAX_CI", "10000"))
 # Phase 19: Identity Intelligence – keine Änderungen an Konten, MFA oder Rechten.
 IDENTITY_ALLOW_ACCOUNT_CHANGES = False
 IDENTITY_MAX_REVIEW_ITEMS = int(os.getenv("SOC_IDENTITY_MAX_REVIEW", "500"))
+
+# P33: Datenbank-Härtung. Default 1 = Migrationen erlaubt, vor init_db()
+# vorhandene Datenbanken sichern und bei fehlgeschlagener Integritätsprüfung
+# den Start verweigern.
+DB_MIGRATION_ENABLED = os.getenv("SOC_DB_MIGRATION_ENABLED", "1") == "1"
+DB_BACKUP_BEFORE_INIT = os.getenv("SOC_DB_BACKUP_BEFORE_INIT", "1") == "1"
+DB_REQUIRE_INTEGRITY = os.getenv("SOC_DB_REQUIRE_INTEGRITY", "1") == "1"

@@ -73,7 +73,11 @@ def test_demo_seed_is_labeled_and_clear_keeps_live_data(client, admin_headers):
     assert counts["events"] > 0 and counts["alerts"] > 0
     demo_events = client.get("/api/events", headers=admin_headers, params={"demo": "only", "limit": 5})
     assert demo_events.status_code == 200
-    assert demo_events.json()["total"] == counts["events"]
+    # seed_demo() enqueued bewusst einen DEMO-Ingest-Test. Der Hintergrund-Worker
+    # kann dieses raw_event zwischen Zähler-Snapshot und GET zu einem weiteren
+    # is_demo=1-Event verarbeiten. Die Kennzeichnung und Vollständigkeit bleiben
+    # identisch geprüft; nur die exakte Anzahl ist nicht synchron garantiert.
+    assert demo_events.json()["total"] >= counts["events"]
     assert all(row["source"] == "DEMO-FEED" and row["is_demo"] == 1
                for row in demo_events.json()["items"])
 

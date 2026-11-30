@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import bridge, config, db, security, worker
+from . import bridge, config, db, proxy, security, worker
 from .routers import (admin, ai, alerts, analytics, assets, auth, command, email, endpoints, events, forensics, identity,
                       governance, incidents, incident_ops, intelligence, intel, live, network,
                       quality, rules, range as range_router,
@@ -25,7 +25,15 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db.init_db()
+    from . import db_hardening
+    db_hardening.prepare_data_directory(config.DATA_DIR)
+    db_hardening.verify_and_migrate(
+        config.DB_PATH, db.init_db,
+        expected_version=db.SCHEMA_VERSION,
+        allow_migration=config.DB_MIGRATION_ENABLED,
+        require_integrity=config.DB_REQUIRE_INTEGRITY,
+        backup_before_init=config.DB_BACKUP_BEFORE_INIT,
+    )
     config.jwt_secret()
     config.fernet_key()
     config.ingest_token()
@@ -40,22 +48,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="SecurityOps SOC", version="1.1.0", docs_url="/api/docs",
               redoc_url=None, lifespan=lifespan)
 
-
-@app.middleware("http")
-async def security_headers(request: Request, call_next):
-    response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "no-referrer")
-    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
-    response.headers.setdefault("Content-Security-Policy",
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;"
-        " connect-src 'self' ws://127.0.0.1:8443 wss://127.0.0.1:8443;"
-        " font-src 'self'; frame-ancestors 'none'; base-uri 'self'")
-    return response
+# P33: Security-Header, Proxy-Vertrauen, HSTS nur bei HTTPS und dynamische
+# CSP/Secure-Cookies. Ersetzt die bisher hart verdrahtete 127.0.0.1-CSP.
+proxy.install_proxy_hardening(app)
 
 
 @app.exception_handler(Exception)
@@ -115,6 +110,29 @@ app.include_router(live.source_admin_router)
 @app.get("/api/health")
 def health():
     return {"status": "ok", "version": "1.1.0"}
+
+
+@app.get("/api/health/live")
+def health_live():
+    """Liveness ohne Datenbankzugriff (Kubernetes-Probe)."""
+    return {"status": "ok"}
+
+
+@app.get("/api/health/ready")
+def health_ready():
+    """Readiness mit echter DB-Verbindung und Integritätsprüfung."""
+    from . import db_hardening
+    try:
+        con = db.connect()
+        try:
+            report = db_hardening.integrity_report(con)
+        finally:
+            con.close()
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "unavailable", "integrity": "unavailable"})
+    if not report.get("ok"):
+        return JSONResponse(status_code=503, content={"status": "unavailable", "integrity": "failed"})
+    return {"status": "ready", "integrity": report["integrity_check"]}
 
 
 def _ws_visible(payload: dict, message: dict) -> bool:

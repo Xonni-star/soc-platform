@@ -1,13 +1,36 @@
+# SecurityOps SOC – lokale/härtbare Compose-Konfiguration (P33)
+# Kein Image-Build in dieser Arbeitsrunde; keine externen Dienste, keine
+# Secrets im Klartext. TLS-Terminierung erfolgt ausschließlich im Reverse
+# Proxy (siehe deploy/README.md), nicht im Image.
 services:
   soc:
     build: .
     container_name: securityops-soc
     restart: unless-stopped
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    init: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /run:rw,noexec,nosuid,size=16m
+    pids_limit: 256
+    mem_limit: 768M
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     env_file:
       - path: .env
         required: false
     environment:
       # Nur der Host-Loopback wird veröffentlicht; 80/443/8080 bleiben frei.
+      # Der Container hört auf 0.0.0.0, damit der Reverse Proxy ihn erreicht.
       SOC_HOST: 0.0.0.0
       SOC_PORT: 8443
       SOC_DATA_DIR: /app/data
@@ -15,6 +38,12 @@ services:
       - "127.0.0.1:8443:8443"
     volumes:
       - soc-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8443/api/health/ready"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
 
 volumes:
   soc-data:
