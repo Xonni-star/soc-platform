@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,10 +11,10 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, bridge, config, db, proxy, security, worker
+from . import __version__, bridge, config, db, performance_monitoring, proxy, security, worker
 from .routers import (admin, ai, alerts, analytics, assets, auth, command, email, endpoints, events, forensics, identity,
                       governance, incidents, incident_ops, intelligence, intel, live, network,
-                      quality, rules, range as range_router,
+                      monitoring, quality, rules, range as range_router,
                       search, siem, soar, vulnerabilities, web, cloud, data_security,
                       business_continuity, awareness, patch_operations, secmetrics,
                       global_threat_intelligence, security_architecture, network_intelligence, supply_chain)
@@ -51,6 +52,21 @@ app = FastAPI(title="SecurityOps SOC", version=__version__, docs_url="/api/docs"
 # P33: Security-Header, Proxy-Vertrauen, HSTS nur bei HTTPS und dynamische
 # CSP/Secure-Cookies. Ersetzt die bisher hart verdrahtete 127.0.0.1-CSP.
 proxy.install_proxy_hardening(app)
+
+
+@app.middleware("http")
+async def record_request_performance(request: Request, call_next):
+    """P36: echte Antwortzeit je Request messen, ohne sensitive Daten zu speichern."""
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        performance_monitoring.record(request.method, request.url.path, 500,
+                                      (time.perf_counter() - started) * 1000)
+        raise
+    performance_monitoring.record(request.method, request.url.path, response.status_code,
+                                  (time.perf_counter() - started) * 1000)
+    return response
 
 
 @app.exception_handler(Exception)
@@ -105,6 +121,7 @@ app.include_router(admin.router)
 app.include_router(live.live_router)
 app.include_router(live.collector_router)
 app.include_router(live.source_admin_router)
+app.include_router(monitoring.router)
 
 
 @app.get("/api/health")
