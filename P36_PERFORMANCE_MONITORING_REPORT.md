@@ -154,8 +154,11 @@ SUITE_EXIT=0
 Das sind 588 bestehende Tests plus die acht neuen P36-Tests. Die einzige
 Warnung bleibt die umgebungsbedingte Starlette-Deprecation.
 
-GitHub-Actions-Lauf dieses Branches: `GH_P36_RUN` (Nachtrag nach Merge).
-Zum Zeitpunkt dieses Berichts wird kein P36-GitHub-Ergebnis behauptet.
+Der GitHub-Run dieses Branches (`46349771984`, `feature/p36-performance-monitoring`)
+lief real und endete mit **`conclusion: success`**. Alle vier Jobs waren
+`success`: `Statische Prüfungen`, `Vorhandene Supply-Chain-Artefakte prüfen`,
+`Tests mit isoliertem SOC_DATA_DIR`, `Compose-Konfiguration und lokaler
+Image-Build`. Weitere Runs oder Security-Scans werden nicht behauptet.
 
 ## 5. Ehrliche Grenzen
 
