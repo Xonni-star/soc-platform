@@ -118,6 +118,18 @@ jobs:
       - name: Isoliertes Testdatenverzeichnis anlegen
         run: mkdir -p "$SOC_DATA_DIR"
 
+      # P35 nutzt einen echten Browser via CDP. Kein Skip/Xfail: fehlt der
+      # Browser, muss der Job sichtbar fehlschlagen statt still zu-grünen.
+      - name: Browser für Frontend-E2E prüfen
+        run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$BROWSER" ]; then
+            echo "::error::Kein Chrome/Chromium für P35-E2E gefunden (SOC_E2E_BROWSER setzbar)"
+            exit 1
+          fi
+          echo "Browser: $BROWSER"
+          "$BROWSER" --version
+
       - name: pytest (vollständig, ohne Skip-/Xfail-Flags)
         run: python -m pytest -q
 

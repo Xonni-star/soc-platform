@@ -1,14 +1,15 @@
 # P34 – CI/CD und Supply Chain: Bericht
 
-**Stand:** 2026-11-30 · **Branch:** `feature/p34-cicd-supply-chain`
-**Basis:** `main` / `6eb28c9` (enthält P33 / PR #9)
+**Stand:** 2026-11-30 · **Branch:** `fix/p34-ci-failures`
+**Basis:** `main` / `61e830c` (P34 / PR #10) · ursprüngliche P34-Basis `6eb28c9`
 
 ## 1. Ziel und Abgrenzung
 
 P34 ergänzt CI/CD- und Supply-Chain-Artefakte, ohne ein Deployment oder eine
-Produktivfreigabe zu behaupten. GitHub-Actions-Runs werden in dieser
-Umgebung **nicht** ausgeführt; geprüft werden Syntax, Deklarationen und die
-lokal nachvollziehbaren Äquivalente.
+Produktivfreigabe zu behaupten. Die lokalen Äquivalente wurden ausgeführt.
+Nach PR #10 wurde der Workflow zusätzlich **real in GitHub Actions ausgeführt**
+(Run `46339224686`); zwei Jobs schlugen fehl. Die Befunde und Korrekturen
+dieses Follow-ups stehen in Abschnitt 7. Security-Scans bleiben nicht ausgeführt.
 
 ## 2. Ergebnis der Bestandsaufnahme
 
@@ -87,12 +88,64 @@ Die einzige Warnung ist die umgebungsbedingte Starlette-Deprecation
 
 ## 6. Ehrliche Grenzen
 
-- Keine GitHub-Action wurde in dieser Umgebung ausgeführt; die Workflows sind
-  vorbereitete Konfiguration, kein executed-run-Nachweis.
+- Die Workflows wurden nach PR #10 real in GitHub ausgeführt (siehe Abschnitt 7);
+  Security-Scans sind davon nicht enthalten und weiterhin nicht ausgeführt.
 - Keine externen Security-Scanner (`pip-audit`, `bandit`, `syft`, `gitleaks`)
   sind installiert oder ausgeführt worden.
-- Das Lockfile ist plattformbezogen auf die hier vorhandene Umgebung
-  (Python 3.11, Linux/aarch64); andere Plattformen benötigen eigene Hashes.
-- Die SBOM ist lokal aus installierten Distributionen erzeugt und **nicht**
-  signiert; keine Provenance-Behauptung.
+- Das Lockfile ist jetzt quellen- und plattformübergreifend (PyPI alle Artefakte
+  + piwheels aarch64), aber weiterhin auf die gepinnten Versionen von Python
+  3.11 beschränkt; die SBOM ist lokal erzeugt und **nicht** signiert.
 - Kein Registry-Push, kein Deployment, keine Produktivdatenbank-Berührung.
+
+## 7. Follow-up: echte GitHub-CI-Fehler und Korrektur
+
+Nach dem Merge von PR #10 lief der Workflow real (Run `46339224686`,
+PR #10). Zwei Jobs schlugen fehl:
+
+| Job | Befund |
+|---|---|
+| `static-checks` | `git diff --check` gegen `base..HEAD` fand trailing whitespace in `docs/P34_LICENSES.md:3-5` (zwei Leerzeichen am Zeilenende). Lokal war das unsichtbar, weil die Zeilen bereits im Commit lagen. |
+| `supply-chain` | `pip install --dry-run --require-hashes` meldete `anyio==4.16.0`: erwartet `fb6d6b62…`, geliefert `c66ae634…`. |
+| `container` | success (nur lokaler Build, kein Push). |
+| `tests` | **failure**: `test_sbom_is_cyclonedx_and_contains_installed_components` (`1 failed, 579 passed`). Der Test verglich die im Runner neu erzeugte SBOM mit der committeten; die SBOM hängt aber von der jeweiligen installierten Umgebung ab (Runner u. a. mit Babel/Sphinx). |
+
+**Root Cause:** `/etc/pip.conf` setzt `extra-index-url=https://www.piwheels.org/simple`.
+Der erste Lock entstand aus piwheels-Artefakten; GitHub lädt aus PyPI. Schon
+der universal Wheel `anyio-4.16.0-py3-none-any.whl` unterscheidet sich in den
+Bytes. `pip --isolated` ignoriert die System-Config nicht. Verifiziert mit
+`PIP_CONFIG_FILE=/dev/null python -m pip download --no-deps anyio==4.16.0`:
+PyPI → `c66ae634…`, piwheels → `fb6d6b62…`.
+
+**Korrektur:**
+
+- `docs/P34_LICENSES.md`: drei Zeilen ohne trailing whitespace neu geschrieben.
+- `tests/test_p34_ci.py`: Der SBOM-Test prüft die Deterministik nun innerhalb
+  **einer** Umgebung (zwei Generatorläufe → gleiche Komponenten und
+  `serialNumber`), plus Sortierung und Pflichtkomponenten der committeten SBOM.
+  Der cross-environment-Vergleich war unzulässig und wurde entfernt (kein
+  Skip/xfail, keine Abschwächung der Strukturprüfung).
+- `requirements.lock.txt`: für alle 45 Pin-Zeilen die SHA-256 **aller** auf
+  PyPI veröffentlichten Artefakte jeder gepinnten Version (Wheels aller
+  Plattformen + sdists) aus der offiziellen JSON-API übernommen, ergänzt um die
+  45 lokal erzeugten piwheels-Hashes. Ergebnis: 1269 Hashes, 45 Pin-Zeilen,
+  keine erfundenen Werte. Damit bestehen sowohl lokale (piwheels, aarch64) als
+  auch GitHub-PyPI-x86_64-Auflösungen dieselbe Hashprüfung.
+
+**Verifikation der Korrektur:**
+
+| Befehl | Ergebnis |
+|---|---|
+| `git diff --check 6eb28c9..HEAD --` | Exit 0 |
+| Frisches venv, `--require-hashes --dry-run`, Standardkonfiguration | Exit 0, 45 Pakete |
+| Frisches venv, `PIP_CONFIG_FILE=/dev/null`, `--no-cache-dir`, `--require-hashes --dry-run` | Exit 0, 45 Pakete / 45 Downloads |
+| CI-observierter `anyio`-Hash `c66ae634…` im Lock | vorhanden |
+| 18 `cryptography`-x86_64-Artefakte (PyPI-API) im Lock | 18/18 vorhanden |
+| `PYTHONPATH=. SOC_DATA_DIR=/tmp/opencode/p34-fix-tests5 python -m pytest -q tests/test_p34_ci.py` | `8 passed, 1 warning in 6.42s` |
+| `PYTHONPATH=. SOC_DATA_DIR=/tmp/opencode/p34-fix-final2 python -m pytest -q` (final, alle Änderungen) | **`581 passed, 1 warning in 713.50s (0:11:53)`, `SUITE_EXIT=0`** |
+
+Das Detail ist in `docs/P34_CI_CD.md`, Abschnitt 7, dokumentiert.
+
+**Realer Follow-up-Run:** Nach Merge von PR #14 lief GitHub Actions erneut
+(Run `46341754938`, Branch `main`): `conclusion: success`, alle vier Jobs
+`success`. Die drei Fehlerbilder aus `46339224686` sind damit behoben. Es wird
+kein weiterer Run, kein Security-Scan und kein Deployment behauptet.

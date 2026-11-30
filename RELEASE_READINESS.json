@@ -1,0 +1,121 @@
+{
+  "generated_at": "2026-11-30T04:18:31+00:00",
+  "scope": "statische Prüfung vorhandener Artefakte; kein Penetrationstest, keine Produktivfreigabe",
+  "version": "1.1.0",
+  "commit": "cf84d1c",
+  "checks": [
+    {
+      "id": "required_artifacts",
+      "title": "Notwendige Artefakte vorhanden",
+      "status": "pass",
+      "evidence": "21/21 Dateien",
+      "detail": "keine fehlenden Dateien"
+    },
+    {
+      "id": "version_consistency",
+      "title": "Version konsistent deklariert",
+      "status": "pass",
+      "evidence": "1.1.0",
+      "detail": "einmal deklariert und von app.version verwendet"
+    },
+    {
+      "id": "dependency_lock",
+      "title": "Abhängigkeiten mit echten Hashes",
+      "status": "pass",
+      "evidence": "1269 SHA-256-Hashes, 45 gepinnte Pakete, 15 direkte Abhängigkeiten",
+      "detail": "1269 SHA-256-Hashes, 45 gepinnte Pakete, 15 direkte Abhängigkeiten"
+    },
+    {
+      "id": "sbom",
+      "title": "CycloneDX-SBOM vorhanden",
+      "status": "pass",
+      "evidence": "CycloneDX 1.5, 356 Komponenten, sortiert=True",
+      "detail": "CycloneDX 1.5, 356 Komponenten, sortiert=True"
+    },
+    {
+      "id": "licenses",
+      "title": "Lizenzinventar vorhanden",
+      "status": "pass",
+      "evidence": "Lizenzinventar mit expliziter Unbekannt-Kennzeichnung",
+      "detail": "Lizenzinventar mit expliziter Unbekannt-Kennzeichnung"
+    },
+    {
+      "id": "dockerfile",
+      "title": "Container-Härtung",
+      "status": "pass",
+      "evidence": "Non-Root, Healthcheck, gepinnter pip, exec-CMD",
+      "detail": "Non-Root, Healthcheck, gepinnter pip, exec-CMD"
+    },
+    {
+      "id": "compose",
+      "title": "Compose-Härtung",
+      "status": "pass",
+      "evidence": "6/6 Härtungsmerkmale",
+      "detail": "6/6 Härtungsmerkmale"
+    },
+    {
+      "id": "env_defaults",
+      "title": "Sichere Voreinstellungen im Beispiel",
+      "status": "pass",
+      "evidence": "Demo aus, kein JWT-Secret im Beispiel, Restore-Produktion aus",
+      "detail": "Demo aus, kein JWT-Secret im Beispiel, Restore-Produktion aus"
+    },
+    {
+      "id": "ci_declaration",
+      "title": "CI-Deklaration ohne Deployment",
+      "status": "pass",
+      "evidence": "statische Prüfung, Tests mit SOC_DATA_DIR, lokaler Build; kein Push",
+      "detail": "statische Prüfung, Tests mit SOC_DATA_DIR, lokaler Build; kein Push"
+    },
+    {
+      "id": "database_hardening",
+      "title": "Dateimodi der Datenbank gehärtet",
+      "status": "pass",
+      "evidence": "P32-Befund 0644 behoben: 0700/0600 beim Start",
+      "detail": "P32-Befund 0644 behoben: 0700/0600 beim Start"
+    },
+    {
+      "id": "backup_restore",
+      "title": "Backup und Restore vorhanden",
+      "status": "pass",
+      "evidence": "Backup und Restore vorhanden",
+      "detail": "Backup und Restore vorhanden"
+    },
+    {
+      "id": "test_evidence",
+      "title": "Echtes Testprotokoll",
+      "status": "pass",
+      "evidence": "/tmp/opencode/p37-final.log",
+      "detail": "601 passed, 1 warning in 647.62s (0:10:47) (passed=601, failed=0)"
+    },
+    {
+      "id": "security_scanners",
+      "title": "Externe Security-Scanner",
+      "status": "prepared_unverified",
+      "evidence": ".github/workflows/security.yml",
+      "detail": "Workflow vorbereitet; keine ausgeführten Scan-Ergebnisse vorhanden oder geprüft"
+    },
+    {
+      "id": "production_readiness",
+      "title": "Produktivfreigabe",
+      "status": "not_provided",
+      "evidence": "kein Deployment, keine Produktiv-DB-Prüfung",
+      "detail": "TLS-Terminierung extern; keine produktive Verifikation durchgeführt"
+    }
+  ],
+  "summary": {
+    "pass": 12,
+    "prepared_unverified": 1,
+    "not_provided": 1
+  },
+  "release_ready": false,
+  "release_decision": "NICHT FREIGEGEBEN – Nachweise unvollständig",
+  "known_issues": [
+    "Keine externen Security-Scanner (Bandit, pip-audit, Syft, Gitleaks) ausgeführt; der Workflow ist vorbereitet, nicht verifiziert.",
+    "Keine Signatur, keine Provenance-Bescheinigung und kein Registry-Push vorhanden.",
+    "Kein Produktiv-Deployment, keine TLS-Terminierung im Repo und keine Produktiv-DB-Prüfung.",
+    "SQLite ist ein Single-Writer-System; die Skalierbarkeit mehrerer Instanzen ist nicht belegt.",
+    "Externe Feeds, Firewalls, Wazuh und KI-Anbieter bleiben prepared_unverified bzw. deaktiviert.",
+    "P28/P29 sind Neuspezifikationen ohne verifizierte externe Integration."
+  ]
+}
