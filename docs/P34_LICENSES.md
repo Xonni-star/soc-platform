@@ -1,8 +1,8 @@
 # P34 Lizenzinventar
 
-Erzeugt: 2026-11-30T01:17:57Z  
-Quelle: `importlib.metadata.distributions()` der aktiven Python-Umgebung (Python 3.11.2, sys.platform=linux, machine=aarch64).  
-Erfasste Distributionen: 356 nach Zusammenführung identischer Name/Version-Paare (1 Duplikat(e) entfernt; betroffen: cryptography 38.0.4).  
+Erzeugt: 2026-11-30T01:17:57Z
+Quelle: `importlib.metadata.distributions()` der aktiven Python-Umgebung (Python 3.11.2, sys.platform=linux, machine=aarch64).
+Erfasste Distributionen: 356 nach Zusammenführung identischer Name/Version-Paare (1 Duplikat(e) entfernt; betroffen: cryptography 38.0.4).
 Davon ohne deklarierte Lizenz: 27.
 
 > **Hinweis:** Dies ist ausschließlich ein Inventar der in den Paketmetadaten deklarierten Angaben (`License` bzw. `Classifier: License ::`). Es ist **keine rechtliche Bewertung** und ersetzt keine Lizenzprüfung. Bei `unknown/not declared` fehlen beide Angaben; diese Pakete müssen manuell geklärt werden (z. B. anhand der LICENSE-Datei im Release-Artefakt oder der offiziellen Projektseite). Lizenzangaben wurden nicht erfunden oder interpretiert.
