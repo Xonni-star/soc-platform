@@ -84,8 +84,11 @@ Warnung bleibt die umgebungsbedingte Starlette-Deprecation.
 
 ### 4.4 GitHub Actions
 
-Ein GitHub-Run dieses P35-Branches ist `GH_P35_RUN` (Nachtrag nach Merge).
-Zum Zeitpunkt dieses Berichts wird kein Ergebnis eines P35-Runs behauptet.
+Der GitHub-Run dieses Branches (`46343851345`, `feature/p35-frontend-e2e`)
+lief real und endete mit **`conclusion: success`**. Alle vier Jobs waren
+`success`: `Statische Prüfungen`, `Vorhandene Supply-Chain-Artefakte prüfen`,
+`Tests mit isoliertem SOC_DATA_DIR`, `Compose-Konfiguration und lokaler
+Image-Build`. Weitere Runs oder Security-Scans werden nicht behauptet.
 
 ## 5. Ehrliche Grenzen
 
