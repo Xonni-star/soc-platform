@@ -1,0 +1,129 @@
+{
+  "generated_at": "2026-11-30T03:14:13+00:00",
+  "scope": "lokaler In-Process-TestClient, isoliertes SOC_DATA_DIR, kein Produktions-Benchmark",
+  "version": "1.1.0",
+  "python": "3.11.2",
+  "platform": "Linux-6.12.115+rpt-rpi-2712-aarch64-with-glibc2.36",
+  "machine": "aarch64",
+  "requests_per_endpoint": 200,
+  "endpoints": [
+    "/api/health/live",
+    "/api/system/health",
+    "/api/live/metrics",
+    "/api/analytics/overview"
+  ],
+  "requested_total": 800,
+  "successful_total": 800,
+  "failures": [],
+  "wall_seconds": 185.301,
+  "throughput_requests_per_second": 4.32,
+  "measured": {
+    "data_available": true,
+    "samples": 800,
+    "window_seconds": null,
+    "percentile_method": "linear_interpolation",
+    "sample_limit": 2000,
+    "slo_min_samples": 20,
+    "generated_at": "2026-11-30T03:14:13+00:00",
+    "first_sample_at": "2026-11-30T03:11:09.302+00:00",
+    "last_sample_at": "2026-11-30T03:14:13.041+00:00",
+    "observed_window_seconds": 183.739,
+    "requests_per_minute": 261.24,
+    "requests_per_minute_basis": "800 Requests in 183.739s",
+    "duration_ms": {
+      "p50": 241.419,
+      "p95": 448.623,
+      "p99": 604.06,
+      "min": 4.799,
+      "max": 1558.404,
+      "mean": 226.863
+    },
+    "status_counts": {
+      "2xx": 800,
+      "3xx": 0,
+      "4xx": 0,
+      "5xx": 0
+    },
+    "error_rates_percent": {
+      "4xx": 0.0,
+      "5xx": 0.0
+    },
+    "by_endpoint": [
+      {
+        "endpoint": "GET /api/analytics/overview",
+        "requests": 200,
+        "p95_ms": 345.393,
+        "5xx": 0
+      },
+      {
+        "endpoint": "GET /api/health/live",
+        "requests": 200,
+        "p95_ms": 19.535,
+        "5xx": 0
+      },
+      {
+        "endpoint": "GET /api/live/metrics",
+        "requests": 200,
+        "p95_ms": 379.877,
+        "5xx": 0
+      },
+      {
+        "endpoint": "GET /api/system/health",
+        "requests": 200,
+        "p95_ms": 589.256,
+        "5xx": 0
+      }
+    ]
+  },
+  "slo": {
+    "generated_at": "2026-11-30T03:14:13+00:00",
+    "scope": "in-process, eine Instanz, kein Produktions-SLA",
+    "min_samples": 20,
+    "checks": [
+      {
+        "objective": "api_p95_latency_ms",
+        "description": "p95 der gemessenen Antwortzeiten dieses Prozesses",
+        "target": "<= 500 ms",
+        "observed": 448.623,
+        "status": "met",
+        "basis": "800 Requests, Minimum 20"
+      },
+      {
+        "objective": "api_5xx_rate_percent",
+        "description": "Anteil interner Fehler an den gemessenen Requests",
+        "target": "<= 1.0 %",
+        "observed": 0.0,
+        "status": "met",
+        "basis": "800 Requests, Minimum 20"
+      },
+      {
+        "objective": "database_connected",
+        "description": "Datenbankverbindung der laufenden Instanz",
+        "target": "connected",
+        "observed": "connected",
+        "status": "met",
+        "basis": "health.snapshot() – echte SQLite-Prüfung"
+      },
+      {
+        "objective": "worker_alive",
+        "description": "Event-Pipeline-Worker der laufenden Instanz",
+        "target": "alive",
+        "observed": "alive",
+        "status": "met",
+        "basis": "health.snapshot() – Worker-Thread"
+      },
+      {
+        "objective": "queue_utilization_percent",
+        "description": "Auslastung der Event-Queue",
+        "target": "<= 80 %",
+        "observed": 0.0,
+        "status": "met",
+        "basis": "health.snapshot() – worker.status()"
+      }
+    ],
+    "met": 5,
+    "violated": 0,
+    "insufficient_data": 0
+  },
+  "note": "Alle Werte stammen aus echten Antworten dieses Probe-Laufs; Perzentile sind linear interpoliert und prozesslokal."
+}
