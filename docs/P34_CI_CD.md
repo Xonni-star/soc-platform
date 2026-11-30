@@ -219,8 +219,11 @@ Umgebungsvariablen und User-Config.
 | `tests/test_p34_ci.py` | 8 passed (nach Entfernung des unzulässigen Cross-Environment-SBOM-Vergleichs) |
 | `PYTHONPATH=. SOC_DATA_DIR=/tmp/opencode/p34-fix-final2 python -m pytest -q` | `581 passed, 1 warning in 713.50s`, Exit 0 |
 
-Ein erneuter GitHub-Run nach diesem Follow-up wird separat ausgewertet; diese
-Datei behauptet keinen Erfolg eines Runs, der noch nicht stattgefunden hat.
+Der erneute GitHub-Run nach dem Merge von PR #14 (`46341754938`, Branch `main`)
+wurde tatsächlich ausgewertet: **`success`**, alle vier Jobs `success`
+(`Statische Prüfungen`, `Vorhandene Supply-Chain-Artefakte prüfen`,
+`Tests mit isoliertem SOC_DATA_DIR`, `Compose-Konfiguration und lokaler
+Image-Build`). Damit sind die drei Fehlerbilder aus `46339224686` behoben.
 
 ## 8. Grenzen und offene Punkte
 
@@ -231,6 +234,6 @@ Datei behauptet keinen Erfolg eines Runs, der noch nicht stattgefunden hat.
 - `pre-commit`-Hooks sind deklariert, aber nicht gelaufen.
 - Der `container`-Job baut ausschließlich lokal; Bildintegrität und
   Basis-Image-Signatur sind nicht geprüft.
-- Der GitHub-Run `46339224686` insgesamt war `failure` (drei Jobs). Die
-  Korrekturen dieses Follow-ups sind lokal verifiziert; ein erneuter
-  GitHub-Run steht noch aus.
+- Der GitHub-Run `46339224686` insgesamt war `failure` (drei Jobs). Der
+  Follow-up-Run `46341754938` war `success` (vier von vier Jobs); weitere
+  Runs oder Security-Scans werden hier nicht behauptet.

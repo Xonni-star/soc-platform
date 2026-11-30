@@ -143,6 +143,9 @@ PyPI → `c66ae634…`, piwheels → `fb6d6b62…`.
 | `PYTHONPATH=. SOC_DATA_DIR=/tmp/opencode/p34-fix-tests5 python -m pytest -q tests/test_p34_ci.py` | `8 passed, 1 warning in 6.42s` |
 | `PYTHONPATH=. SOC_DATA_DIR=/tmp/opencode/p34-fix-final2 python -m pytest -q` (final, alle Änderungen) | **`581 passed, 1 warning in 713.50s (0:11:53)`, `SUITE_EXIT=0`** |
 
-Das Detail ist in `docs/P34_CI_CD.md`, Abschnitt 7, dokumentiert. Ein erneuter
-GitHub-Run nach diesem Follow-up muss separat ausgewertet werden; diese Zeilen
-behaupten keinen Erfolg eines noch nicht durchgeführten Runs.
+Das Detail ist in `docs/P34_CI_CD.md`, Abschnitt 7, dokumentiert.
+
+**Realer Follow-up-Run:** Nach Merge von PR #14 lief GitHub Actions erneut
+(Run `46341754938`, Branch `main`): `conclusion: success`, alle vier Jobs
+`success`. Die drei Fehlerbilder aus `46339224686` sind damit behoben. Es wird
+kein weiterer Run, kein Security-Scan und kein Deployment behauptet.
