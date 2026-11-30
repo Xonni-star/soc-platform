@@ -1,7 +1,9 @@
 # P37 – Release-Readiness (maschinell geprüft)
 
-**Zeitpunkt (UTC):** 2026-11-30T04:11:01+00:00  
-**Version:** 1.1.0 · **Commit:** da749d6  
+**Zeitpunkt (UTC):** 2026-11-30T04:18:31+00:00
+
+**Version:** 1.1.0 · **Commit:** cf84d1c
+
 **Entscheidung:** NICHT FREIGEGEBEN – Nachweise unvollständig
 
 statische Prüfung vorhandener Artefakte; kein Penetrationstest, keine Produktivfreigabe

@@ -75,8 +75,25 @@ Warnung bleibt die umgebungsbedingte Starlette-Deprecation. Das Ergebnis der
 maschinellen Bewertung liegt in `RELEASE_READINESS.json` und
 `RELEASE_READINESS.md`.
 
-GitHub-Actions-Lauf dieses Branches: `GH_P37_RUN` (Nachtrag nach Merge).
-Zum Zeitpunkt dieses Berichts wird kein P37-GitHub-Ergebnis behauptet.
+### Echter GitHub-Lauf und Follow-up
+
+Der erste GitHub-Run dieses Branches (`46351732143`) endete mit
+`conclusion: failure`. Drei Jobs waren `success`
+(`Vorhandene Supply-Chain-Artefakte prüfen`, `Tests mit isoliertem
+SOC_DATA_DIR`, `Compose-Konfiguration und lokaler Image-Build`); der Job
+`Statische Prüfungen` scheiterte im Schritt `Whitespace im Diff prüfen`.
+
+Ursache: `render_markdown()` erzeugte in `RELEASE_READINESS.md` zwei
+Markdown-Hartumbrüche als zwei Leerzeichen am Zeilenende. `git diff --check`
+meldete `RELEASE_READINESS.md:3` und `:4` als trailing whitespace.
+
+Korrektur: die Kopfzeilen werden jetzt ohne Zeilenenden-Leerzeichen
+geschrieben; der Bericht wurde erneut erzeugt. Lokal ist `git diff --check`
+sauber, die fünf P37-Tests bleiben unverändert grün. Kein Test, keine
+Sicherheitsprüfung und kein Nachweis wurde abgeschwächt.
+
+Der erneute GitHub-Run wird nach dem Follow-up-Commit mit `GH_P37_FOLLOWUP`
+nachgetragen. Bis dahin wird für P37 kein erfolgreicher Run behauptet.
 
 ## 4. Ehrliche Grenzen
 

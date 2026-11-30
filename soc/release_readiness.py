@@ -307,8 +307,10 @@ def render_markdown(report: dict) -> str:
     lines = [
         "# P37 – Release-Readiness (maschinell geprüft)",
         "",
-        f"**Zeitpunkt (UTC):** {report['generated_at']}  ",
-        f"**Version:** {report['version']} · **Commit:** {report['commit']}  ",
+        f"**Zeitpunkt (UTC):** {report['generated_at']}",
+        "",
+        f"**Version:** {report['version']} · **Commit:** {report['commit']}",
+        "",
         f"**Entscheidung:** {report['release_decision']}",
         "",
         report["scope"],
