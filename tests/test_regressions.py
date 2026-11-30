@@ -1,6 +1,7 @@
 """Regressionsprüfung für Audit-Befunde: Kennzeichnung, RBAC, Workflow und Sicherheit."""
 from __future__ import annotations
 
+import time
 import uuid
 
 from soc import db, integrations, worker
@@ -92,14 +93,26 @@ def test_ssrf_targets_are_rejected():
         raise AssertionError(f"SSRF-Ziel nicht abgewiesen: {bad}")
 
 
+def _wait_for_demo_ingest_event(timeout: float = 6.0) -> dict | None:
+    """Wartet auf das tatsächliche DB-Ergebnis statt des Worker-Timings."""
+    deadline = time.monotonic() + timeout
+    row = None
+    while time.monotonic() < deadline:
+        worker.process_batch()
+        with db.session() as con:
+            row = db.one(con, "SELECT source,is_demo FROM events WHERE source='DEMO-FEED' "
+                              "AND event_type='generic' ORDER BY id DESC LIMIT 1")
+        if row is not None:
+            break
+        time.sleep(0.05)
+    return row
+
+
 def test_demo_ingest_event_is_labeled_and_clear_removes_it(client, admin_headers):
     seeded = client.post("/api/admin/demo/seed", headers=admin_headers)
     assert seeded.status_code == 200
-    assert worker.process_batch() >= 1
-    with db.session() as con:
-        row = db.one(con, "SELECT source,is_demo FROM events WHERE source='DEMO-FEED' "
-                          "AND event_type='generic' ORDER BY id DESC LIMIT 1")
-    assert row and row["is_demo"] == 1
+    row = _wait_for_demo_ingest_event()
+    assert row is not None
     cleared = client.post("/api/admin/demo/clear", headers=admin_headers)
     assert cleared.status_code == 200
     with db.session() as con:

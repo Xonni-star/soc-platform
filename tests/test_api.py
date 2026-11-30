@@ -14,6 +14,10 @@ def _unique(prefix: str) -> str:
 
 
 def test_unauthenticated_requests_are_rejected(client):
+    # Der session-weite TestClient kann aus früheren Modulen noch ein
+    # Auth-Cookie tragen; für diesen Test muss die Anfrage wirklich ohne
+    # Credentials erfolgen.
+    client.cookies.clear()
     assert client.get("/api/events").status_code == 401
     assert client.get("/api/admin/users").status_code == 401
 

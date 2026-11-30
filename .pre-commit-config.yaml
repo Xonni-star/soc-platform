@@ -1,0 +1,13 @@
+# P34 lokale pre-commit-Konfiguration.
+# VORBEREITET, in dieser Arbeitsrunde NICHT AUSGEFÜHRT: pre-commit ist hier
+# nicht installiert; es wurden keine Hooks ausgeführt und keine Ergebnisse
+# erzeugt. Die Revs sind auf Tags gepinnt (keine beweglichen Branches).
+minimum_pre_commit_version: "3.5.0"
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files

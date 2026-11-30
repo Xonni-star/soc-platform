@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import bridge, config, db, proxy, security, worker
+from . import __version__, bridge, config, db, proxy, security, worker
 from .routers import (admin, ai, alerts, analytics, assets, auth, command, email, endpoints, events, forensics, identity,
                       governance, incidents, incident_ops, intelligence, intel, live, network,
                       quality, rules, range as range_router,
@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI):
     log.info("SOC wird beendet")
 
 
-app = FastAPI(title="SecurityOps SOC", version="1.1.0", docs_url="/api/docs",
+app = FastAPI(title="SecurityOps SOC", version=__version__, docs_url="/api/docs",
               redoc_url=None, lifespan=lifespan)
 
 # P33: Security-Header, Proxy-Vertrauen, HSTS nur bei HTTPS und dynamische
@@ -109,7 +109,7 @@ app.include_router(live.source_admin_router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": "1.1.0"}
+    return {"status": "ok", "version": __version__}
 
 
 @app.get("/api/health/live")
