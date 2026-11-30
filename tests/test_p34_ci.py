@@ -102,6 +102,22 @@ def test_requirements_lock_has_real_hashes_for_all_direct_dependencies():
     assert "python" in lock.lower()
 
 
+def test_lock_covers_both_pypi_and_piwheels_digests():
+    """Regression: GitHub (PyPI) und lokale piwheels-Config liefern andere Bytes."""
+    lock = _read("requirements.lock.txt")
+    header = "\n".join(line for line in lock.splitlines()
+                       if line.startswith("#")).lower()
+    assert "pypi" in header and "piwheels" in header
+
+    anyio = next(line for line in lock.splitlines() if line.startswith("anyio=="))
+    hashes = set(re.findall(r"--hash=sha256:([0-9a-f]{64})", anyio))
+    # Der CI-Lauf 46339224686 meldete den PyPI-Hash c66ae634..., während die
+    # lokale /etc/pip.conf (piwheels) fb6d6b62... liefert. Beide müssen im Lock
+    # stehen, sonst schlägt --require-hashes auf einer der beiden Umgebungen fehl.
+    assert "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026" in hashes
+    assert "fb6d6b620c86cadcf53fe3a0b7852291376429322f424588bff67f7bc94469a7" in hashes
+
+
 def test_sbom_is_cyclonedx_and_contains_installed_components():
     sbom = json.loads(_read("docs/P34_SBOM.json"))
     assert sbom.get("bomFormat") == "CycloneDX"
@@ -113,17 +129,27 @@ def test_sbom_is_cyclonedx_and_contains_installed_components():
     for required in ("fastapi", "uvicorn", "pytest", "cryptography"):
         assert required in names
 
-    # Der Generator ist reproduzierbar: gleiche Komponentenmenge bei erneutem Lauf.
-    out = Path("/tmp/opencode/p34-sbom-retest.json")
-    result = subprocess.run(
-        [sys.executable, "tools/generate_sbom.py", "--output", str(out)],
-        cwd=ROOT, capture_output=True, text=True, timeout=120,
-    )
-    assert result.returncode == 0, result.stderr
-    regenerated = json.loads(out.read_text(encoding="utf-8"))
-    assert {
-        (c["name"], c["version"]) for c in regenerated["components"]
-    } == {(c["name"], c["version"]) for c in sbom["components"]}
+    # Der Generator ist INNERHALB einer Umgebung deterministisch. Ein Vergleich
+    # gegen die committete SBOM ist dagegen unzulässig: diese wurde in der
+    # Arbeitsumgebung (356 Distributionen) erzeugt, der GitHub-Runner hat eine
+    # andere Umgebung (Lauf 46339224686: u. a. Babel/Sphinx statt lokaler Pakete).
+    # Dieser cross-environment-Vergleich war der dritte CI-Fehler von PR #10.
+    outputs = [Path("/tmp/opencode/p34-sbom-retest1.json"),
+               Path("/tmp/opencode/p34-sbom-retest2.json")]
+    for out in outputs:
+        result = subprocess.run(
+            [sys.executable, "tools/generate_sbom.py", "--output", str(out)],
+            cwd=ROOT, capture_output=True, text=True, timeout=120,
+        )
+        assert result.returncode == 0, result.stderr
+    first = json.loads(outputs[0].read_text(encoding="utf-8"))
+    second = json.loads(outputs[1].read_text(encoding="utf-8"))
+    assert first["components"] == second["components"]
+    assert first["serialNumber"] == second["serialNumber"]
+
+    # Die committete SBOM selbst muss vollständig sortiert sein.
+    keys = [(c["name"].lower(), c["version"]) for c in sbom["components"]]
+    assert keys == sorted(keys)
 
 
 def test_license_inventory_is_present_and_honest():

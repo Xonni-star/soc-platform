@@ -1,18 +1,23 @@
-# P34 – CI/CD-Dokumentation (vorbereitet, nicht ausgeführt)
+# P34 – CI/CD-Dokumentation
 
-Stand: Arbeitsrunde auf `feature/p34-cicd-supply-chain` (Baseline `main/6eb28c9`).
+Stand: Follow-up auf `fix/p34-ci-failures` (Baseline `main/61e830c`).
+Die ursprüngliche Deklaration entstand auf `feature/p34-cicd-supply-chain`
+(Baseline `main/6eb28c9`).
 
 ## 1. Status und Geltungsbereich
 
-Diese Datei beschreibt **exakt die deklarierten Workflows**, nicht deren Ergebnisse.
-In dieser Umgebung wurden **keine GitHub-Actions-Runs ausgeführt**, keine
-Container-Images gebaut, keine Tests der Gesamtsuite gestartet und keine
-Sicherheits-Scans durchgeführt. Es gibt daher keine Pass/Fail-Aussage, keine
-Laufzeiten, keine Badges und keine geprüften Artefakte.
+Diese Datei beschreibt die deklarierten Workflows und das, was tatsächlich
+passiert ist. Die lokalen Äquivalente (Tests, Build, Statik) wurden in der
+Arbeitsumgebung ausgeführt. Zusätzlich wurde der Workflow nach PR #10
+**real in GitHub Actions ausgeführt** (Run `46339224686`). Dabei schlugen zwei
+Jobs fehl; die Ursachen und Korrekturen sind in Abschnitt 7 dokumentiert.
+Es gibt weiterhin **keine** Security-Scan-Befunde: `bandit`, `pip-audit`,
+`syft` und `gitleaks` wurden weder lokal noch auf GitHub ausgeführt.
 
-Es gab keinen Push, kein Deployment, keinen Registry-Zugriff, keine Produktivdatenbank
-und keine externen Live-Integrationen (keine Wazuh-/SIEM-/SMTP-/KI-Endpunkte).
-Alle Datenpfade in den Workflows zeigen auf `SOC_DATA_DIR=/tmp/soc-ci-data`.
+Es gab keinen Push in eine Registry, kein Deployment, keinen Zugriff auf eine
+Produktivdatenbank und keine externen Live-Integrationen (keine Wazuh-/SIEM-/
+SMTP-/KI-Endpunkte). Alle Datenpfade in den Workflows zeigen auf
+`SOC_DATA_DIR=/tmp/soc-ci-data`.
 
 ## 2. `ci.yml` – was der Workflow tut
 
@@ -164,19 +169,68 @@ pre-commit run --all-files
 
 Auch dieser Befehl wurde **nicht** ausgeführt.
 
-## 7. Grenzen und offene Punkte
+## 7. Tatsächlich ausgeführter GitHub-Run (PR #10, Run `46339224686`)
 
-- Es gibt keine Aussage über den Erfolg eines GitHub-Runs; die Workflows sind
-  syntaktisch vorbereitet, aber in dieser Umgebung nicht ausgeführt worden.
-- pytest-Ergebnisse, OpenAPI-Ergebnisse, JavaScript-Parsergebnisse,
-  Compose-Validierung und Image-Build sind nicht belegt.
+Der Workflow lief nach dem Merge von PR #10 real. Ergebnisse der vier Jobs:
+
+| Job | Ergebnis | Befund |
+|---|---|---|
+| `static-checks` | **failure** | `git diff --check` fand trailing whitespace in `docs/P34_LICENSES.md:3-5` (Zeilen endeten mit zwei Leerzeichen). Lokal war der Fehler unsichtbar, weil die Zeilen bereits committet waren; der Workflow prüft korrekt `base..HEAD`. |
+| `tests` | **failure** | `test_sbom_is_cyclonedx_and_contains_installed_components` verglich die im CI neu erzeugte SBOM mit der committeten SBOM. Die SBOM wird aus `importlib.metadata.distributions()` der **jeweiligen Umgebung** erzeugt; der Runner hat andere Pakete (u. a. Babel/Sphinx) als die Arbeitsumgebung. `1 failed, 579 passed`. |
+| `container` | **success** | `docker compose config --quiet` und lokaler Image-Build auf dem Runner. Kein Push, kein Deployment. |
+| `supply-chain` | **failure** | `pip install --dry-run --require-hashes` meldete Hash-Abweichung für `anyio==4.16.0`: erwartet `fb6d6b62…`, geliefert `c66ae634…`. |
+
+### 7.1 Root Cause des Lockfile-Fehlers
+
+Die lokale pip-Konfiguration `/etc/pip.conf` enthält
+`extra-index-url=https://www.piwheels.org/simple` (piwheels.org). Der erste
+P34-Lock wurde daher aus **piwheels-Artefakten** erzeugt. GitHub-Runner laden
+ausschließlich aus PyPI; schon der plattformunabhängige `anyio`-Wheel hat dort
+andere Bytes (nachweisbar mit `PIP_CONFIG_FILE=/dev/null pip download`).
+`--isolated` unterdrückt *nicht* die System-`/etc/pip.conf`, sondern nur
+Umgebungsvariablen und User-Config.
+
+### 7.2 Korrektur
+
+- `docs/P34_LICENSES.md`: drei Zeilen mit trailing whitespace bereinigt;
+  `git diff --check` gegen `6eb28c9..HEAD` ist jetzt Exit 0.
+- `tests/test_p34_ci.py`: Der SBOM-Test prüft jetzt die Deterministik des
+  Generators **innerhalb einer Umgebung** (zwei Läufe, gleiche Komponenten und
+  `serialNumber`) sowie Sortierung und Pflichtkomponenten der committeten SBOM.
+  Der unzulässige Vergleich zweier unterschiedlicher Umgebungen wurde entfernt;
+  der Test bleibt inhaltlich streng und ohne Skip/xfail.
+- `requirements.lock.txt`: für alle 45 gepinnten Versionen werden die SHA-256
+  **aller auf PyPI veröffentlichten Artefakte** (Wheels aller Plattformen plus
+  sdists) aus der offiziellen JSON-API
+  (`https://pypi.org/pypi/<name>/<version>/json`) übernommen und zusätzlich die
+  45 lokal heruntergeladenen piwheels-Artefakte. Damit akzeptiert `--require-hashes`
+  beide Quellen und beide Plattformen (aarch64 lokal, x86_64 auf GitHub).
+  Kein Hash ist erfunden; die Gesamtzahl beträgt 1269 über 45 Pin-Zeilen.
+
+### 7.3 Verifikation der Korrektur
+
+| Prüfung | Ergebnis |
+|---|---|
+| `git diff --check` gegen `6eb28c9..HEAD` | Exit 0 |
+| Frisches venv, Standardkonfiguration (piwheels), `--require-hashes --dry-run` | Exit 0, 45 Pakete |
+| Frisches venv, `PIP_CONFIG_FILE=/dev/null`, `--no-cache-dir`, `--require-hashes --dry-run` | Exit 0, 45 Pakete, 45 Downloads |
+| CI-observierter `anyio`-Hash `c66ae634…` im Lock | vorhanden |
+| 18 `cryptography`-x86_64-Artefakte aus der PyPI-API im Lock | 18/18 vorhanden |
+| `tests/test_p34_ci.py` | 8 passed (nach Entfernung des unzulässigen Cross-Environment-SBOM-Vergleichs) |
+| `PYTHONPATH=. SOC_DATA_DIR=/tmp/opencode/p34-fix-final2 python -m pytest -q` | `581 passed, 1 warning in 713.50s`, Exit 0 |
+
+Ein erneuter GitHub-Run nach diesem Follow-up wird separat ausgewertet; diese
+Datei behauptet keinen Erfolg eines Runs, der noch nicht stattgefunden hat.
+
+## 8. Grenzen und offene Punkte
+
 - Kein Registry-Push, kein Deployment, kein Secret-Zugriff, keine Badges.
 - Keine Vulnerability-Scans: `bandit`, `pip-audit` und `syft` sind nicht
   installiert und nicht ausgeführt; `security.yml` zeigt nur Verfügbarkeit an.
-- `requirements.lock.txt` und `docs/P34_SBOM.json` werden nur geprüft, falls
-  sie vorhanden sind; ihre Erzeugung liegt außerhalb dieser Arbeitsrunde.
-- Der `pip --dry-run`-Pfad ist versionsabhängig; bei fehlender Unterstützung
-  bleibt die Prüfung bewusst unbewertet (Warnung statt Erfolgsmeldung).
+- `security.yml` wurde bisher nicht ausgeführt; es gibt keine Scan-Befunde.
 - `pre-commit`-Hooks sind deklariert, aber nicht gelaufen.
-- Der `container`-Job baut ausschließlich lokal; die Bildintegrität und ein
-  Basis-Image-Digest sind nicht geprüft.
+- Der `container`-Job baut ausschließlich lokal; Bildintegrität und
+  Basis-Image-Signatur sind nicht geprüft.
+- Der GitHub-Run `46339224686` insgesamt war `failure` (drei Jobs). Die
+  Korrekturen dieses Follow-ups sind lokal verifiziert; ein erneuter
+  GitHub-Run steht noch aus.
