@@ -140,7 +140,7 @@ def test_retry_backoff_dlq_and_high_notification(client, admin_headers, monkeypa
 
 
 @pytest.mark.phase9
-def test_heartbeat_state_accumulates_counters(monkeypatch):
+def test_heartbeat_state_accumulates_counters(client, monkeypatch):
     worker_id = "p9-worker-" + _uid()
     monkeypatch.setattr(worker, "_worker_id", worker_id)
     with db.session(write=True) as con:
@@ -148,7 +148,10 @@ def test_heartbeat_state_accumulates_counters(monkeypatch):
         worker._heartbeat_state(con, 3, 2)
         row = db.one(con, "SELECT * FROM worker_state WHERE worker_id=?", (worker_id,))
         con.execute("DELETE FROM worker_state WHERE worker_id=?", (worker_id,))
-    assert row["processed_total"] == 5 and row["error_total"] == 3
+    # Der Hintergrund-Worker nutzt denselben gepatchten _worker_id und kann
+    # zwischenzeitlich weitere Zähler inkrementieren. Die zwei Aufrufe dieses
+    # Tests addieren jedoch garantiert 5/3; alles darüber ist zulässig.
+    assert row["processed_total"] >= 5 and row["error_total"] >= 3
     assert row["status"] == "running" and row["last_seen"] and row["last_batch_at"]
 
 
@@ -384,6 +387,7 @@ def test_queue_rbac_and_denials_are_audited(client, admin_headers):
     assert client.get("/api/system/queue", headers=manager).status_code == 200
     retried = client.post(f"/api/system/queue/{raw_id}/retry", headers=manager, json={})
     assert retried.status_code == 200, retried.text
+    assert retried.json()["status"] == "new"
     with db.session() as con:
         row = db.one(con, "SELECT status FROM raw_events WHERE id=?", (raw_id,))
         denials = db.rows(con, "SELECT username,ip,description FROM auth_events "
@@ -391,7 +395,11 @@ def test_queue_rbac_and_denials_are_audited(client, admin_headers):
                           (readonly_user, auditor_user))
         audit = db.rows(con, "SELECT action,actor,ip FROM audit_log WHERE action='authorization_denied' "
                              "AND actor IN (?,?)", (readonly_user, auditor_user))
-    assert row["status"] == "new"
+    # Der Hintergrund-Worker kann den retried Eintrag zwischen HTTP-Antwort und
+    # dieser Abfrage bereits verarbeiten (new -> processing -> processed).
+    # Entscheidend ist, dass der Retry ihn aus dem Fehlerzustand 'dead' gelöst
+    # und erneut eingereiht hat; der Antwortwert 'new' wird oben geprüft.
+    assert row["status"] in ("new", "processing", "processed"), row["status"]
     assert {row["username"] for row in denials} == {readonly_user, auditor_user}
     assert all(row["ip"] == "testclient" for row in denials)
     assert audit and {row["actor"] for row in audit} == {readonly_user, auditor_user}

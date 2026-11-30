@@ -1,0 +1,80 @@
+# P34 Security – NUR VORBEREITUNG.
+# Dieser Workflow führt keine Vulnerability-Scans, keine SBOM-Erzeugung,
+# keine Signaturprüfungen und keine externen Sicherheitsdienste aus.
+name: P34 Security (vorbereitet)
+
+"on":
+  workflow_dispatch:
+  schedule:
+    # Wöchentlich, Montag 04:17 UTC. Kein Scan, nur vorbereitende Prüfungen.
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+env:
+  SOC_DATA_DIR: /tmp/soc-ci-data
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  prepared:
+    name: Vorbereitete Prüfungen (keine Scans)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Python-Quellen kompilieren
+        run: python -m compileall -q soc
+
+      - name: Statische Konfigurationsprüfung (kein Scan)
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          required = [
+              Path(".github/workflows/ci.yml"),
+              Path(".github/workflows/security.yml"),
+              Path(".github/dependabot.yml"),
+              Path(".pre-commit-config.yaml"),
+          ]
+          missing = [str(path) for path in required if not path.is_file()]
+          if missing:
+              raise SystemExit("Fehlende vorbereitete Dateien: " + ", ".join(missing))
+          print("Vorbereitung: erwartete CI-/Sicherheitskonfigurationen vorhanden.")
+          print("Es wurden keine Sicherheits-Scans ausgeführt.")
+          PY
+
+      - name: Abhängigkeiten auflösen ohne Installation (kein Sicherheits-Scan)
+        run: |
+          pip_help="$(python -m pip install --help 2>&1 || true)"
+          case "$pip_help" in
+            *--dry-run*)
+              python -m pip install --dry-run -r requirements.txt
+              ;;
+            *)
+              echo "::warning::pip unterstützt --dry-run nicht; Auflösung nicht ausgeführt (kein Erfolgsbeleg)."
+              ;;
+          esac
+
+      - name: Scanner-Verfügbarkeit feststellen (keine Ausführung)
+        run: |
+          python - <<'PY'
+          import importlib.util
+          import shutil
+
+          checks = {
+              "bandit": importlib.util.find_spec("bandit") is not None,
+              "pip-audit": importlib.util.find_spec("pip_audit") is not None,
+              "syft": shutil.which("syft") is not None,
+          }
+          for name, available in checks.items():
+              print(f"{name}: {'verfügbar' if available else 'nicht verfügbar'} (nicht ausgeführt)")
+          print("Hinweis: Verfügbarkeit ist kein Scan-Ergebnis.")
+          PY

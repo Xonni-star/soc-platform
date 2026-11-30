@@ -1,0 +1,189 @@
+# P34 CI – statische Prüfungen, Tests, lokaler Container-Build und
+# bedingte Prüfung vorhandener Supply-Chain-Artefakte.
+# Keine Secrets, kein Registry-Push, kein Deployment, keine Live-Integrationen.
+name: P34 CI
+
+"on":
+  push:
+    branches:
+      - main
+      - "feature/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # soc/config.py legt DATA_DIR beim Import an. Isolierte Pfade verhindern,
+  # dass CI-Läufe in ein produktives oder repo-lokales Datenverzeichnis schreiben.
+  SOC_DATA_DIR: /tmp/soc-ci-data
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  static-checks:
+    name: Statische Prüfungen
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (volle Historie für Diff-Vergleich)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Python 3.11 einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Abhängigkeiten installieren
+        run: python -m pip install -r requirements.txt
+
+      - name: Python-Quellen kompilieren
+        run: python -m compileall -q soc
+
+      - name: JavaScript-AST parsen
+        run: |
+          python -c "import esprima,pathlib; esprima.parseScript(pathlib.Path('static/js/app.js').read_text())"
+
+      - name: Whitespace im Diff prüfen
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ]; then
+            base="$PR_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE_SHA" ] \
+               && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            base="$PUSH_BEFORE_SHA"
+          else
+            # Nach einem frischen Checkout ist der Working Tree sauber; der
+            # nackte Befehl prüft dann nichts. Das wird hier ausdrücklich
+            # gemeldet statt als aussagekräftiges Ergebnis ausgegeben.
+            echo "Keine Vergleichsbasis verfügbar: git diff --check auf den Working Tree (leer)."
+            git diff --check
+            exit 0
+          fi
+          git diff --check "$base" HEAD --
+
+      - name: OpenAPI-Prüfung (Schema und eindeutige Operation-IDs)
+        run: |
+          python - <<'PY'
+          import sys
+          from soc.app import app
+
+          schema = app.openapi()
+          methods = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
+          by_id = {}
+          count = 0
+          for path, item in schema.get("paths", {}).items():
+              for method, operation in item.items():
+                  if method.lower() not in methods:
+                      continue
+                  op_id = operation.get("operationId")
+                  if not op_id:
+                      raise SystemExit(f"Fehlende operationId: {method.upper()} {path}")
+                  by_id.setdefault(op_id, []).append(f"{method.upper()} {path}")
+                  count += 1
+
+          duplicates = {key: value for key, value in by_id.items() if len(value) > 1}
+          if duplicates:
+              for op_id, locations in sorted(duplicates.items()):
+                  print(f"Doppelte operationId {op_id}: {', '.join(locations)}", file=sys.stderr)
+              raise SystemExit(1)
+          print(f"OpenAPI: {count} Operationen, alle operationIds eindeutig.")
+          PY
+
+  tests:
+    name: Tests mit isoliertem SOC_DATA_DIR
+    runs-on: ubuntu-latest
+    env:
+      SOC_DATA_DIR: /tmp/soc-ci-data
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Abhängigkeiten installieren
+        run: python -m pip install -r requirements.txt
+
+      - name: Isoliertes Testdatenverzeichnis anlegen
+        run: mkdir -p "$SOC_DATA_DIR"
+
+      - name: pytest (vollständig, ohne Skip-/Xfail-Flags)
+        run: python -m pytest -q
+
+  container:
+    name: Compose-Konfiguration und lokaler Image-Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compose-Datei validieren
+        run: docker compose config --quiet
+
+      - name: Image lokal bauen (kein Push, kein Deployment)
+        run: docker build -t securityops-soc:ci .
+
+  supply-chain:
+    name: Vorhandene Supply-Chain-Artefakte prüfen
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Requirements-Lockdatei trocken prüfen (nur falls vorhanden)
+        run: |
+          if [ ! -f requirements.lock.txt ]; then
+            echo "requirements.lock.txt fehlt: Lock-Prüfung nicht ausgeführt (kein Erfolgsbeleg)."
+            exit 0
+          fi
+          pip_help="$(python -m pip install --help 2>&1 || true)"
+          case "$pip_help" in
+            *--dry-run*)
+              python -m pip install --dry-run --require-hashes -r requirements.lock.txt
+              ;;
+            *)
+              echo "::warning::pip unterstützt --dry-run nicht; Lock-Prüfung nicht ausgeführt (kein Erfolgsbeleg)."
+              ;;
+          esac
+
+      - name: SBOM-Struktur prüfen (nur falls vorhanden)
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("docs/P34_SBOM.json")
+          if not path.is_file():
+              print("docs/P34_SBOM.json fehlt: SBOM-Prüfung nicht ausgeführt (kein Erfolgsbeleg).")
+          else:
+              data = json.loads(path.read_text(encoding="utf-8"))
+              if isinstance(data, dict):
+                  if not data:
+                      raise SystemExit("SBOM: leeres JSON-Objekt")
+                  components = data.get("components")
+                  if components is not None and not isinstance(components, list):
+                      raise SystemExit("SBOM: 'components' ist keine Liste")
+              elif isinstance(data, list):
+                  if not data:
+                      raise SystemExit("SBOM: leere JSON-Liste")
+              else:
+                  raise SystemExit("SBOM: unerwarteter JSON-Typ")
+              print("SBOM: gültiges, nicht-leeres JSON (nur Strukturprüfung, keine Signatur- oder Schwachstellenprüfung).")
+          PY

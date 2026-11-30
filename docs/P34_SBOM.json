@@ -1,0 +1,4820 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:194e8d9b-9bc5-5068-bb5d-108b247256cb",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "pkg:generic/soc-platform-p34",
+      "name": "soc-platform-p34",
+      "purl": "pkg:generic/soc-platform-p34"
+    },
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "generate_sbom.py",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/acme@2.1.0",
+      "name": "acme",
+      "version": "2.1.0",
+      "purl": "pkg:pypi/acme@2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/annotated-doc@0.0.7",
+      "name": "annotated-doc",
+      "version": "0.0.7",
+      "purl": "pkg:pypi/annotated-doc@0.0.7"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/annotated-types@0.8.0",
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "purl": "pkg:pypi/annotated-types@0.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/anyio@4.16.0",
+      "name": "anyio",
+      "version": "4.16.0",
+      "purl": "pkg:pypi/anyio@4.16.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/appdirs@1.4.4",
+      "name": "appdirs",
+      "version": "1.4.4",
+      "purl": "pkg:pypi/appdirs@1.4.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/argon2-cffi@25.1.0",
+      "name": "argon2-cffi",
+      "version": "25.1.0",
+      "purl": "pkg:pypi/argon2-cffi@25.1.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/argon2-cffi-bindings@26.2.0",
+      "name": "argon2-cffi-bindings",
+      "version": "26.2.0",
+      "purl": "pkg:pypi/argon2-cffi-bindings@26.2.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/asgiref@3.6.0",
+      "name": "asgiref",
+      "version": "3.6.0",
+      "purl": "pkg:pypi/asgiref@3.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/astroid@2.14.2",
+      "name": "astroid",
+      "version": "2.14.2",
+      "purl": "pkg:pypi/astroid@2.14.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/asttokens@2.2.1",
+      "name": "asttokens",
+      "version": "2.2.1",
+      "purl": "pkg:pypi/asttokens@2.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/attrs@22.2.0",
+      "name": "attrs",
+      "version": "22.2.0",
+      "purl": "pkg:pypi/attrs@22.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/av@12.3.0",
+      "name": "av",
+      "version": "12.3.0",
+      "purl": "pkg:pypi/av@12.3.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/babel@2.10.3",
+      "name": "Babel",
+      "version": "2.10.3",
+      "purl": "pkg:pypi/babel@2.10.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/backcall@0.2.0",
+      "name": "backcall",
+      "version": "0.2.0",
+      "purl": "pkg:pypi/backcall@0.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/beautifulsoup4@4.11.2",
+      "name": "beautifulsoup4",
+      "version": "4.11.2",
+      "purl": "pkg:pypi/beautifulsoup4@4.11.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/beniget@0.4.1",
+      "name": "beniget",
+      "version": "0.4.1",
+      "purl": "pkg:pypi/beniget@0.4.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/blinker@1.5",
+      "name": "blinker",
+      "version": "1.5",
+      "purl": "pkg:pypi/blinker@1.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/brotli@1.0.9",
+      "name": "Brotli",
+      "version": "1.0.9",
+      "purl": "pkg:pypi/brotli@1.0.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/bytecode@0.14.0",
+      "name": "bytecode",
+      "version": "0.14.0",
+      "purl": "pkg:pypi/bytecode@0.14.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "The MIT License (MIT) Copyright Contributors to the bytecode project. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation file..."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/certbot@2.1.0",
+      "name": "certbot",
+      "version": "2.1.0",
+      "purl": "pkg:pypi/certbot@2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/certbot-nginx@2.1.0",
+      "name": "certbot-nginx",
+      "version": "2.1.0",
+      "purl": "pkg:pypi/certbot-nginx@2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/certifi@2022.9.24",
+      "name": "certifi",
+      "version": "2022.9.24",
+      "purl": "pkg:pypi/certifi@2022.9.24",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/certifi@2026.11.20",
+      "name": "certifi",
+      "version": "2026.11.20",
+      "purl": "pkg:pypi/certifi@2026.11.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cffi@2.1.1",
+      "name": "cffi",
+      "version": "2.1.1",
+      "purl": "pkg:pypi/cffi@2.1.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/chardet@5.1.0",
+      "name": "chardet",
+      "version": "5.1.0",
+      "purl": "pkg:pypi/chardet@5.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/charset-normalizer@3.0.1",
+      "name": "charset-normalizer",
+      "version": "3.0.1",
+      "purl": "pkg:pypi/charset-normalizer@3.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/click@8.1.3",
+      "name": "click",
+      "version": "8.1.3",
+      "purl": "pkg:pypi/click@8.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/colorama@0.4.6",
+      "name": "colorama",
+      "version": "0.4.6",
+      "purl": "pkg:pypi/colorama@0.4.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/colorzero@2.0",
+      "name": "colorzero",
+      "version": "2.0",
+      "purl": "pkg:pypi/colorzero@2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/configargparse@1.5.3",
+      "name": "ConfigArgParse",
+      "version": "1.5.3",
+      "purl": "pkg:pypi/configargparse@1.5.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/configobj@5.0.8",
+      "name": "configobj",
+      "version": "5.0.8",
+      "purl": "pkg:pypi/configobj@5.0.8",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD (2 clause)"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/contourpy@1.0.7",
+      "name": "contourpy",
+      "version": "1.0.7",
+      "purl": "pkg:pypi/contourpy@1.0.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/coverage@6.5.0",
+      "name": "coverage",
+      "version": "6.5.0",
+      "purl": "pkg:pypi/coverage@6.5.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cryptography@38.0.4",
+      "name": "cryptography",
+      "version": "38.0.4",
+      "purl": "pkg:pypi/cryptography@38.0.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause OR Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cryptography@50.0.2",
+      "name": "cryptography",
+      "version": "50.0.2",
+      "purl": "pkg:pypi/cryptography@50.0.2"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cupshelpers@1.0",
+      "name": "cupshelpers",
+      "version": "1.0",
+      "purl": "pkg:pypi/cupshelpers@1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cycler@0.11.0",
+      "name": "cycler",
+      "version": "0.11.0",
+      "purl": "pkg:pypi/cycler@0.11.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/dbus-python@1.3.2",
+      "name": "dbus-python",
+      "version": "1.3.2",
+      "purl": "pkg:pypi/dbus-python@1.3.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Expat (MIT/X11)"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/debugpy@1.6.3+git20221103.a2a3328",
+      "name": "debugpy",
+      "version": "1.6.3+git20221103.a2a3328",
+      "purl": "pkg:pypi/debugpy@1.6.3+git20221103.a2a3328",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/decorator@5.1.1",
+      "name": "decorator",
+      "version": "5.1.1",
+      "purl": "pkg:pypi/decorator@5.1.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "new BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/dill@0.3.6",
+      "name": "dill",
+      "version": "0.3.6",
+      "purl": "pkg:pypi/dill@0.3.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/distro@1.8.0",
+      "name": "distro",
+      "version": "1.8.0",
+      "purl": "pkg:pypi/distro@1.8.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License, Version 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/distro-info@1.5+deb12u1",
+      "name": "distro-info",
+      "version": "1.5+deb12u1",
+      "purl": "pkg:pypi/distro-info@1.5+deb12u1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/docutils@0.19",
+      "name": "docutils",
+      "version": "0.19",
+      "purl": "pkg:pypi/docutils@0.19",
+      "licenses": [
+        {
+          "license": {
+            "name": "public domain, Python, 2-Clause BSD, GPL 3 (see COPYING.txt)"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/entrypoints@0.4",
+      "name": "entrypoints",
+      "version": "0.4",
+      "purl": "pkg:pypi/entrypoints@0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/esprima@4.0.1",
+      "name": "esprima",
+      "version": "4.0.1",
+      "purl": "pkg:pypi/esprima@4.0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/executing@1.2.0",
+      "name": "executing",
+      "version": "1.2.0",
+      "purl": "pkg:pypi/executing@1.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fail2ban@1.0.2",
+      "name": "fail2ban",
+      "version": "1.0.2",
+      "purl": "pkg:pypi/fail2ban@1.0.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fastapi@0.165.0",
+      "name": "fastapi",
+      "version": "0.165.0",
+      "purl": "pkg:pypi/fastapi@0.165.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/flask@2.2.2",
+      "name": "Flask",
+      "version": "2.2.2",
+      "purl": "pkg:pypi/flask@2.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fonttools@4.38.0",
+      "name": "fonttools",
+      "version": "4.38.0",
+      "purl": "pkg:pypi/fonttools@4.38.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fs@2.4.16",
+      "name": "fs",
+      "version": "2.4.16",
+      "purl": "pkg:pypi/fs@2.4.16",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/gast@0.5.2",
+      "name": "gast",
+      "version": "0.5.2",
+      "purl": "pkg:pypi/gast@0.5.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/gpiozero@2.0.1",
+      "name": "gpiozero",
+      "version": "2.0.1",
+      "purl": "pkg:pypi/gpiozero@2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/guizero@1.4.0",
+      "name": "guizero",
+      "version": "1.4.0",
+      "purl": "pkg:pypi/guizero@1.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/h11@0.16.0",
+      "name": "h11",
+      "version": "0.16.0",
+      "purl": "pkg:pypi/h11@0.16.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/html5lib@1.1",
+      "name": "html5lib",
+      "version": "1.1",
+      "purl": "pkg:pypi/html5lib@1.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpcore@1.0.9",
+      "name": "httpcore",
+      "version": "1.0.9",
+      "purl": "pkg:pypi/httpcore@1.0.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httptools@0.9.0",
+      "name": "httptools",
+      "version": "0.9.0",
+      "purl": "pkg:pypi/httptools@0.9.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpx@0.29.0",
+      "name": "httpx",
+      "version": "0.29.0",
+      "purl": "pkg:pypi/httpx@0.29.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/idna@3.3",
+      "name": "idna",
+      "version": "3.3",
+      "purl": "pkg:pypi/idna@3.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/importlib-metadata@4.12.0",
+      "name": "importlib-metadata",
+      "version": "4.12.0",
+      "purl": "pkg:pypi/importlib-metadata@4.12.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/iniconfig@2.3.1",
+      "name": "iniconfig",
+      "version": "2.3.1",
+      "purl": "pkg:pypi/iniconfig@2.3.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ipykernel@6.17.0",
+      "name": "ipykernel",
+      "version": "6.17.0",
+      "purl": "pkg:pypi/ipykernel@6.17.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "# Licensing terms This project is licensed under the terms of the Modified BSD License (also known as New or Revised or 3-Clause BSD), as follows: - Copyright (c) 2015, IPython Development Team All..."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ipython@8.5.0",
+      "name": "ipython",
+      "version": "8.5.0",
+      "purl": "pkg:pypi/ipython@8.5.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ipython-genutils@0.2.0",
+      "name": "ipython_genutils",
+      "version": "0.2.0",
+      "purl": "pkg:pypi/ipython-genutils@0.2.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/isort@5.6.4",
+      "name": "isort",
+      "version": "5.6.4",
+      "purl": "pkg:pypi/isort@5.6.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/itsdangerous@2.1.2",
+      "name": "itsdangerous",
+      "version": "2.1.2",
+      "purl": "pkg:pypi/itsdangerous@2.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/jedi@0.18.2",
+      "name": "jedi",
+      "version": "0.18.2",
+      "purl": "pkg:pypi/jedi@0.18.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/jinja2@3.1.2",
+      "name": "Jinja2",
+      "version": "3.1.2",
+      "purl": "pkg:pypi/jinja2@3.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/josepy@1.13.0",
+      "name": "josepy",
+      "version": "1.13.0",
+      "purl": "pkg:pypi/josepy@1.13.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/jsonpointer@2.3",
+      "name": "jsonpointer",
+      "version": "2.3",
+      "purl": "pkg:pypi/jsonpointer@2.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Modified BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/jsonschema@4.10.3",
+      "name": "jsonschema",
+      "version": "4.10.3",
+      "purl": "pkg:pypi/jsonschema@4.10.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/jupyter-client@7.4.9",
+      "name": "jupyter_client",
+      "version": "7.4.9",
+      "purl": "pkg:pypi/jupyter-client@7.4.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "# Licensing terms This project is licensed under the terms of the Modified BSD License (also known as New or Revised or 3-Clause BSD), as follows: - Copyright (c) 2001-2015, IPython Development Tea..."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/jupyter-core@4.12.0",
+      "name": "jupyter_core",
+      "version": "4.12.0",
+      "purl": "pkg:pypi/jupyter-core@4.12.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "# The Jupyter licensing terms Jupyter is licensed under the terms of the Modified BSD License (also known as New or Revised or 3-Clause BSD), as follows: - Copyright (c) 2015-, Jupyter Development ..."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/kiwisolver@0.0.0",
+      "name": "kiwisolver",
+      "version": "0.0.0",
+      "purl": "pkg:pypi/kiwisolver@0.0.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "========================= The Kiwi licensing terms ========================= Kiwi is licensed under the terms of the Modified BSD License (also known as New or Revised BSD), as follows: Copyright (..."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/lazy-object-proxy@1.9.0",
+      "name": "lazy-object-proxy",
+      "version": "1.9.0",
+      "purl": "pkg:pypi/lazy-object-proxy@1.9.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/lgpio@0.2.2.0",
+      "name": "lgpio",
+      "version": "0.2.2.0",
+      "purl": "pkg:pypi/lgpio@0.2.2.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "unlicense.org"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/libarchive-c@2.9",
+      "name": "libarchive-c",
+      "version": "2.9",
+      "purl": "pkg:pypi/libarchive-c@2.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "CC0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/libevdev@0.5",
+      "name": "libevdev",
+      "version": "0.5",
+      "purl": "pkg:pypi/libevdev@0.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/logilab-common@1.9.8",
+      "name": "logilab-common",
+      "version": "1.9.8",
+      "purl": "pkg:pypi/logilab-common@1.9.8",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/lxml@4.9.2",
+      "name": "lxml",
+      "version": "4.9.2",
+      "purl": "pkg:pypi/lxml@4.9.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/lz4@4.0.2+dfsg",
+      "name": "lz4",
+      "version": "4.0.2+dfsg",
+      "purl": "pkg:pypi/lz4@4.0.2+dfsg",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/markupsafe@2.1.2",
+      "name": "MarkupSafe",
+      "version": "2.1.2",
+      "purl": "pkg:pypi/markupsafe@2.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/matplotlib@3.6.3",
+      "name": "matplotlib",
+      "version": "3.6.3",
+      "purl": "pkg:pypi/matplotlib@3.6.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "PSF"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/matplotlib-inline@0.1.6",
+      "name": "matplotlib-inline",
+      "version": "0.1.6",
+      "purl": "pkg:pypi/matplotlib-inline@0.1.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/maxminddb@2.1.0",
+      "name": "maxminddb",
+      "version": "2.1.0",
+      "purl": "pkg:pypi/maxminddb@2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License, Version 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/mccabe@0.7.0",
+      "name": "mccabe",
+      "version": "0.7.0",
+      "purl": "pkg:pypi/mccabe@0.7.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Expat license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/meson@1.5.1",
+      "name": "meson",
+      "version": "1.5.1",
+      "purl": "pkg:pypi/meson@1.5.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License, Version 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/more-itertools@8.10.0",
+      "name": "more-itertools",
+      "version": "8.10.0",
+      "purl": "pkg:pypi/more-itertools@8.10.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/mpmath@0.0.0",
+      "name": "mpmath",
+      "version": "0.0.0",
+      "purl": "pkg:pypi/mpmath@0.0.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/mypy@1.0.1",
+      "name": "mypy",
+      "version": "1.0.1",
+      "purl": "pkg:pypi/mypy@1.0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/mypy-extensions@0.4.3",
+      "name": "mypy-extensions",
+      "version": "0.4.3",
+      "purl": "pkg:pypi/mypy-extensions@0.4.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/nest-asyncio@1.5.4",
+      "name": "nest-asyncio",
+      "version": "1.5.4",
+      "purl": "pkg:pypi/nest-asyncio@1.5.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/nudatus@0.0.5",
+      "name": "nudatus",
+      "version": "0.0.5",
+      "purl": "pkg:pypi/nudatus@0.0.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/numpy@1.24.2",
+      "name": "numpy",
+      "version": "1.24.2",
+      "purl": "pkg:pypi/numpy@1.24.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/oauthlib@3.2.2",
+      "name": "oauthlib",
+      "version": "3.2.2",
+      "purl": "pkg:pypi/oauthlib@3.2.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/olefile@0.46",
+      "name": "olefile",
+      "version": "0.46",
+      "purl": "pkg:pypi/olefile@0.46",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/opentelemetry-api@1.45.2",
+      "name": "opentelemetry-api",
+      "version": "1.45.2",
+      "purl": "pkg:pypi/opentelemetry-api@1.45.2"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/packaging@23.0",
+      "name": "packaging",
+      "version": "23.0",
+      "purl": "pkg:pypi/packaging@23.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/packaging@26.4",
+      "name": "packaging",
+      "version": "26.4",
+      "purl": "pkg:pypi/packaging@26.4"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/parsedatetime@2.6",
+      "name": "parsedatetime",
+      "version": "2.6",
+      "purl": "pkg:pypi/parsedatetime@2.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/parso@0.8.3",
+      "name": "parso",
+      "version": "0.8.3",
+      "purl": "pkg:pypi/parso@0.8.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pexpect@4.8.0",
+      "name": "pexpect",
+      "version": "4.8.0",
+      "purl": "pkg:pypi/pexpect@4.8.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "ISC license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pgzero@1.2",
+      "name": "pgzero",
+      "version": "1.2",
+      "purl": "pkg:pypi/pgzero@1.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/picamera2@0.3.31",
+      "name": "picamera2",
+      "version": "0.3.31",
+      "purl": "pkg:pypi/picamera2@0.3.31",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 2-Clause License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pickleshare@0.7.5",
+      "name": "pickleshare",
+      "version": "0.7.5",
+      "purl": "pkg:pypi/pickleshare@0.7.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pidng@4.0.9",
+      "name": "pidng",
+      "version": "4.0.9",
+      "purl": "pkg:pypi/pidng@4.0.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/piexif@1.1.3",
+      "name": "piexif",
+      "version": "1.1.3",
+      "purl": "pkg:pypi/piexif@1.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pigpio@1.78",
+      "name": "pigpio",
+      "version": "1.78",
+      "purl": "pkg:pypi/pigpio@1.78",
+      "licenses": [
+        {
+          "license": {
+            "name": "unlicense.org"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pillow@13.0.0",
+      "name": "pillow",
+      "version": "13.0.0",
+      "purl": "pkg:pypi/pillow@13.0.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pillow@9.4.0",
+      "name": "Pillow",
+      "version": "9.4.0",
+      "purl": "pkg:pypi/pillow@9.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "HPND"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pip@23.0.1",
+      "name": "pip",
+      "version": "23.0.1",
+      "purl": "pkg:pypi/pip@23.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/platformdirs@2.6.0",
+      "name": "platformdirs",
+      "version": "2.6.0",
+      "purl": "pkg:pypi/platformdirs@2.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pluggy@1.7.0",
+      "name": "pluggy",
+      "version": "1.7.0",
+      "purl": "pkg:pypi/pluggy@1.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ply@3.11",
+      "name": "ply",
+      "version": "3.11",
+      "purl": "pkg:pypi/ply@3.11",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/prompt-toolkit@3.0.36",
+      "name": "prompt-toolkit",
+      "version": "3.0.36",
+      "purl": "pkg:pypi/prompt-toolkit@3.0.36",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/psutil@5.9.4",
+      "name": "psutil",
+      "version": "5.9.4",
+      "purl": "pkg:pypi/psutil@5.9.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ptyprocess@0.7.0",
+      "name": "ptyprocess",
+      "version": "0.7.0",
+      "purl": "pkg:pypi/ptyprocess@0.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pure-eval@0.0.0",
+      "name": "pure-eval",
+      "version": "0.0.0",
+      "purl": "pkg:pypi/pure-eval@0.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/py@1.11.0",
+      "name": "py",
+      "version": "1.11.0",
+      "purl": "pkg:pypi/py@1.11.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pycairo@1.20.1",
+      "name": "pycairo",
+      "version": "1.20.1",
+      "purl": "pkg:pypi/pycairo@1.20.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL-2.1-only OR MPL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pycodestyle@2.10.0",
+      "name": "pycodestyle",
+      "version": "2.10.0",
+      "purl": "pkg:pypi/pycodestyle@2.10.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Expat license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pycparser@3.12",
+      "name": "pycparser",
+      "version": "3.12",
+      "purl": "pkg:pypi/pycparser@3.12"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pycryptodomex@3.11.0",
+      "name": "pycryptodomex",
+      "version": "3.11.0",
+      "purl": "pkg:pypi/pycryptodomex@3.11.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD, Public Domain"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pycups@2.0.1",
+      "name": "pycups",
+      "version": "2.0.1",
+      "purl": "pkg:pypi/pycups@2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPLv2+"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pydantic@2.14.4",
+      "name": "pydantic",
+      "version": "2.14.4",
+      "purl": "pkg:pypi/pydantic@2.14.4"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pydantic-core@2.50.5",
+      "name": "pydantic_core",
+      "version": "2.50.5",
+      "purl": "pkg:pypi/pydantic-core@2.50.5"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pydevd@2.9.5",
+      "name": "pydevd",
+      "version": "2.9.5",
+      "purl": "pkg:pypi/pydevd@2.9.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "EPL, Apache 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyflakes@2.5.0",
+      "name": "pyflakes",
+      "version": "2.5.0",
+      "purl": "pkg:pypi/pyflakes@2.5.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pygame@2.1.2",
+      "name": "pygame",
+      "version": "2.1.2",
+      "purl": "pkg:pypi/pygame@2.1.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pygments@2.14.0",
+      "name": "Pygments",
+      "version": "2.14.0",
+      "purl": "pkg:pypi/pygments@2.14.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pygments@2.21.0",
+      "name": "Pygments",
+      "version": "2.21.0",
+      "purl": "pkg:pypi/pygments@2.21.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pygobject@3.42.2",
+      "name": "PyGObject",
+      "version": "3.42.2",
+      "purl": "pkg:pypi/pygobject@3.42.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "GNU LGPL"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyicu@2.10.2",
+      "name": "PyICU",
+      "version": "2.10.2",
+      "purl": "pkg:pypi/pyicu@2.10.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyinotify@0.9.6",
+      "name": "pyinotify",
+      "version": "0.9.6",
+      "purl": "pkg:pypi/pyinotify@0.9.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyjwt@2.15.1",
+      "name": "PyJWT",
+      "version": "2.15.1",
+      "purl": "pkg:pypi/pyjwt@2.15.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyjwt@2.6.0",
+      "name": "PyJWT",
+      "version": "2.6.0",
+      "purl": "pkg:pypi/pyjwt@2.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pylint@2.16.2",
+      "name": "pylint",
+      "version": "2.16.2",
+      "purl": "pkg:pypi/pylint@2.16.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyopengl@3.1.6",
+      "name": "PyOpenGL",
+      "version": "3.1.6",
+      "purl": "pkg:pypi/pyopengl@3.1.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyopenssl@23.0.0",
+      "name": "pyOpenSSL",
+      "version": "23.0.0",
+      "purl": "pkg:pypi/pyopenssl@23.0.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License, Version 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyotp@2.12.2",
+      "name": "PyOTP",
+      "version": "2.12.2",
+      "purl": "pkg:pypi/pyotp@2.12.2"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyparsing@3.0.9",
+      "name": "pyparsing",
+      "version": "3.0.9",
+      "purl": "pkg:pypi/pyparsing@3.0.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyqt5@5.15.9",
+      "name": "PyQt5",
+      "version": "5.15.9",
+      "purl": "pkg:pypi/pyqt5@5.15.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL v3"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyqt5-sip@12.11.1",
+      "name": "PyQt5-sip",
+      "version": "12.11.1",
+      "purl": "pkg:pypi/pyqt5-sip@12.11.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "SIP"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyqtwebengine@5.15.6",
+      "name": "PyQtWebEngine",
+      "version": "5.15.6",
+      "purl": "pkg:pypi/pyqtwebengine@5.15.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL v3"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyrfc3339@1.1",
+      "name": "pyRFC3339",
+      "version": "1.1",
+      "purl": "pkg:pypi/pyrfc3339@1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyrsistent@0.18.1",
+      "name": "pyrsistent",
+      "version": "0.18.1",
+      "purl": "pkg:pypi/pyrsistent@0.18.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyserial@3.5",
+      "name": "pyserial",
+      "version": "3.5",
+      "purl": "pkg:pypi/pyserial@3.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pysmbc@1.0.23",
+      "name": "pysmbc",
+      "version": "1.0.23",
+      "purl": "pkg:pypi/pysmbc@1.0.23",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPLv2+"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pytest@9.2.0",
+      "name": "pytest",
+      "version": "9.2.0",
+      "purl": "pkg:pypi/pytest@9.2.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-apt@2.6.0",
+      "name": "python-apt",
+      "version": "2.6.0",
+      "purl": "pkg:pypi/python-apt@2.6.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "GNU GPL"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-dateutil@2.8.2",
+      "name": "python-dateutil",
+      "version": "2.8.2",
+      "purl": "pkg:pypi/python-dateutil@2.8.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Dual License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-dotenv@0.21.0",
+      "name": "python-dotenv",
+      "version": "0.21.0",
+      "purl": "pkg:pypi/python-dotenv@0.21.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-multipart@0.0.26",
+      "name": "python-multipart",
+      "version": "0.0.26",
+      "purl": "pkg:pypi/python-multipart@0.0.26",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-prctl@1.8.1",
+      "name": "python-prctl",
+      "version": "1.8.1",
+      "purl": "pkg:pypi/python-prctl@1.8.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "GNU General Public License (GPL)"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pythran@0.11.0",
+      "name": "pythran",
+      "version": "0.11.0",
+      "purl": "pkg:pypi/pythran@0.11.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pytz@2022.7.1",
+      "name": "pytz",
+      "version": "2022.7.1",
+      "purl": "pkg:pypi/pytz@2022.7.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyudev@0.24.0",
+      "name": "pyudev",
+      "version": "0.24.0",
+      "purl": "pkg:pypi/pyudev@0.24.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL 2.1+"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyyaml@6.0.4",
+      "name": "PyYAML",
+      "version": "6.0.4",
+      "purl": "pkg:pypi/pyyaml@6.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyzmq@24.0.1",
+      "name": "pyzmq",
+      "version": "24.0.1",
+      "purl": "pkg:pypi/pyzmq@24.0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL+BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/qrcode@8.2",
+      "name": "qrcode",
+      "version": "8.2",
+      "purl": "pkg:pypi/qrcode@8.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/qscintilla@2.13.3",
+      "name": "QScintilla",
+      "version": "2.13.3",
+      "purl": "pkg:pypi/qscintilla@2.13.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL v3"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/qtconsole@5.4.0",
+      "name": "qtconsole",
+      "version": "5.4.0",
+      "purl": "pkg:pypi/qtconsole@5.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/qtpy@2.3.0",
+      "name": "QtPy",
+      "version": "2.3.0",
+      "purl": "pkg:pypi/qtpy@2.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/reportlab@3.6.12",
+      "name": "reportlab",
+      "version": "3.6.12",
+      "purl": "pkg:pypi/reportlab@3.6.12",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD license (see license.txt for details), Copyright (c) 2000-2018, ReportLab Inc."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/reportlab@5.1.2",
+      "name": "reportlab",
+      "version": "5.1.2",
+      "purl": "pkg:pypi/reportlab@5.1.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD license (see license.txt for details), Copyright (c) 2000-2025, ReportLab Inc."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/requests@2.28.1",
+      "name": "requests",
+      "version": "2.28.1",
+      "purl": "pkg:pypi/requests@2.28.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/requests@2.34.2",
+      "name": "requests",
+      "version": "2.34.2",
+      "purl": "pkg:pypi/requests@2.34.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/requests-oauthlib@1.3.0",
+      "name": "requests-oauthlib",
+      "version": "1.3.0",
+      "purl": "pkg:pypi/requests-oauthlib@1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/responses@0.18.0",
+      "name": "responses",
+      "version": "0.18.0",
+      "purl": "pkg:pypi/responses@0.18.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/rfc3987@1.3.8",
+      "name": "rfc3987",
+      "version": "1.3.8",
+      "purl": "pkg:pypi/rfc3987@1.3.8",
+      "licenses": [
+        {
+          "license": {
+            "name": "GNU GPLv3+"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/roman@3.3",
+      "name": "roman",
+      "version": "3.3",
+      "purl": "pkg:pypi/roman@3.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Python 2.1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/rpi-keyboard-config@1.0",
+      "name": "rpi-keyboard-config",
+      "version": "1.0",
+      "purl": "pkg:pypi/rpi-keyboard-config@1.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/rpi-lgpio@0.6",
+      "name": "rpi-lgpio",
+      "version": "0.6",
+      "purl": "pkg:pypi/rpi-lgpio@0.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/rtimulib@7.2.1",
+      "name": "RTIMULib",
+      "version": "7.2.1",
+      "purl": "pkg:pypi/rtimulib@7.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/scipy@1.10.1",
+      "name": "scipy",
+      "version": "1.10.1",
+      "purl": "pkg:pypi/scipy@1.10.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Copyright (c) 2001-2002 Enthought, Inc. 2003-2022, SciPy Developers. All rights reserved. Redistribution and use in source and binary forms, with or without modification, are permitted provided tha..."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/semver@2.10.2",
+      "name": "semver",
+      "version": "2.10.2",
+      "purl": "pkg:pypi/semver@2.10.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/send2trash@1.8.1b0",
+      "name": "Send2Trash",
+      "version": "1.8.1b0",
+      "purl": "pkg:pypi/send2trash@1.8.1b0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/sense-emu@1.2.2",
+      "name": "sense-emu",
+      "version": "1.2.2",
+      "purl": "pkg:pypi/sense-emu@1.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/sense-hat@2.6.0",
+      "name": "sense-hat",
+      "version": "2.6.0",
+      "purl": "pkg:pypi/sense-hat@2.6.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/setuptools@66.1.1",
+      "name": "setuptools",
+      "version": "66.1.1",
+      "purl": "pkg:pypi/setuptools@66.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/simplejpeg@1.8.1",
+      "name": "simplejpeg",
+      "version": "1.8.1",
+      "purl": "pkg:pypi/simplejpeg@1.8.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License Copyright (c) 2019 Joachim Folz Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to dea..."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/simplejson@3.18.3",
+      "name": "simplejson",
+      "version": "3.18.3",
+      "purl": "pkg:pypi/simplejson@3.18.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/six@1.16.0",
+      "name": "six",
+      "version": "1.16.0",
+      "purl": "pkg:pypi/six@1.16.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/smbus2@0.4.2",
+      "name": "smbus2",
+      "version": "0.4.2",
+      "purl": "pkg:pypi/smbus2@0.4.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/soupsieve@2.3.2",
+      "name": "soupsieve",
+      "version": "2.3.2",
+      "purl": "pkg:pypi/soupsieve@2.3.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/spidev@3.5",
+      "name": "spidev",
+      "version": "3.5",
+      "purl": "pkg:pypi/spidev@3.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ssh-import-id@5.10",
+      "name": "ssh-import-id",
+      "version": "5.10",
+      "purl": "pkg:pypi/ssh-import-id@5.10",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPLv3"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/stack-data@0.6.2",
+      "name": "stack-data",
+      "version": "0.6.2",
+      "purl": "pkg:pypi/stack-data@0.6.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/starlette@1.10.0",
+      "name": "starlette",
+      "version": "1.10.0",
+      "purl": "pkg:pypi/starlette@1.10.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/sympy@1.11.1",
+      "name": "sympy",
+      "version": "1.11.1",
+      "purl": "pkg:pypi/sympy@1.11.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/systemd-python@235",
+      "name": "systemd-python",
+      "version": "235",
+      "purl": "pkg:pypi/systemd-python@235",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPLv2+"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/thonny@4.1.4",
+      "name": "thonny",
+      "version": "4.1.4",
+      "purl": "pkg:pypi/thonny@4.1.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/toml@0.10.2",
+      "name": "toml",
+      "version": "0.10.2",
+      "purl": "pkg:pypi/toml@0.10.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/tomlkit@0.11.7",
+      "name": "tomlkit",
+      "version": "0.11.7",
+      "purl": "pkg:pypi/tomlkit@0.11.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/tornado@6.2",
+      "name": "tornado",
+      "version": "6.2",
+      "purl": "pkg:pypi/tornado@6.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "http://www.apache.org/licenses/LICENSE-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/tqdm@4.64.1",
+      "name": "tqdm",
+      "version": "4.64.1",
+      "purl": "pkg:pypi/tqdm@4.64.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MPLv2.0, MIT Licences"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/traitlets@5.5.0",
+      "name": "traitlets",
+      "version": "5.5.0",
+      "purl": "pkg:pypi/traitlets@5.5.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "# Licensing terms Traitlets is adapted from enthought.traits, Copyright (c) Enthought, Inc., under the terms of the Modified BSD License. This project is licensed under the terms of the Modified BS..."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/twython@3.8.2",
+      "name": "twython",
+      "version": "3.8.2",
+      "purl": "pkg:pypi/twython@3.8.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-aiofiles@22.1",
+      "name": "types-aiofiles",
+      "version": "22.1",
+      "purl": "pkg:pypi/types-aiofiles@22.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-annoy@1.17",
+      "name": "types-annoy",
+      "version": "1.17",
+      "purl": "pkg:pypi/types-annoy@1.17",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-appdirs@1.4",
+      "name": "types-appdirs",
+      "version": "1.4",
+      "purl": "pkg:pypi/types-appdirs@1.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-aws-xray-sdk@2.10",
+      "name": "types-aws-xray-sdk",
+      "version": "2.10",
+      "purl": "pkg:pypi/types-aws-xray-sdk@2.10",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-babel@2.11",
+      "name": "types-babel",
+      "version": "2.11",
+      "purl": "pkg:pypi/types-babel@2.11",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-backports-ssl-match-hostname@3.7",
+      "name": "types-backports.ssl-match-hostname",
+      "version": "3.7",
+      "purl": "pkg:pypi/types-backports-ssl-match-hostname@3.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-beautifulsoup4@4.11",
+      "name": "types-beautifulsoup4",
+      "version": "4.11",
+      "purl": "pkg:pypi/types-beautifulsoup4@4.11",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-bleach@5.0",
+      "name": "types-bleach",
+      "version": "5.0",
+      "purl": "pkg:pypi/types-bleach@5.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-boto@2.49",
+      "name": "types-boto",
+      "version": "2.49",
+      "purl": "pkg:pypi/types-boto@2.49",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-braintree@4.17",
+      "name": "types-braintree",
+      "version": "4.17",
+      "purl": "pkg:pypi/types-braintree@4.17",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-cachetools@5.2",
+      "name": "types-cachetools",
+      "version": "5.2",
+      "purl": "pkg:pypi/types-cachetools@5.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-caldav@0.10",
+      "name": "types-caldav",
+      "version": "0.10",
+      "purl": "pkg:pypi/types-caldav@0.10",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-certifi@2021.10.8",
+      "name": "types-certifi",
+      "version": "2021.10.8",
+      "purl": "pkg:pypi/types-certifi@2021.10.8",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-cffi@1.15",
+      "name": "types-cffi",
+      "version": "1.15",
+      "purl": "pkg:pypi/types-cffi@1.15",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-chardet@5.0",
+      "name": "types-chardet",
+      "version": "5.0",
+      "purl": "pkg:pypi/types-chardet@5.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-chevron@0.14",
+      "name": "types-chevron",
+      "version": "0.14",
+      "purl": "pkg:pypi/types-chevron@0.14",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-click-spinner@0.1",
+      "name": "types-click-spinner",
+      "version": "0.1",
+      "purl": "pkg:pypi/types-click-spinner@0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-colorama@0.4",
+      "name": "types-colorama",
+      "version": "0.4",
+      "purl": "pkg:pypi/types-colorama@0.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-commonmark@0.9",
+      "name": "types-commonmark",
+      "version": "0.9",
+      "purl": "pkg:pypi/types-commonmark@0.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-console-menu@0.7",
+      "name": "types-console-menu",
+      "version": "0.7",
+      "purl": "pkg:pypi/types-console-menu@0.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-contextvars@2.4",
+      "name": "types-contextvars",
+      "version": "2.4",
+      "purl": "pkg:pypi/types-contextvars@2.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-croniter@1.3",
+      "name": "types-croniter",
+      "version": "1.3",
+      "purl": "pkg:pypi/types-croniter@1.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-cryptography@3.3",
+      "name": "types-cryptography",
+      "version": "3.3",
+      "purl": "pkg:pypi/types-cryptography@3.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-d3dshot@0.1",
+      "name": "types-D3DShot",
+      "version": "0.1",
+      "purl": "pkg:pypi/types-d3dshot@0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-dateparser@1.1",
+      "name": "types-dateparser",
+      "version": "1.1",
+      "purl": "pkg:pypi/types-dateparser@1.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-datetimerange@1.2",
+      "name": "types-DateTimeRange",
+      "version": "1.2",
+      "purl": "pkg:pypi/types-datetimerange@1.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-decorator@5.1",
+      "name": "types-decorator",
+      "version": "5.1",
+      "purl": "pkg:pypi/types-decorator@5.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-deprecated@1.2",
+      "name": "types-Deprecated",
+      "version": "1.2",
+      "purl": "pkg:pypi/types-deprecated@1.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-dj-database-url@1.0",
+      "name": "types-dj-database-url",
+      "version": "1.0",
+      "purl": "pkg:pypi/types-dj-database-url@1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-docopt@0.6",
+      "name": "types-docopt",
+      "version": "0.6",
+      "purl": "pkg:pypi/types-docopt@0.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-docutils@0.19",
+      "name": "types-docutils",
+      "version": "0.19",
+      "purl": "pkg:pypi/types-docutils@0.19",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-editdistance@0.6",
+      "name": "types-editdistance",
+      "version": "0.6",
+      "purl": "pkg:pypi/types-editdistance@0.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-emoji@2.1",
+      "name": "types-emoji",
+      "version": "2.1",
+      "purl": "pkg:pypi/types-emoji@2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-entrypoints@0.4",
+      "name": "types-entrypoints",
+      "version": "0.4",
+      "purl": "pkg:pypi/types-entrypoints@0.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-first@2.0",
+      "name": "types-first",
+      "version": "2.0",
+      "purl": "pkg:pypi/types-first@2.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flake8-2020@1.7",
+      "name": "types-flake8-2020",
+      "version": "1.7",
+      "purl": "pkg:pypi/types-flake8-2020@1.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flake8-bugbear@22.10.27",
+      "name": "types-flake8-bugbear",
+      "version": "22.10.27",
+      "purl": "pkg:pypi/types-flake8-bugbear@22.10.27",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flake8-builtins@2.0",
+      "name": "types-flake8-builtins",
+      "version": "2.0",
+      "purl": "pkg:pypi/types-flake8-builtins@2.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flake8-docstrings@1.6",
+      "name": "types-flake8-docstrings",
+      "version": "1.6",
+      "purl": "pkg:pypi/types-flake8-docstrings@1.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flake8-plugin-utils@1.3",
+      "name": "types-flake8-plugin-utils",
+      "version": "1.3",
+      "purl": "pkg:pypi/types-flake8-plugin-utils@1.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flake8-rst-docstrings@0.2",
+      "name": "types-flake8-rst-docstrings",
+      "version": "0.2",
+      "purl": "pkg:pypi/types-flake8-rst-docstrings@0.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flake8-simplify@0.19",
+      "name": "types-flake8-simplify",
+      "version": "0.19",
+      "purl": "pkg:pypi/types-flake8-simplify@0.19",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flake8-typing-imports@1.14",
+      "name": "types-flake8-typing-imports",
+      "version": "1.14",
+      "purl": "pkg:pypi/types-flake8-typing-imports@1.14",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flask-cors@3.0",
+      "name": "types-Flask-Cors",
+      "version": "3.0",
+      "purl": "pkg:pypi/types-flask-cors@3.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-flask-sqlalchemy@2.5",
+      "name": "types-Flask-SQLAlchemy",
+      "version": "2.5",
+      "purl": "pkg:pypi/types-flask-sqlalchemy@2.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-fpdf2@2.5",
+      "name": "types-fpdf2",
+      "version": "2.5",
+      "purl": "pkg:pypi/types-fpdf2@2.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-gdb@12.1",
+      "name": "types-gdb",
+      "version": "12.1",
+      "purl": "pkg:pypi/types-gdb@12.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-google-cloud-ndb@1.11",
+      "name": "types-google-cloud-ndb",
+      "version": "1.11",
+      "purl": "pkg:pypi/types-google-cloud-ndb@1.11",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-hdbcli@2.14",
+      "name": "types-hdbcli",
+      "version": "2.14",
+      "purl": "pkg:pypi/types-hdbcli@2.14",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-html5lib@1.1",
+      "name": "types-html5lib",
+      "version": "1.1",
+      "purl": "pkg:pypi/types-html5lib@1.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-httplib2@0.21",
+      "name": "types-httplib2",
+      "version": "0.21",
+      "purl": "pkg:pypi/types-httplib2@0.21",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-humanfriendly@10.0",
+      "name": "types-humanfriendly",
+      "version": "10.0",
+      "purl": "pkg:pypi/types-humanfriendly@10.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-invoke@1.7",
+      "name": "types-invoke",
+      "version": "1.7",
+      "purl": "pkg:pypi/types-invoke@1.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-jack-client@0.5",
+      "name": "types-JACK-Client",
+      "version": "0.5",
+      "purl": "pkg:pypi/types-jack-client@0.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-jmespath@1.0",
+      "name": "types-jmespath",
+      "version": "1.0",
+      "purl": "pkg:pypi/types-jmespath@1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-jsonschema@4.17",
+      "name": "types-jsonschema",
+      "version": "4.17",
+      "purl": "pkg:pypi/types-jsonschema@4.17",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-keyboard@0.13",
+      "name": "types-keyboard",
+      "version": "0.13",
+      "purl": "pkg:pypi/types-keyboard@0.13",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-ldap3@2.9",
+      "name": "types-ldap3",
+      "version": "2.9",
+      "purl": "pkg:pypi/types-ldap3@2.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-markdown@3.4",
+      "name": "types-Markdown",
+      "version": "3.4",
+      "purl": "pkg:pypi/types-markdown@3.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-mock@4.0",
+      "name": "types-mock",
+      "version": "4.0",
+      "purl": "pkg:pypi/types-mock@4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-mypy-extensions@0.4",
+      "name": "types-mypy-extensions",
+      "version": "0.4",
+      "purl": "pkg:pypi/types-mypy-extensions@0.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-mysqlclient@2.1",
+      "name": "types-mysqlclient",
+      "version": "2.1",
+      "purl": "pkg:pypi/types-mysqlclient@2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-oauthlib@3.2",
+      "name": "types-oauthlib",
+      "version": "3.2",
+      "purl": "pkg:pypi/types-oauthlib@3.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-openpyxl@3.0",
+      "name": "types-openpyxl",
+      "version": "3.0",
+      "purl": "pkg:pypi/types-openpyxl@3.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-opentracing@2.4",
+      "name": "types-opentracing",
+      "version": "2.4",
+      "purl": "pkg:pypi/types-opentracing@2.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-paho-mqtt@1.6",
+      "name": "types-paho-mqtt",
+      "version": "1.6",
+      "purl": "pkg:pypi/types-paho-mqtt@1.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-paramiko@2.11",
+      "name": "types-paramiko",
+      "version": "2.11",
+      "purl": "pkg:pypi/types-paramiko@2.11",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-parsimonious@0.10",
+      "name": "types-parsimonious",
+      "version": "0.10",
+      "purl": "pkg:pypi/types-parsimonious@0.10",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-passlib@1.7",
+      "name": "types-passlib",
+      "version": "1.7",
+      "purl": "pkg:pypi/types-passlib@1.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-passpy@1.0",
+      "name": "types-passpy",
+      "version": "1.0",
+      "purl": "pkg:pypi/types-passpy@1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-peewee@3.15",
+      "name": "types-peewee",
+      "version": "3.15",
+      "purl": "pkg:pypi/types-peewee@3.15",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pep8-naming@0.13",
+      "name": "types-pep8-naming",
+      "version": "0.13",
+      "purl": "pkg:pypi/types-pep8-naming@0.13",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pillow@9.3",
+      "name": "types-Pillow",
+      "version": "9.3",
+      "purl": "pkg:pypi/types-pillow@9.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-playsound@1.3",
+      "name": "types-playsound",
+      "version": "1.3",
+      "purl": "pkg:pypi/types-playsound@1.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-polib@1.1",
+      "name": "types-polib",
+      "version": "1.1",
+      "purl": "pkg:pypi/types-polib@1.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-prettytable@3.4",
+      "name": "types-prettytable",
+      "version": "3.4",
+      "purl": "pkg:pypi/types-prettytable@3.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-protobuf@3.20",
+      "name": "types-protobuf",
+      "version": "3.20",
+      "purl": "pkg:pypi/types-protobuf@3.20",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-psutil@5.9",
+      "name": "types-psutil",
+      "version": "5.9",
+      "purl": "pkg:pypi/types-psutil@5.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-psycopg2@2.9",
+      "name": "types-psycopg2",
+      "version": "2.9",
+      "purl": "pkg:pypi/types-psycopg2@2.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyaudio@0.2",
+      "name": "types-pyaudio",
+      "version": "0.2",
+      "purl": "pkg:pypi/types-pyaudio@0.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyautogui@0.9",
+      "name": "types-PyAutoGUI",
+      "version": "0.9",
+      "purl": "pkg:pypi/types-pyautogui@0.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pycurl@7.45",
+      "name": "types-pycurl",
+      "version": "7.45",
+      "purl": "pkg:pypi/types-pycurl@7.45",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyfarmhash@0.3",
+      "name": "types-pyfarmhash",
+      "version": "0.3",
+      "purl": "pkg:pypi/types-pyfarmhash@0.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyflakes@2.5",
+      "name": "types-pyflakes",
+      "version": "2.5",
+      "purl": "pkg:pypi/types-pyflakes@2.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pygments@2.13",
+      "name": "types-Pygments",
+      "version": "2.13",
+      "purl": "pkg:pypi/types-pygments@2.13",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyinstaller@5.6",
+      "name": "types-pyinstaller",
+      "version": "5.6",
+      "purl": "pkg:pypi/types-pyinstaller@5.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pymysql@1.0",
+      "name": "types-PyMySQL",
+      "version": "1.0",
+      "purl": "pkg:pypi/types-pymysql@1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pynput@1.7",
+      "name": "types-pynput",
+      "version": "1.7",
+      "purl": "pkg:pypi/types-pynput@1.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyopenssl@22.1",
+      "name": "types-pyOpenSSL",
+      "version": "22.1",
+      "purl": "pkg:pypi/types-pyopenssl@22.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyrfc3339@1.1",
+      "name": "types-pyRFC3339",
+      "version": "1.1",
+      "purl": "pkg:pypi/types-pyrfc3339@1.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyscreeze@0.1",
+      "name": "types-PyScreeze",
+      "version": "0.1",
+      "purl": "pkg:pypi/types-pyscreeze@0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pysftp@0.2",
+      "name": "types-pysftp",
+      "version": "0.2",
+      "purl": "pkg:pypi/types-pysftp@0.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pytest-lazy-fixture@0.6",
+      "name": "types-pytest-lazy-fixture",
+      "version": "0.6",
+      "purl": "pkg:pypi/types-pytest-lazy-fixture@0.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-python-crontab@2.6",
+      "name": "types-python-crontab",
+      "version": "2.6",
+      "purl": "pkg:pypi/types-python-crontab@2.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-python-dateutil@2.8",
+      "name": "types-python-dateutil",
+      "version": "2.8",
+      "purl": "pkg:pypi/types-python-dateutil@2.8",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-python-gflags@3.1",
+      "name": "types-python-gflags",
+      "version": "3.1",
+      "purl": "pkg:pypi/types-python-gflags@3.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-python-jose@3.3",
+      "name": "types-python-jose",
+      "version": "3.3",
+      "purl": "pkg:pypi/types-python-jose@3.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-python-nmap@0.7",
+      "name": "types-python-nmap",
+      "version": "0.7",
+      "purl": "pkg:pypi/types-python-nmap@0.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-python-slugify@6.1",
+      "name": "types-python-slugify",
+      "version": "6.1",
+      "purl": "pkg:pypi/types-python-slugify@6.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pytz@2022.6",
+      "name": "types-pytz",
+      "version": "2022.6",
+      "purl": "pkg:pypi/types-pytz@2022.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyvmomi@7.0",
+      "name": "types-pyvmomi",
+      "version": "7.0",
+      "purl": "pkg:pypi/types-pyvmomi@7.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pywin32@304",
+      "name": "types-pywin32",
+      "version": "304",
+      "purl": "pkg:pypi/types-pywin32@304",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-pyyaml@6.0",
+      "name": "types-PyYAML",
+      "version": "6.0",
+      "purl": "pkg:pypi/types-pyyaml@6.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-redis@4.3",
+      "name": "types-redis",
+      "version": "4.3",
+      "purl": "pkg:pypi/types-redis@4.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-regex@2022.10.31",
+      "name": "types-regex",
+      "version": "2022.10.31",
+      "purl": "pkg:pypi/types-regex@2022.10.31",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-requests@2.28",
+      "name": "types-requests",
+      "version": "2.28",
+      "purl": "pkg:pypi/types-requests@2.28",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-retry@0.9",
+      "name": "types-retry",
+      "version": "0.9",
+      "purl": "pkg:pypi/types-retry@0.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-send2trash@1.8",
+      "name": "types-Send2Trash",
+      "version": "1.8",
+      "purl": "pkg:pypi/types-send2trash@1.8",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-setuptools@65.5",
+      "name": "types-setuptools",
+      "version": "65.5",
+      "purl": "pkg:pypi/types-setuptools@65.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-simplejson@3.17",
+      "name": "types-simplejson",
+      "version": "3.17",
+      "purl": "pkg:pypi/types-simplejson@3.17",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-singledispatch@3.7",
+      "name": "types-singledispatch",
+      "version": "3.7",
+      "purl": "pkg:pypi/types-singledispatch@3.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-six@1.16",
+      "name": "types-six",
+      "version": "1.16",
+      "purl": "pkg:pypi/types-six@1.16",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-slumber@0.7",
+      "name": "types-slumber",
+      "version": "0.7",
+      "purl": "pkg:pypi/types-slumber@0.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-sqlalchemy@1.4.43",
+      "name": "types-SQLAlchemy",
+      "version": "1.4.43",
+      "purl": "pkg:pypi/types-sqlalchemy@1.4.43",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-stdlib-list@0.8",
+      "name": "types-stdlib-list",
+      "version": "0.8",
+      "purl": "pkg:pypi/types-stdlib-list@0.8",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-stripe@3.5",
+      "name": "types-stripe",
+      "version": "3.5",
+      "purl": "pkg:pypi/types-stripe@3.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-tabulate@0.9",
+      "name": "types-tabulate",
+      "version": "0.9",
+      "purl": "pkg:pypi/types-tabulate@0.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-termcolor@1.1",
+      "name": "types-termcolor",
+      "version": "1.1",
+      "purl": "pkg:pypi/types-termcolor@1.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-toml@0.10",
+      "name": "types-toml",
+      "version": "0.10",
+      "purl": "pkg:pypi/types-toml@0.10",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-toposort@1.7",
+      "name": "types-toposort",
+      "version": "1.7",
+      "purl": "pkg:pypi/types-toposort@1.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-tqdm@4.64",
+      "name": "types-tqdm",
+      "version": "4.64",
+      "purl": "pkg:pypi/types-tqdm@4.64",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-tree-sitter@0.20",
+      "name": "types-tree-sitter",
+      "version": "0.20",
+      "purl": "pkg:pypi/types-tree-sitter@0.20",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-tree-sitter-languages@1.5",
+      "name": "types-tree-sitter-languages",
+      "version": "1.5",
+      "purl": "pkg:pypi/types-tree-sitter-languages@1.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-ttkthemes@3.2",
+      "name": "types-ttkthemes",
+      "version": "3.2",
+      "purl": "pkg:pypi/types-ttkthemes@3.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-typed-ast@1.5",
+      "name": "types-typed-ast",
+      "version": "1.5",
+      "purl": "pkg:pypi/types-typed-ast@1.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-tzlocal@4.2",
+      "name": "types-tzlocal",
+      "version": "4.2",
+      "purl": "pkg:pypi/types-tzlocal@4.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-ujson@5.5",
+      "name": "types-ujson",
+      "version": "5.5",
+      "purl": "pkg:pypi/types-ujson@5.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-urllib3@1.26",
+      "name": "types-urllib3",
+      "version": "1.26",
+      "purl": "pkg:pypi/types-urllib3@1.26",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-vobject@0.9",
+      "name": "types-vobject",
+      "version": "0.9",
+      "purl": "pkg:pypi/types-vobject@0.9",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-waitress@2.1",
+      "name": "types-waitress",
+      "version": "2.1",
+      "purl": "pkg:pypi/types-waitress@2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-whatthepatch@1.0",
+      "name": "types-whatthepatch",
+      "version": "1.0",
+      "purl": "pkg:pypi/types-whatthepatch@1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-xmltodict@0.13",
+      "name": "types-xmltodict",
+      "version": "0.13",
+      "purl": "pkg:pypi/types-xmltodict@0.13",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-xxhash@3.0",
+      "name": "types-xxhash",
+      "version": "3.0",
+      "purl": "pkg:pypi/types-xxhash@3.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/types-zxcvbn@4.4",
+      "name": "types-zxcvbn",
+      "version": "4.4",
+      "purl": "pkg:pypi/types-zxcvbn@4.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/typing-inspection@0.4.5",
+      "name": "typing-inspection",
+      "version": "0.4.5",
+      "purl": "pkg:pypi/typing-inspection@0.4.5"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/typing-extensions@4.16.0",
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "purl": "pkg:pypi/typing-extensions@4.16.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/typing-extensions@4.4.0",
+      "name": "typing_extensions",
+      "version": "4.4.0",
+      "purl": "pkg:pypi/typing-extensions@4.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Python Software Foundation License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/uflash@1.2.4",
+      "name": "uflash",
+      "version": "1.2.4",
+      "purl": "pkg:pypi/uflash@1.2.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ufolib2@0.14.0",
+      "name": "ufoLib2",
+      "version": "0.14.0",
+      "purl": "pkg:pypi/ufolib2@0.14.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ufw@0.36.2",
+      "name": "ufw",
+      "version": "0.36.2",
+      "purl": "pkg:pypi/ufw@0.36.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL-3"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/unattended-upgrades@0.1",
+      "name": "unattended-upgrades",
+      "version": "0.1",
+      "purl": "pkg:pypi/unattended-upgrades@0.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/uritemplate@4.1.1",
+      "name": "uritemplate",
+      "version": "4.1.1",
+      "purl": "pkg:pypi/uritemplate@4.1.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 3-Clause License or Apache License, Version 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/urllib3@1.26.12",
+      "name": "urllib3",
+      "version": "1.26.12",
+      "purl": "pkg:pypi/urllib3@1.26.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/uvicorn@0.55.0",
+      "name": "uvicorn",
+      "version": "0.55.0",
+      "purl": "pkg:pypi/uvicorn@0.55.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/uvloop@0.23.0",
+      "name": "uvloop",
+      "version": "0.23.0",
+      "purl": "pkg:pypi/uvloop@0.23.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/videodev2@0.0.4",
+      "name": "videodev2",
+      "version": "0.0.4",
+      "purl": "pkg:pypi/videodev2@0.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/watchfiles@1.3.0",
+      "name": "watchfiles",
+      "version": "1.3.0",
+      "purl": "pkg:pypi/watchfiles@1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/wcwidth@0.2.5",
+      "name": "wcwidth",
+      "version": "0.2.5",
+      "purl": "pkg:pypi/wcwidth@0.2.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/webcolors@1.11.1",
+      "name": "webcolors",
+      "version": "1.11.1",
+      "purl": "pkg:pypi/webcolors@1.11.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/webencodings@0.5.1",
+      "name": "webencodings",
+      "version": "0.5.1",
+      "purl": "pkg:pypi/webencodings@0.5.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/websockets@17.4",
+      "name": "websockets",
+      "version": "17.4",
+      "purl": "pkg:pypi/websockets@17.4"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/werkzeug@2.2.2",
+      "name": "Werkzeug",
+      "version": "2.2.2",
+      "purl": "pkg:pypi/werkzeug@2.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/wheel@0.38.4",
+      "name": "wheel",
+      "version": "0.38.4",
+      "purl": "pkg:pypi/wheel@0.38.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/wrapt@1.14.1",
+      "name": "wrapt",
+      "version": "1.14.1",
+      "purl": "pkg:pypi/wrapt@1.14.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/wxpython@4.2.0",
+      "name": "wxPython",
+      "version": "4.2.0",
+      "purl": "pkg:pypi/wxpython@4.2.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "wxWindows Library License (https://opensource.org/licenses/wxwindows.php)"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/zipp@1.0.0",
+      "name": "zipp",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/zipp@1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    }
+  ]
+}
