@@ -254,7 +254,9 @@ def test_live_metrics_stream_and_export_use_real_events(client, admin_headers):
     payload = json.dumps({"message": "Live Stream " + marker, "event_type": "network_scan",
                           "severity": "high", "source": {"ip": _ip()}})
     worker.enqueue(payload, "p5-stream-" + _uid(), "json", "api")
-    assert _drain() >= 1
+    # Der Hintergrund-Worker kann den Batch vor _drain() verarbeitet haben.
+    # _wait_for_events prüft das tatsächliche Ergebnis statt des Worker-Timings.
+    assert _wait_for_events(marker, 1) >= 1
 
     metrics = client.get("/api/live/metrics", headers=admin_headers)
     assert metrics.status_code == 200, metrics.text
@@ -383,7 +385,7 @@ def test_wazuh_connector_with_mocked_transport(client, admin_headers, monkeypatc
     assert synced.status_code == 200, synced.text
     assert synced.json()["ok"] is True
     assert synced.json()["agents"] >= 1 and synced.json()["alerts"] >= 1
-    assert _drain() >= 1
+    assert _wait_for_events(marker, 1) >= 1
     assert any("/_search" in url for _, url in calls)
 
     with db.session() as con:
