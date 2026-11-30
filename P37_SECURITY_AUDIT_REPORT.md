@@ -92,8 +92,11 @@ geschrieben; der Bericht wurde erneut erzeugt. Lokal ist `git diff --check`
 sauber, die fünf P37-Tests bleiben unverändert grün. Kein Test, keine
 Sicherheitsprüfung und kein Nachweis wurde abgeschwächt.
 
-Der erneute GitHub-Run wird nach dem Follow-up-Commit mit `GH_P37_FOLLOWUP`
-nachgetragen. Bis dahin wird für P37 kein erfolgreicher Run behauptet.
+Der erneute GitHub-Run nach dem Follow-up-Commit (`3276839`) war
+`46352467047` mit **`conclusion: success`**. Alle vier Jobs waren `success`:
+`Statische Prüfungen`, `Vorhandene Supply-Chain-Artefakte prüfen`,
+`Tests mit isoliertem SOC_DATA_DIR`, `Compose-Konfiguration und lokaler
+Image-Build`. Weitere Runs oder Security-Scans werden nicht behauptet.
 
 ## 4. Ehrliche Grenzen
 

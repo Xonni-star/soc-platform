@@ -92,8 +92,10 @@ kein registry-Scan.
 
 ## 8. CI/CD & Supply Chain – 8/10
 
-**Belege:** GitHub-Läufe `46341754938` (P34) und `46343851345` (P35) mit
-`success` und 4/4 Jobs; `requirements.lock.txt` mit 1269 Hashes; CycloneDX-SBOM;
+**Belege:** GitHub-Läufe `46341754938` (P34), `46343851345` (P35),
+`46349771984` (P36) und `46352467047` (P37, nach echtem Fehlschlag
+`46351732143` korrigiert) mit `success` und 4/4 Jobs;
+`requirements.lock.txt` mit 1269 Hashes; CycloneDX-SBOM;
 Lizenzinventar; keine Deployment-/Push-Schritte in `ci.yml`.
 
 **Offen:** `security.yml` ist `prepared_unverified`; keine Signaturen, keine
@@ -128,9 +130,11 @@ verteilter Trace, keine Persistenz, kein Produktions-Benchmark.
 
 ## 12. Security Audit & Release Readiness – 6/10
 
-**Belege:** `docs/P37_SECURITY_AUDIT.md`, `RELEASE_READINESS.json/.md`,
-`CHANGELOG.md`; `release_ready: false` mit expliziten
-`prepared_unverified`/`not_provided`-Status.
+**Belege:** `docs/P37_SECURITY_AUDIT.md`, `RELEASE_READINESS.json/.md`
+(14 Prüfungen: 12 `pass`, 1 `prepared_unverified`, 1 `not_provided`),
+`CHANGELOG.md`; `release_ready: false` / `NICHT FREIGEGEBEN`.
+Der erste P37-Run `46351732143` scheiterte real an trailing whitespace im
+generierten Markdown; nach der Korrektur war `46352467047` grün.
 
 **Offen:** keine Scanner ausgeführt, keine Produktivfreigabe, kein
 Penetrationstest, keine Signatur-/Provenance-Kette.
